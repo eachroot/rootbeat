@@ -2,14 +2,12 @@
 
 [English](CHANGELOG.md) · **简体中文**
 
-## 未发布
+## 0.3.0
 
 - 项目统一更名为 RootBeat，覆盖 Hub、Agent、面板、systemd 服务和离线包。
 - 新增以非 root 用户运行的 Hub 镜像。发布 GitHub Release 后，[GitHub Actions](docs/docker.zh-CN.md) 自动推送 AMD64 和 ARM64 双架构镜像。
-
 - 管理面板、默认主题、Emerald 主题和可选 SSH 黑名单支持简体中文和英文。可在页头选择跟随浏览器，或为本站指定语言。
-
-- Hub 使用 Linux 套接字、PicoHTTPParser 和 wslay 处理 HTTP、WebSocket 和文件下载。Agent 协议、配置与持久化数据库格式不变。编译前请重新构建 Hub 依赖。
+- Hub 使用 Linux 套接字、PicoHTTPParser 和 wslay 处理 HTTP、WebSocket 和文件下载。Agent 配置变量统一使用 `ROOTBEAT_` 前缀。编译前请重新构建 Hub 依赖。
 - EachRoot 原创代码与文档采用 [MIT](LICENSE) 许可。两个离线包都包含英文、简体中文指南和许可证文件。
 - 新增网络回归测试，覆盖分段请求、分块上传、并发下载和 WebSocket 分片间的控制帧。
 
@@ -24,8 +22,6 @@
 - **Agent** 复用 Linux 计数文件，网卡或挂载变化时重新识别采集范围。无面板的 TLS 测试中，每秒读取次数从 28.54 降至 9.68，RSS 从 788 降至 720 KiB。复用文件和监听变化会占用额外的文件描述符，匿名内存增加了 8 KiB。
 - **Hub** 直接保存解析后的实时指标，流量结算和历史记录可复用这些值。无面板时 RSS 从 2,004 降至 1,432 KiB。一个管理员订阅面板时，Hub 的单核 CPU 占用从 0.0571% 降至 0.0376%。
 - **验证** 覆盖网卡变化、跨日和跨月结算、访客与管理员同时订阅、断线重连和历史恢复。资源数据取自 AMD64 本机三轮各 65 秒的对照，详见[单节点实测](docs/single-node.zh-CN.md)。
-
-**已有 0.2.0 安装**请同时更新 Hub 程序和随包的 `web/` 目录，再从 `/admin/update` 复制升级命令。面板按版本号判断待升级节点，同版本构建可能显示 0 台待升级。参见 [Agent 构建核对方法](USAGE.zh-CN.md)。
 
 ### 2026-12-28 · 独立协议和构建 · [2b0b2d1](https://github.com/eachroot/rootbeat/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
 

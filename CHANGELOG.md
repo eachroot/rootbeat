@@ -2,14 +2,12 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
-## Unreleased
+## 0.3.0
 
 - Renamed the Hub, Agent, dashboard, systemd service and archives to RootBeat.
 - Added a non-root Hub image and a [GitHub Actions workflow](docs/docker.md) for publishing AMD64 and ARM64 together on GitHub Releases.
-
 - The admin panel, Default and Emerald themes, and optional SSH blocklist support English and Simplified Chinese. The header lets you follow browser preferences or save a language for this site.
-
-- The Hub uses Linux sockets, PicoHTTPParser and wslay for HTTP, WebSocket delivery and downloads. The Agent protocol, configuration and persistent database format stay the same. Rebuild Hub dependencies before compiling.
+- The Hub uses Linux sockets, PicoHTTPParser and wslay for HTTP, WebSocket delivery and downloads. Agent settings use the `ROOTBEAT_` prefix. Rebuild Hub dependencies before compiling.
 - Original EachRoot code and documentation are under [MIT](LICENSE). Both offline packages include English and Simplified Chinese guides and license files.
 - Transport tests cover split and chunked requests, concurrent downloads and control frames between WebSocket fragments.
 
@@ -24,8 +22,6 @@ The default interval remains one second. The protocol, node tokens and persisten
 - **Agent** reuses Linux counter files and refreshes device lists when interfaces or mounts change. In the unattended TLS test, reads fell from 28.54 to 9.68 per second and RSS from 788 to 720 KiB. The change uses more file descriptors and an extra 8 KiB of anonymous memory.
 - **Hub** stores parsed metrics for reuse by traffic accounting and history. Unattended RSS fell from 2,004 to 1,432 KiB. With one administrator watching, CPU dropped from 0.0571% to 0.0376% of one core.
 - **Tests** cover interface changes, day and month boundaries, concurrent public and admin views, reconnection and recovery. The [benchmark](docs/single-node.md) covers three 65-second AMD64 runs per scenario.
-
-**Existing 0.2.0 installations.** Update both the Hub executable and its `web/` directory. Then copy the upgrade command from `/admin/update`. The dashboard can show zero outdated nodes when two builds have the same version. [Verify the installed Agent](USAGE.md).
 
 ### 2026-12-28 · Protocol and builds · [2b0b2d1](https://github.com/eachroot/rootbeat/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
 

@@ -20,8 +20,13 @@ qemu=${QEMU_AARCH64:-$(command -v qemu-aarch64-static || command -v qemu-aarch64
 cmp .build/hub/web/admin/index.html "$pkg/web/admin/index.html"
 cmp .build/hub/web/rootbeat/install.sh "$pkg/web/rootbeat/install.sh"
 cmp hub/deploy/nginx.conf "$pkg/nginx/rootbeat.example.conf"
-for file in USAGE.md docs/protocol.md docs/performance.md docs/single-node.md; do
+for file in docs/protocol.md docs/performance.md docs/single-node.md; do
   cmp "$file" "$pkg/$file"
+done
+for guide in USAGE.md USAGE.zh-CN.md; do
+  grep -Fxq "# RootBeat Agent $version" "$pkg/$guide"
+  grep -Fq "rootbeat-agent-$version-linux.tar.gz" "$pkg/$guide"
+  grep -Fq "web/rootbeat/v$version/" "$pkg/$guide"
 done
 for name in auth.inc locations.inc nocache.inc card.js card.css; do
   cmp "hub/ui/rootbeat-ssh/$name" "$pkg/nginx/rootbeat-ui/$name"

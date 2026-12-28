@@ -15,6 +15,7 @@ import socket
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 from integration import qemu, root, stop
 version = (root / "VERSION").read_text().strip()
@@ -317,14 +318,45 @@ async def main():
             stop(proc)
 
 
+def hosted_test():
+    # A user namespace mapped by sudo cannot traverse the private runner home.
+    # Stage only public inputs in /var/tmp. The test mounts its own /tmp.
+    with tempfile.TemporaryDirectory(prefix="rootbeat-test-", dir="/var/tmp") as tmp:
+        stage = Path(tmp)
+        for name in (
+            "VERSION",
+            "tests/installer.py",
+            "tests/integration.py",
+            "tests/bench.py",
+            "deploy/rootbeat-agent.service",
+            "dist/rootbeat-agent-linux-amd64",
+            "dist/rootbeat-agent-linux-arm64",
+            "hub/dist/rootbeat-hub-linux-amd64",
+        ):
+            dest = stage / name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(root / name, dest)
+        assets = ".build/panel/public/rootbeat"
+        shutil.copytree(root / assets, stage / assets)
+        stage.chmod(0o755)
+        subprocess.run(
+            [
+                "sudo", "-n", "--", "unshare", "-Urnm", "--propagation", "private",
+                sys.executable, "-Bu", "tests/installer.py", "--inner", *namespaces(),
+            ],
+            cwd=stage,
+            check=True,
+        )
+
+
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--inner"]:
         isolate()
         asyncio.run(main())
+    elif sys.argv[1:] == ["--sudo-unshare"]:
+        hosted_test()
     else:
-        prefix = ["sudo", "-n", "--"] if sys.argv[1:] == ["--sudo-unshare"] else []
         cmd = [
-            *prefix,
             "unshare",
             "-Urnm",
             "--propagation",

@@ -6,7 +6,7 @@ The image runs one Hub on Linux AMD64 or ARM64. It serves the dashboard, both th
 
 ## Choose an image
 
-After the first stable [release](https://github.com/eachroot/rootbeat/releases) has published successfully, pull the image. Pin a version or digest for repeatable deployments.
+The [Docker Hub repository](https://hub.docker.com/r/eachroot/rootbeat) tracks stable [releases](https://github.com/eachroot/rootbeat/releases) with `latest`. Pin a version or digest for repeatable deployments.
 
 ```bash
 image=eachroot/rootbeat:latest

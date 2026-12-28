@@ -2,7 +2,7 @@
 
 [English](NOTICE.md) · **简体中文**
 
-RootBeat 的原创 Hub、Agent、前端代码和文档均按 [MIT 许可证](LICENSE)发布。第三方代码保留各自的版权和许可。两个离线包均包含项目 `LICENSE` 和 `licenses/` 目录，面板还通过 `/rootbeat/v0.2.0/LICENSES.txt` 提供 Agent 的许可声明。
+RootBeat 的原创 Hub、Agent、前端代码和文档均按 [MIT 许可证](LICENSE)发布。第三方代码保留各自的版权和许可。两个离线包均包含项目 `LICENSE` 和 `licenses/` 目录，面板还通过 `/rootbeat/v0.3.0/LICENSES.txt` 提供 Agent 的许可声明。
 
 ## Hub 网络层
 

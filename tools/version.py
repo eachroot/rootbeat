@@ -17,8 +17,11 @@ def validate(text):
 def guide(path):
     """Update installation examples while leaving historical version notes intact."""
     data = path.read_text(encoding="utf8")
-    for prefix in ("# RootBeat Agent ", "rootbeat-hub-", "rootbeat-agent-", "web/rootbeat/v"):
-        data = data.replace(prefix + "0.2.0", prefix + version)
+    data = re.sub(
+        r"(# RootBeat Agent |rootbeat-(?:hub|agent)-|web/rootbeat/v)\d+\.\d+\.\d+",
+        lambda m: m[1] + version,
+        data,
+    )
     return data.encode()
 
 

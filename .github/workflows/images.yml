@@ -82,6 +82,19 @@ jobs:
           path: publish/
           retention-days: 2
           if-no-files-found: error
+      - name: Collect the tested offline packages
+        run: |
+          mkdir packages
+          cp dist/rootbeat-agent-*-linux.tar.gz hub/dist/rootbeat-hub-*-linux.tar.gz packages/
+          cd packages
+          sha256sum *.tar.gz > SHA256SUMS
+      - name: Save the offline packages for the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rootbeat-linux
+          path: packages/
+          retention-days: 2
+          if-no-files-found: error
 
   arm64:
     name: Run the Hub image on native ARM64

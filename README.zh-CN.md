@@ -17,7 +17,7 @@
 
 **已有 Hub** 时，在 `/admin/nodes` 创建私有节点，按 [Agent 安装指南](USAGE.zh-CN.md)操作。请妥善保管面板生成的命令。
 
-**使用 Docker** 时，[Hub 镜像](docs/docker.zh-CN.md)包含管理面板、两套主题和 AMD64、ARM64 两种 Agent 下载文件。可先在本地构建，也可在首次成功发版后拉取 `eachroot/rootbeat`。
+**使用 Docker** 时，[Hub 镜像](docs/docker.zh-CN.md)包含管理面板、两套主题和 AMD64、ARM64 两种 Agent 下载文件。可直接拉取 [`eachroot/rootbeat`](https://hub.docker.com/r/eachroot/rootbeat)，也可本地构建。
 
 **首次从源码部署** 时，使用 x86_64 Linux 或 WSL2 构建。一次构建即可生成两个架构的程序。
 

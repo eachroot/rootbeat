@@ -6,7 +6,7 @@
 
 ## 选择镜像
 
-首次稳定版[发布](https://github.com/eachroot/rootbeat/releases)成功后，可以拉取镜像。需要固定部署版本时，请指定版本号或镜像摘要。
+[Docker Hub 仓库](https://hub.docker.com/r/eachroot/rootbeat)的 `latest` 指向最近发布的[稳定版](https://github.com/eachroot/rootbeat/releases)。需要固定部署版本时，请指定版本号或镜像摘要。
 
 ```bash
 image=eachroot/rootbeat:latest

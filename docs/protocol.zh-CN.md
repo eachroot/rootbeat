@@ -2,7 +2,7 @@
 
 [English](protocol.md) · **简体中文**
 
-本文定义 RootBeat 0.2.0 的 Agent 接入协议。协议标识为 `rootbeat/1`，登录管理端后可通过 `GET /api/version` 查看 `protocol`。版本由 URL 选择。后续若改变数组顺序、字段含义或连接状态机，使用新的主版本路径。
+本文定义 RootBeat 0.3.0 的 Agent 接入协议。协议标识为 `rootbeat/1`，登录管理端后可通过 `GET /api/version` 查看 `protocol`。版本由 URL 选择。后续若改变数组顺序、字段含义或连接状态机，使用新的主版本路径。
 
 ## 获取凭据
 
@@ -40,7 +40,7 @@ Agent 向 `wss://rootbeat.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSo
 ### 机器信息
 
 ```json
-{"type":"identify","data":{"agent_version":"rootbeat-agent/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
+{"type":"identify","data":{"agent_version":"rootbeat-agent/0.3.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
 ```
 
 `data` 为对象。`agent_version` 必填，长度为 1 到 64 个字符。可选的字符串有 `hostname`、`os`、`kernel`、`arch`、`virt`、`cpu_name`、`ipv4`、`ipv6`。可选的非负整数有 `cpu_cores`、`mem_total`、`swap_total`、`disk_total`，容量单位为字节。每次完整替换机器信息，省略项按空字符串或零保存。随附 Agent 每 60 秒检查变化。重发机器信息不重置采样序号。

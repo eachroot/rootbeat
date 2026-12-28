@@ -1,4 +1,4 @@
-# RootBeat Agent 0.2.0
+# RootBeat Agent 0.3.0
 
 **English** · [简体中文](USAGE.zh-CN.md)
 
@@ -21,7 +21,7 @@ The installer manages only `rootbeat-agent.service`. Stop any process that still
 2. Copy the upgrade command from `/admin/update` on that Hub. Run it as root on the monitored machine. It preserves the token, interface selection and interval. No new registration is needed.
 3. Confirm that the node returns online, uptime increases and recent traffic and minute history look correct.
 
-**Check the running build.** Both builds around the single-node optimization report `0.2.0`. The dashboard counts outdated nodes by version, so a count of zero can include older builds. On the Agent host, run the following commands.
+**Verify the running build.** On the Agent host, check the SHA-256 digest of the active executable.
 
 ```bash
 uname -m
@@ -33,16 +33,16 @@ else
 fi
 ```
 
-Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rootbeat/v0.2.0/rootbeat-agent-linux-amd64` for x86_64 or `web/rootbeat/v0.2.0/rootbeat-agent-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
+Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rootbeat/v0.3.0/rootbeat-agent-linux-amd64` for x86_64 or `web/rootbeat/v0.3.0/rootbeat-agent-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
 
 ## Offline installation
 
 The offline installer stops if the service or installation directory already exists. For a first installation, create a private node on the Hub and copy its token. Transfer the archive and the external `SHA256SUMS` file to the host. Confirm the expected digest through a trusted channel.
 
 ```bash
-grep '  rootbeat-agent-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar xzf rootbeat-agent-0.2.0-linux.tar.gz
-cd rootbeat-agent-0.2.0
+grep '  rootbeat-agent-0.3.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf rootbeat-agent-0.3.0-linux.tar.gz
+cd rootbeat-agent-0.3.0
 bash install.sh --check
 sudo bash install.sh
 ```

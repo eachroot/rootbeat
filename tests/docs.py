@@ -63,6 +63,12 @@ def archive(path):
             assert member.isfile() and name not in files
             files[name] = ar.extractfile(member).read()
     assert files["LICENSE"] == (ROOT / "LICENSE").read_bytes()
+    for suffix in (".md", ".zh-CN.md"):
+        usage = files["USAGE" + suffix].decode()
+        assert usage.startswith(f"# RootBeat Agent {version}\n")
+        assert f"rootbeat-agent-{version}-linux.tar.gz" in usage
+        if "start.sh" in files:
+            assert f"rootbeat-hub-{version}-linux.tar.gz" in files["README" + suffix].decode()
     for line in files["SHA256SUMS"].decode().splitlines():
         digest, name = line.split("  ", 1)
         assert hashlib.sha256(files[name]).hexdigest() == digest, name

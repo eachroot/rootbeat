@@ -17,7 +17,7 @@ Self-hosted Linux monitoring for **AMD64 and ARM64**, written in Rattle. One Hub
 
 **Already running a Hub?** Create a private node at `/admin/nodes` and follow the [Agent installation guide](USAGE.md). Keep the generated command private.
 
-**Running Docker?** The [Hub image](docs/docker.md) includes the dashboard, both themes and the Agent downloads for AMD64 and ARM64. Build locally or pull `eachroot/rootbeat` after the first successful release.
+**Running Docker?** The [Hub image](docs/docker.md) includes the dashboard, both themes and the Agent downloads for AMD64 and ARM64. Pull [`eachroot/rootbeat`](https://hub.docker.com/r/eachroot/rootbeat) or build locally.
 
 **Starting from source?** Use an x86_64 Linux or WSL2 build host. One build produces both Linux architectures.
 
