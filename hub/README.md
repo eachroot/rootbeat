@@ -1,6 +1,6 @@
 # 部署 EachRoot Monitor Hub
 
-Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[开发分支的构建说明](https://github.com/eachroot/monitor/blob/eachroot/protocol-v1/README.md#构建)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
+Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[构建说明](../README.md)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
 
 ## 更新已有 Hub
 
@@ -10,7 +10,7 @@ Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[开发
 
 **从 0.1.x 升级**时，Hub 可同时接收旧节点和 [EachRoot Monitor v1](../docs/protocol.md) 节点。若要回退到旧 Hub，先让已升级的 Agent 设置 `MONITOR_PROTOCOL=legacy` 并重启，再切回旧程序。还原数据库会丢失备份之后的记录。
 
-**更新同版本的 0.2.0 开发构建**时，单节点优化无需迁移持久数据库或更换令牌。请将程序与随包的 `web/` 一起更新，安装脚本和两个架构的 Agent 都在该目录中。只替换 Hub 二进制会让面板继续分发旧 Agent。
+**更新已安装的 0.2.0** 时，单节点优化无需迁移持久数据库或更换令牌。请将程序与随包的 `web/` 一起更新，安装脚本和两个架构的 Agent 都在该目录中。只替换 Hub 二进制会让面板继续分发旧 Agent。
 
 ## 单节点资源参考
 

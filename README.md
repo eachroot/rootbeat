@@ -2,7 +2,7 @@
 
 EachRoot Monitor 是用 Rattle 编写的自托管服务器监控系统，支持 Linux AMD64 和 ARM64。部署一个 **Hub** 就能管理多台机器、展示公开状态页，并用 SQLite 保存历史记录。每台受监控的机器运行一个 **Agent**，主动连接 Hub，上报 CPU、内存、磁盘、网络和进程指标，也可执行 TCP 延迟探测。
 
-[部署 Hub](hub/README.md) · [安装 Agent](USAGE.md) · [更新说明](CHANGELOG.md) · [协议 v1](docs/protocol.md) · [单节点实测](docs/single-node.md) · [SQL 性能实验](docs/performance.md) · [组件声明](NOTICE.md)
+[部署 Hub](hub/README.md) · [安装 Agent](USAGE.md) · [更新说明](CHANGELOG.md) · [协议 v1](docs/protocol.md) · [单节点实测](docs/single-node.md) · [SQL 性能实验](docs/performance.md) · [许可证](NOTICE.md)
 
 ## 单节点资源占用
 
@@ -23,15 +23,15 @@ EachRoot Monitor 是用 Rattle 编写的自托管服务器监控系统，支持 
 2. **添加节点**，登录 `/admin/nodes`，创建一个私有节点，在目标机器上执行面板生成的[一键安装命令](USAGE.md)。安装器自动选择 AMD64 或 ARM64，受监控机器无需开放入站端口。
 3. **验证数据**，确认节点在线、运行时间持续增加，跨过分钟边界后查看历史曲线。需要公开展示时再开启节点的公开显示。
 
-已有 0.1.x 实例请先备份，再按[升级步骤](hub/README.md)先更新 Hub、后更新 Agent。此分支的两个开发构建都显示 `0.2.0`，可按[更新说明](CHANGELOG.md)核对实际安装的构建。
+从 0.1.x 升级时，请先备份，再按[升级步骤](hub/README.md)依次更新 Hub 和 Agent。单节点优化前后的构建都显示 `0.2.0`，可用 [SHA-256 核对运行中的 Agent](USAGE.md#更新已安装的-agent)。
 
 ## 构建
 
 在 x86_64 Linux 或 WSL2 中执行。准备 Git、Bash、curl、tar、Make、Python 3.12、Node.js 24、npm、file 和 binutils。Rattle 源文件使用 Rust 方言，Danger 0.1.29 生成 LLVM IR，Zig 0.15.2 交叉编译并静态链接。下载缓存放在 `.tools/`，编译缓存可通过 `MONITOR_BUILD` 指定独立目录。首次构建需要网络。
 
 ```bash
-# 获取 0.2.0 开发分支。已有该分支的工作副本可跳过这两行
-git clone --branch eachroot/protocol-v1 https://github.com/eachroot/monitor.git
+# 获取主分支源码
+git clone https://github.com/eachroot/monitor.git
 cd monitor
 
 # 在仓库根目录构建两种架构的 Agent
