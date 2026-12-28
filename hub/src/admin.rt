@@ -311,6 +311,7 @@ fn node(h: &mut Hub, tail: &str, m: &str, b: &str) {
                     exec("DELETE FROM node WHERE id=?1", &[id])
                         && exec("DELETE FROM ping_record WHERE node_id=?1", &[id])
                         && exec("DELETE FROM reading WHERE id=?1", &[id])
+                        && exec("DELETE FROM active_samples WHERE id=?1", &[id])
                         && exec("DELETE FROM tally WHERE node_id=?1", &[id]),
                 );
             if good {
@@ -324,7 +325,7 @@ fn node(h: &mut Hub, tail: &str, m: &str, b: &str) {
 pub fn route(h: &mut Hub, p: &str, m: &str, b: &str, hash: &str, ip: &str) {
     match (m,p){
         ("GET","/api/events")=>json(&val("SELECT json_group_array(json_object('id',e.seq,'node',n.name,'at',e.at,'kind',e.kind) ORDER BY e.seq DESC) FROM (SELECT * FROM hub_event ORDER BY seq DESC LIMIT 200) e JOIN node n ON n.id=e.node_id",&[])),
-        ("GET","/api/version")=>json(&format!("{{\"hub\":\"{}\",\"hub_latest\":\"{}\",\"agent_latest\":\"monitor-r/0.1.1\",\"implementation\":\"Rattle\",\"notice\":{}}}",VERSION,VERSION,setting("update_notice")!="off")),
+        ("GET","/api/version")=>json(&format!("{{\"hub\":\"{}\",\"hub_latest\":\"{}\",\"agent_latest\":\"monitor-r/0.2.0\",\"implementation\":\"Rattle\",\"protocol\":\"eachroot-monitor/1\",\"notice\":{}}}",VERSION,VERSION,setting("update_notice")!="off")),
         ("GET","/api/settings")=>json(&val(sql::SETTINGS,&[&web::days().to_string(),&h.zones,ip])),
         ("PUT","/api/settings")=>saved(update_settings(b,hash)),
         ("GET","/api/sessions")=>json(&val("SELECT json_group_array(json_object('id',token_hash,'current',json(iif(token_hash=?1,'true','false')),'created_at',expires_at-1209600)) FROM session WHERE expires_at>unixepoch()",&[hash])),

@@ -13,6 +13,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from wire import check_protocol
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tests"))
@@ -115,7 +116,7 @@ def run(arch, soak=False):
                     time.sleep(0.1)
             raise RuntimeError("startup timeout")
 
-        def client(name, exe):
+        def client(name, exe, protocol="v1"):
             nid = call(
                 "/api/nodes",
                 "POST",
@@ -125,7 +126,10 @@ def run(arch, soak=False):
             p = subprocess.Popen(
                 [exe],
                 env=dict(
-                    os.environ, MONITOR_SERVER="http://" + listen, MONITOR_TOKEN=token
+                    os.environ,
+                    MONITOR_PROTOCOL=protocol,
+                    MONITOR_SERVER="http://" + listen,
+                    MONITOR_TOKEN=token,
                 ),
                 cwd=d,
                 stderr=subprocess.DEVNULL,
@@ -157,7 +161,7 @@ def run(arch, soak=False):
                     print(
                         "PASS",
                         arch,
-                        "two Agent types online",
+                        "v1 and legacy online",
                         [(n["agent_version"], n["interval"]) for n in state],
                     )
                     return
@@ -178,7 +182,7 @@ def run(arch, soak=False):
         ]:
             assert call(url, raw=True) == (webroot / file).read_bytes(), url
         for f in list((webroot / "admin/rattle/assets").glob("*.js")) + list(
-            (webroot / "rattle/v0.1.1").glob("monitor-r-linux-*")
+            (webroot / "rattle/v0.2.0").glob("monitor-r-linux-*")
         ):
             url = "/" + str(f.relative_to(webroot))
             assert call(url, raw=True) == f.read_bytes(), url
@@ -199,6 +203,8 @@ def run(arch, soak=False):
         assert call("/api/sessions")[0]["current"]
         assert call("/api/events") == []
         assert call("/api/version")["implementation"] == "Rattle"
+        assert call("/api/version")["protocol"] == "eachroot-monitor/1"
+        check_protocol(call, port)
         assert call("/api/themes")["themes"][0]["selected"]
         assert [t["short"] for t in call("/api/themes")["themes"]] == [
             "default",
@@ -218,8 +224,14 @@ def run(arch, soak=False):
             "/favicon.svg",
             "/favicon.ico",
             "/apple-touch-icon.png",
-            "/assets/index-DhCxQgrt.js",
-            "/assets/index-QARjubKr.css",
+            *(
+                f"/assets/{p.name}"
+                for p in (webroot / "emerald/assets").glob("index-*.js")
+            ),
+            *(
+                f"/assets/{p.name}"
+                for p in (webroot / "emerald/assets").glob("index-*.css")
+            ),
         ]:
             assert (
                 call(path, raw=True) == (webroot / "emerald" / path[1:]).read_bytes()
@@ -239,15 +251,13 @@ def run(arch, soak=False):
         assert call("/api/settings")["retention_days"] == "30"
         print("PASS", arch, "auth, sessions, origin, settings, theme")
         r, t, p = client("rattle", root / "dist/monitor-r-linux-amd64")
-        a, other, old = client(
-            "official", root / ".tools/monitor-agent-x86_64-unknown-linux-musl"
-        )
+        a, other, old = client("legacy", root / "dist/monitor-r-linux-amd64", "legacy")
         assert nodes(False) == []
         call(f"/api/nodes/{r}/metrics", code=401, admin=False)
         call(f"/api/nodes/{r}/token", code=401, admin=False)
         assert (
             call(
-                "/api/agent/register",
+                "/api/v1/agent/enroll",
                 "POST",
                 b"",
                 admin=False,
@@ -376,7 +386,7 @@ def run(arch, soak=False):
         k = call("/api/register-window", "POST")["register_key"]
         registration = {"Authorization": "Bearer " + k}
         batch = call(
-            "/api/agent/register",
+            "/api/v1/agent/enroll",
             "POST",
             b"machine",
             admin=False,
@@ -387,7 +397,7 @@ def run(arch, soak=False):
         call("/api/register-window", "DELETE")
         assert (
             call(
-                "/api/agent/register",
+                "/api/v1/agent/enroll",
                 "POST",
                 b"",
                 admin=False,
@@ -447,12 +457,12 @@ def run(arch, soak=False):
                 (r, cut, cut + 60),
             ).fetchall()
             assert rows == [(cut, 12), (cut + 60, 18)]
-        print("PASS upstream minute boundary and recovery of incomplete samples")
+        print("PASS minute boundary and recovery of incomplete samples")
         wait_for_metrics()
         token2 = call(f"/api/nodes/{r}/token", "POST")["token"]
         assert token2 != t
         call(
-            "/api/agent/register",
+            "/api/v1/agent/enroll",
             "POST",
             b"",
             admin=False,

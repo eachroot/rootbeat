@@ -1,56 +1,18 @@
-"""Build only the monitor-r admin and its installer, pinned to the verified Hub tag."""
+"""Build the checked-in EachRoot admin and its installer."""
 
 from pathlib import Path
 import hashlib
 import io
 import os
 import re
-import subprocess
 import tarfile
+from frontend import build
 
 root = Path(__file__).resolve().parents[1]
-src = root / ".tools/monitor-hub-src"
-web = src / "web-admin"
-patch = root / "panel/web-admin.patch"
+web = root / "web/admin"
 out = root / ".build/panel"
-version = "0.1.1"
-hub_revision = "0d55ea20354ccb913dfba9a8b854b37123856315"
-assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version)
-git = ["git", "-c", "core.autocrlf=false"]
-if not src.is_dir():
-    subprocess.run(
-        [
-            *git,
-            "clone",
-            "--depth",
-            "1",
-            "--branch",
-            "v1.6.1",
-            "https://github.com/monitor-probe/monitor.git",
-            src,
-        ],
-        check=True,
-    )
-
-
-def source(*cmd):
-    return subprocess.check_output([*git, *cmd], cwd=src)
-
-
-if source("rev-parse", "HEAD").strip().decode() != hub_revision:
-    raise ValueError("Wrong official Hub checkout")
-if not source("diff", "HEAD", "--", "web-admin"):
-    source("apply", str(patch))
-if source("diff", "--no-ext-diff", "HEAD", "--", "web-admin") != patch.read_bytes():
-    raise ValueError("Unexpected admin changes in the cached checkout")
-npm = "npm.cmd" if os.name == "nt" else "npm"
-env = dict(os.environ, VITE_RATTLE_VERSION=version)
-if not (web / "node_modules/.package-lock.json").is_file():
-    subprocess.run(
-        [npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"], cwd=web, check=True
-    )
-for cmd in (["test"], ["run", "build", "--", "--base=/admin/rattle/"]):
-    subprocess.run([npm, *cmd], cwd=web, env=env, check=True)
+version = "0.2.0"
+build(web, version)
 
 # This is a public allowlist. Operator files, API credentials, and source maps never enter it.
 files = {}
@@ -64,7 +26,7 @@ for asset in (web / "dist/assets").iterdir():
     key = "admin/rattle/assets/" + asset.name
     assert "/" + key in html
     files[key] = asset.read_bytes()
-files["admin/rattle/assets/monitor-LICENSE.txt"] = (src / "LICENSE").read_bytes()
+files["admin/rattle/assets/monitor-LICENSE.txt"] = (web / "LICENSE").read_bytes()
 installer = (root / "panel/install.sh.in").read_text(encoding="utf-8")
 site = os.environ.get("MONITOR_SITE", "https://monitor.example.com").rstrip("/")
 if not re.fullmatch(r"https://[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?", site):

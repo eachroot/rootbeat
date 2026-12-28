@@ -85,7 +85,7 @@ def test(arch, ctx, cert):
                     while b"\r\n\r\n" not in req:
                         req += read_n(c, 1)
                     assert (
-                        req.startswith(b"GET /api/agent/ws HTTP/1.1")
+                        req.startswith(b"GET /api/v1/agent/stream HTTP/1.1")
                         and b"Authorization: Bearer unit-demo\r\n" in req
                     )
                     key = req.split(b"Sec-WebSocket-Key: ")[1].split(b"\r")[0]
@@ -107,7 +107,7 @@ def test(arch, ctx, cert):
                         except ConnectionError:
                             pass
                         continue
-                    assert json.loads(frame(c)[1])["method"] == "hello"
+                    assert json.loads(frame(c)[1])["type"] == "identify"
                     if attempt == 1:
                         c.sendall(b"\x81\x7f" + struct.pack(">Q", 65537))
                         try:
@@ -115,13 +115,16 @@ def test(arch, ctx, cert):
                         except ConnectionError:
                             pass
                         continue
-                    send(c, 1, b'{"method":"ping.')
+                    send(c, 1, b'{"type":"pro')
                     send(c, 137, b"probe")
-                    send(c, 128, b'tasks","params":[]}')
+                    send(c, 128, b'bes","data":[]}')
                     assert frame(c) == (10, b"probe")
-                    a = json.loads(frame(c)[1])["params"]
-                    b = json.loads(frame(c)[1])["params"]
-                    assert a["mem_total"] > 0 and b["boot_id"] == a["boot_id"]
+                    a = json.loads(frame(c)[1])
+                    b = json.loads(frame(c)[1])
+                    assert a["type"] == b["type"] == "sample"
+                    assert a["seq"] == 1 and b["seq"] == 2
+                    assert len(a["data"]) == len(b["data"]) == 13
+                    assert a["base"][2] > 0 and a["base"][0] and "base" not in b
                     print(
                         "PASS",
                         arch,
@@ -133,32 +136,33 @@ def test(arch, ctx, cert):
             stop(p)
 
 
-with tempfile.TemporaryDirectory() as tmp:
-    cert = Path(tmp) / "cert.pem"
-    key = Path(tmp) / "key.pem"
-    subprocess.run(
-        [
-            "openssl",
-            "req",
-            "-newkey",
-            "rsa:2048",
-            "-x509",
-            "-nodes",
-            "-out",
-            cert,
-            "-keyout",
-            key,
-            "-days",
-            "1",
-            "-subj",
-            "/CN=localhost",
-            "-addext",
-            "subjectAltName=DNS:localhost",
-        ],
-        check=True,
-        stderr=subprocess.DEVNULL,
-    )
-    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    ctx.load_cert_chain(cert, key)
-    for arch in ("amd64", "arm64"):
-        test(arch, ctx, cert)
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        cert = Path(tmp) / "cert.pem"
+        key = Path(tmp) / "key.pem"
+        subprocess.run(
+            [
+                "openssl",
+                "req",
+                "-newkey",
+                "rsa:2048",
+                "-x509",
+                "-nodes",
+                "-out",
+                cert,
+                "-keyout",
+                key,
+                "-days",
+                "1",
+                "-subj",
+                "/CN=localhost",
+                "-addext",
+                "subjectAltName=DNS:localhost",
+            ],
+            check=True,
+            stderr=subprocess.DEVNULL,
+        )
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        for arch in ("amd64", "arm64"):
+            test(arch, ctx, cert)

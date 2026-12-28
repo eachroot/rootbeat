@@ -1,8 +1,12 @@
-# Monitor Rattle Agent 0.1.1
+# EachRoot Monitor Agent 0.2.0
 
-支持 Linux AMD64、ARM64。对接官方 monitor-probe/monitor v1.6.1，采集字段和协议以 monitor-probe/agent v1.3.1 为准。Agent 只向 Hub 发起出站连接，无需开放入站端口。
+支持 Linux AMD64、ARM64。默认使用 [EachRoot Monitor v1](docs/protocol.md)。Agent 只向 Hub 发起出站连接，无需开放入站端口。
 
-## 从 monitor-r 一键安装
+## 协议与升级顺序
+
+先将 Hub 更新到 0.2.0，再升级 Agent。新 Hub 支持 v1 和 0.1.x 两种连接。旧 Hub 在迁移期间可让新版 Agent 设置 `MONITOR_PROTOCOL=legacy` 或 `--protocol legacy`。完成迁移后移除该设置并重启服务。默认不会在连接失败后自动降级。
+
+## 从面板一键安装
 
 Hub 运行管理面板并保存数据。被监控的 Linux 服务器只安装 Rattle Agent。需要 systemd、curl、CA 证书、sha256sum、flock 和 root 权限。
 
@@ -18,9 +22,9 @@ Hub 运行管理面板并保存数据。被监控的 Linux 服务器只安装 Ra
 如果目标机不能从面板下载程序，可在 Hub 面板创建独立的私有节点，复制该节点的 token。将压缩包及外部 SHA256SUMS 复制到目标机，在可信渠道核对摘要后执行以下命令。
 
 ```bash
-grep '  monitor-r-0.1.1-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar xzf monitor-r-0.1.1-linux.tar.gz
-cd monitor-r-0.1.1
+grep '  monitor-r-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf monitor-r-0.2.0-linux.tar.gz
+cd monitor-r-0.2.0
 bash install.sh --check
 sudo bash install.sh
 ```
@@ -34,8 +38,8 @@ sudo bash install.sh
 - `MONITOR_SERVER` 是 Hub 基础 URL，`MONITOR_TOKEN` 是节点凭据。远程只允许 HTTPS/WSS，回环测试可用 `http://127.0.0.1:28080`。
 - `MONITOR_INTERVAL` 为 1 到 3600 秒，默认 1。可定义 `MONITOR_IFACE=eth0,eth1` 或 `MONITOR_IFACE=-eth1`。需要其他 CA 路径时设置 `MONITOR_CA_FILE`。
 - `/opt/monitor-r/monitor-r --sample` 只采集并打印一次本机信息。输出含主机名、地址与启动标识，请勿直接分享。
-- 停用命令是 `sudo systemctl disable --now monitor-r`。原版 `monitor-agent` 服务保持独立。
+- 停用命令是 `sudo systemctl disable --now monitor-r`。同机其他监控服务保持独立。
 
 ## 适用范围
 
-这是一个实验性实现。使用 Danger 的 Rattle 工具链，核心逻辑使用 Rattle 的 Rust 方言，Linux 和 Mbed TLS 通过 C 接口调用。未做形式化证明。支持 WebSocket 握手、心跳、重连、完整上报、协商后省略不变字段、面板下发的 TCP 探测。当前没有单独的双栈 NAT 出口探测连接，特殊网络或文件系统的统计建议先对照检查。
+这是一个实验性实现。核心逻辑使用 Rattle 的 Rust 方言，Linux 和 Mbed TLS 通过 C 接口调用。支持 WebSocket 握手、心跳、重连、首帧基准上报和面板下发的 TCP 探测。当前没有单独的双栈 NAT 出口探测连接，特殊网络或文件系统的统计建议先对照检查。

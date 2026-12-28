@@ -1,4 +1,4 @@
-// Single-threaded FFI for upstream libraries. Routing and monitoring live in .rt.
+// Single-threaded FFI for system and bundled libraries. Routing and monitoring live in .rt.
 #include "mongoose.h"
 #include "sqlite3.h"
 #include "argon2.h"
@@ -9,8 +9,8 @@
 #include <sys/stat.h>
 
 static sqlite3 *db;
-// Six fixed statements on the telemetry path. No user input is part of SQL.
-static sqlite3_stmt *cached[6];
+// Fixed statements on the telemetry path. No user input is part of SQL.
+static sqlite3_stmt *cached[7];
 static int reuse;
 static struct mg_mgr mgr;
 static volatile sig_atomic_t stopping;

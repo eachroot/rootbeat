@@ -8,12 +8,14 @@ mod web;
 use io::*;
 use std::env;
 
-const VERSION: &str = "0.1.0";
+const VERSION: &str = "0.2.0";
 struct Peer {
     id: u64,
     node: String,
     ip: String,
     session: String,
+    v1: bool,
+    identified: bool,
     received: u64,
     report: u64,
     ping: u64,

@@ -2,24 +2,6 @@
   'use strict';
   if (window.__monitorSshMounted || location.pathname !== '/') return;
   window.__monitorSshMounted = true;
-  const siteAuthor = 'EachRoot';
-  const siteProject = 'https://github.com/eachroot/monitor';
-  let byline;
-  function credit() {
-    if (byline?.isConnected) return;
-    const upstream = document.querySelector('footer a[href="https://github.com/monitor-probe/monitor"]');
-    if (!upstream) return;
-    // Only change the site byline. Keep the separate Emerald attribution intact.
-    byline = document.createElement('a');
-    byline.className = 'font-medium text-foreground transition-opacity hover:opacity-80';
-    byline.href = siteProject;
-    byline.target = '_blank';
-    byline.rel = 'noopener noreferrer';
-    byline.title = 'EachRoot / monitor · GitHub';
-    byline.dataset.siteAuthor = '';
-    byline.textContent = siteAuthor;
-    upstream.parentElement.replaceChildren('本站作者 ', byline);
-  }
   const host = document.createElement('div');
   host.id = 'monitor-ssh';
   host.style.cssText = 'pointer-events:auto;min-width:0;position:relative;';
@@ -196,7 +178,6 @@
     if(e.target===modal&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))leave();
   });
   function mount() {
-    credit();
     const home=document.querySelector('#app .home-view');
     const holder=home?.querySelector('.nodes [role="tabpanel"]:not([hidden]) > .grid') ||
                  home?.querySelector('.nodes .grid') || home?.querySelector('.node-info') || home;
@@ -210,7 +191,7 @@
   }
   let watching=false;
   const observe=new MutationObserver(()=>{
-    if(byline?.isConnected && host.isConnected && !host.classList.contains('standalone'))return;
+    if(host.isConnected && !host.classList.contains('standalone'))return;
     if(!watching){watching=true;requestAnimationFrame(()=>{watching=false;mount()})}
   });
   observe.observe(document.getElementById('app')||document.body,{childList:true,subtree:true});

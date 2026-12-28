@@ -50,7 +50,7 @@ pub fn host_port(s: &str, default: u16) -> Option<(String, String)> {
     }
     Some((host.to_string(), port.to_string()))
 }
-pub fn endpoint(url: &str) -> Option<Endpoint> {
+pub fn endpoint(url: &str, legacy: bool) -> Option<Endpoint> {
     if url.len() > 2048
         || !url.bytes().all(|b| b >= 33 && b < 127)
         || url.contains('@')
@@ -77,7 +77,12 @@ pub fn endpoint(url: &str) -> Option<Endpoint> {
     } else {
         host
     };
-    let path = format!("{}/api/agent/ws", &rest[auth.len()..]);
+    let route = if legacy {
+        "/api/agent/ws"
+    } else {
+        "/api/v1/agent/stream"
+    };
+    let path = format!("{}{}", &rest[auth.len()..], route);
     Some(Endpoint {
         host,
         port,
@@ -103,7 +108,8 @@ impl Socket {
         let host = os::z(&ep.host);
         let port = os::z(&ep.port);
         let ca = os::z(cafile);
-        let rc = unsafe { os::stream_open(host.as_ptr(), port.as_ptr(), ep.tls as i32, ca.as_ptr()) };
+        let rc =
+            unsafe { os::stream_open(host.as_ptr(), port.as_ptr(), ep.tls as i32, ca.as_ptr()) };
         if rc != 0 {
             eprintln!("connection/TLS failed ({})", rc);
             return None;
@@ -113,7 +119,13 @@ impl Socket {
         if unsafe { os::upgrade_keys(key.as_mut_ptr(), expected.as_mut_ptr()) } != 0 {
             return None;
         }
-        let req=format!("GET {} HTTP/1.1\r\nHost: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {}\r\nUser-Agent: monitor-r/0.1.1\r\n\r\n",ep.path,ep.authority,os::line(&key,24),token);
+        let req = format!(
+            "GET {} HTTP/1.1\r\nHost: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {}\r\nUser-Agent: monitor-r/0.2.0\r\n\r\n",
+            ep.path,
+            ep.authority,
+            os::line(&key, 24),
+            token
+        );
         if !send(req.as_bytes()) {
             return None;
         }
@@ -144,7 +156,9 @@ impl Socket {
                         "sec-websocket-accept" => accept = v.trim() == os::line(&expected, 28),
                         "upgrade" => up = v.trim().eq_ignore_ascii_case("websocket"),
                         "connection" => {
-                            connection = v.split(',').any(|w| w.trim().eq_ignore_ascii_case("upgrade"))
+                            connection = v
+                                .split(',')
+                                .any(|w| w.trim().eq_ignore_ascii_case("upgrade"))
                         }
                         "sec-websocket-extensions" | "sec-websocket-protocol" => return None,
                         _ => {}
@@ -255,7 +269,9 @@ impl Socket {
                             }
                             10 => {}
                             0 | 1 => {
-                                if (kind == 0) != self.continuing || self.fragments.len() + len > LIMIT {
+                                if (kind == 0) != self.continuing
+                                    || self.fragments.len() + len > LIMIT
+                                {
                                     return None;
                                 }
                                 self.fragments.extend_from_slice(payload);

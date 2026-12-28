@@ -1,10 +1,10 @@
-"""Start stock, isolated hubs and real clients. No stored tokens or production writes."""
+"""Exercise both wire formats using the local Hub and Agent. No stored tokens or production writes."""
 
 import contextlib
 import http.client
 import json
 import os
-import re
+import secrets
 import shutil
 import socket
 import sqlite3
@@ -16,7 +16,6 @@ from pathlib import Path
 from bench import compare
 
 root = Path(__file__).resolve().parents[1]
-tools = root / ".tools"
 dist = root / "dist"
 qemu = (
     os.getenv("QEMU_AARCH64")
@@ -39,9 +38,8 @@ def stop(proc):
             proc.wait()
 
 
-def test(version, seconds, probes):
-    assert version == "1.6.1"
-    hubfile = tools / "monitor-hub-x86_64-unknown-linux-musl"
+def test(seconds, probes):
+    hubfile = root / "hub/dist/monitor-r-hub-linux-amd64"
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -49,19 +47,18 @@ def test(version, seconds, probes):
     with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
         logs = stack.enter_context(open(Path(d) / "hub.log", "w+"))
         argv = [hubfile, "--listen", site, "--db", str(Path(d) / "monitor.db")]
-        argv += ["--site", "https://monitor-r.example.org"]
+        password = secrets.token_hex(24)
+        (Path(d) / "seed").write_text(password)
+        argv += ["--site", "https://localhost.test", "--init-password-file", "seed"]
         hub = subprocess.Popen(argv, cwd=d, stdout=logs, stderr=logs)
         stack.callback(stop, hub)
-        for _ in range(150):
-            log = (Path(d) / "hub.log").read_text()
-            m = re.search(r"Emergency password:\s+(\S+)", log)
-            if m:
+        for _ in range(100):
+            if "listening on" in (Path(d) / "hub.log").read_text():
                 break
-            if hub.poll() is not None:
-                break
+            assert hub.poll() is None, "Hub failed"
             time.sleep(0.1)
-        if not m:
-            raise RuntimeError("Hub startup: " + log[:120].split("password")[0])
+        else:
+            raise RuntimeError("Hub startup timed out")
         headers = {
             "Host": "localhost.test",
             "Origin": "https://localhost.test",
@@ -88,7 +85,7 @@ def test(version, seconds, probes):
             return json.loads(data)
 
         time.sleep(0.25)
-        call("auth/login", {"password": m[1]})
+        call("auth/login", {"password": password})
         ids = {}
         agents = {}
 
@@ -96,13 +93,19 @@ def test(version, seconds, probes):
             nid = call("nodes", {"name": name, "public": False})["id"]
             token = call(f"nodes/{nid}/token")["token"]
             ids[name] = nid
-            env = dict(os.environ, MONITOR_SERVER="http://" + site, MONITOR_TOKEN=token)
+            env = dict(
+                os.environ,
+                MONITOR_SERVER="http://" + site,
+                MONITOR_TOKEN=token,
+                MONITOR_PROTOCOL="v1",
+                MONITOR_INTERVAL="1",
+            )
             proc = subprocess.Popen(cmd, cwd=d, env=env, stdout=subprocess.DEVNULL)
             stack.callback(stop, proc)
             agents[name] = proc
 
-        start("rust", [tools / "monitor-agent-x86_64-unknown-linux-musl"])
-        start("rattle", [dist / "monitor-r-linux-amd64"])
+        start("legacy", [dist / "monitor-r-linux-amd64", "--protocol", "legacy"])
+        start("v1", [dist / "monitor-r-linux-amd64"])
         if probes:
             start("arm", [qemu, dist / "monitor-r-linux-arm64"])
         time.sleep(5)
@@ -113,7 +116,6 @@ def test(version, seconds, probes):
                 label = n["name"]
                 metrics = n.get("metrics") or {}
                 print(
-                    version,
                     label,
                     n.get("agent_version"),
                     n.get("arch"),
@@ -195,8 +197,11 @@ def test(version, seconds, probes):
             )
         msg = (Path(d) / "hub.log").read_text()
         assert "reports without" not in msg
-        print("PASS", version, flush=True)
+        print("PASS both protocols", flush=True)
 
 
 if __name__ == "__main__":
-    test(sys.argv[1], int(sys.argv[2]), "--probes" in sys.argv)
+    test(
+        int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 0,
+        "--probes" in sys.argv,
+    )

@@ -193,7 +193,7 @@ fn virt(cpu: &str) -> String {
     }
     String::new()
 }
-pub fn hello(s: &Sample) -> String {
+pub fn hello(s: &Sample, legacy: bool) -> String {
     let cpu = read("/proc/cpuinfo");
     let mut model = field(&cpu, "model name");
     if model.is_empty() {
@@ -228,8 +228,27 @@ pub fn hello(s: &Sample) -> String {
         .filter(|l| l.starts_with("cpu"))
         .count()
         .saturating_sub(1);
-    format!("{{\"method\":\"hello\",\"params\":{{\"hostname\":{},\"os\":{},\"kernel\":{},\"arch\":{},\"virt\":{},\"cpu_name\":{},\"cpu_cores\":{},\"agent_version\":\"monitor-r/0.1.1\",\"ipv4\":{},\"ipv6\":{},\"mem_total\":{},\"swap_total\":{},\"disk_total\":{}}}}}",
-        quoted(read("/proc/sys/kernel/hostname").trim()),quoted(pretty),quoted(read("/proc/sys/kernel/osrelease").trim()),quoted(os::line(&arch,len)),quoted(&virt(&cpu)),quoted(model),cores,quoted(&ip4),quoted(&ip6),s.mem,s.swap,s.disk)
+    let prefix = if legacy {
+        r#"{"method":"hello","params":"#
+    } else {
+        r#"{"type":"identify","data":"#
+    };
+    format!(
+        "{}{{\"hostname\":{},\"os\":{},\"kernel\":{},\"arch\":{},\"virt\":{},\"cpu_name\":{},\"cpu_cores\":{},\"agent_version\":\"monitor-r/0.2.0\",\"ipv4\":{},\"ipv6\":{},\"mem_total\":{},\"swap_total\":{},\"disk_total\":{}}}}}",
+        prefix,
+        quoted(read("/proc/sys/kernel/hostname").trim()),
+        quoted(pretty),
+        quoted(read("/proc/sys/kernel/osrelease").trim()),
+        quoted(os::line(&arch, len)),
+        quoted(&virt(&cpu)),
+        quoted(model),
+        cores,
+        quoted(&ip4),
+        quoted(&ip6),
+        s.mem,
+        s.swap,
+        s.disk
+    )
 }
 
 fn volume(path: &str) -> (u64, u64) {
@@ -408,10 +427,15 @@ pub fn sample(spec: &str) -> Sample {
             hash = (hash ^ b as u64).wrapping_mul(1099511628211);
         }
     }
-    let epoch = format!("{}/{:016x}", read("/proc/sys/kernel/random/boot_id").trim(), hash);
+    let epoch = format!(
+        "{}/{:016x}",
+        read("/proc/sys/kernel/random/boot_id").trim(),
+        hash
+    );
     let s4 = read("/proc/net/sockstat");
     let s6 = read("/proc/net/sockstat6");
-    let tcp = sockets(&s4, "TCP", "inuse") + sockets(&s4, "TCP", "tw") + sockets(&s6, "TCP6", "inuse");
+    let tcp =
+        sockets(&s4, "TCP", "inuse") + sockets(&s4, "TCP", "tw") + sockets(&s6, "TCP6", "inuse");
     let udp = sockets(&s4, "UDP", "inuse") + sockets(&s6, "UDP6", "inuse");
     let up = num(read("/proc/uptime").split('.').next().unwrap_or(""));
     let avg = read("/proc/loadavg");
@@ -444,7 +468,7 @@ pub fn sample(spec: &str) -> Sample {
     }
 }
 impl Sample {
-    pub fn report(&self, prev: &Sample, spec: &str, sticky: bool) -> String {
+    pub fn report(&self, prev: &Sample, spec: &str, sticky: bool, seq: u64) -> String {
         let all = self.total.saturating_sub(prev.total);
         let busy = all.saturating_sub(self.idle.saturating_sub(prev.idle));
         let cpu = (busy * 10000 + all / 2) / all.max(1);
@@ -460,8 +484,62 @@ impl Sample {
             }
         }
         let span = self.at.saturating_sub(prev.at).max(1);
-        let mut body=format!("{{\"method\":\"report\",\"params\":{{\"uptime\":{},\"cpu\":{}.{:02},\"load\":{},\"mem_used\":{},\"swap_used\":{},\"disk_used\":{},\"net_rx_total\":{},\"net_tx_total\":{},\"net_rx\":{},\"net_tx\":{},\"tcp\":{},\"udp\":{},\"procs\":{}",
-            self.up,cpu/100,cpu%100,self.load,self.used,self.swused,self.busy,self.rx,self.tx,dr*1000/span,dt*1000/span,self.tcp,self.udp,self.procs);
+        if seq != 0 {
+            // ERM/1: one full base per connection, then only on topology changes.
+            let mut msg = format!(
+                "{{\"type\":\"sample\",\"seq\":{},\"data\":[{},{},{},{},{},{},{},{},{},{},{},{},{}]",
+                seq,
+                self.up,
+                cpu.min(10000),
+                self.load,
+                self.used,
+                self.swused,
+                self.busy,
+                self.rx,
+                self.tx,
+                dr * 1000 / span,
+                dt * 1000 / span,
+                self.tcp,
+                self.udp,
+                self.procs
+            );
+            if seq == 1
+                || self.epoch != prev.epoch
+                || self.mem != prev.mem
+                || self.swap != prev.swap
+                || self.disk != prev.disk
+            {
+                write!(
+                    &mut msg,
+                    ",\"base\":[{},{},{},{},{}]",
+                    quoted(&self.epoch),
+                    quoted(spec),
+                    self.mem,
+                    self.swap,
+                    self.disk
+                )
+                .unwrap();
+            }
+            msg.push('}');
+            return msg;
+        }
+        let mut body = format!(
+            "{{\"method\":\"report\",\"params\":{{\"uptime\":{},\"cpu\":{}.{:02},\"load\":{},\"mem_used\":{},\"swap_used\":{},\"disk_used\":{},\"net_rx_total\":{},\"net_tx_total\":{},\"net_rx\":{},\"net_tx\":{},\"tcp\":{},\"udp\":{},\"procs\":{}",
+            self.up,
+            cpu / 100,
+            cpu % 100,
+            self.load,
+            self.used,
+            self.swused,
+            self.busy,
+            self.rx,
+            self.tx,
+            dr * 1000 / span,
+            dt * 1000 / span,
+            self.tcp,
+            self.udp,
+            self.procs
+        );
         if !sticky || self.epoch != prev.epoch {
             write!(&mut body, ",\"boot_id\":{}", quoted(&self.epoch)).unwrap();
         }

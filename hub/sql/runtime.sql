@@ -19,6 +19,14 @@ CREATE TABLE IF NOT EXISTS hub_pending (
   mem INTEGER, swap INTEGER, disk INTEGER, rx INTEGER, tx INTEGER, tcp INTEGER,
   udp INTEGER, procs INTEGER
 );
+-- Per-node activity lives only as long as this connection to SQLite.
+CREATE TEMP TABLE active_samples(id INTEGER PRIMARY KEY, seen INTEGER NOT NULL);
+CREATE TEMP TRIGGER remember_sample AFTER INSERT ON reading BEGIN
+ INSERT INTO active_samples VALUES(new.id,new.ts)
+ ON CONFLICT(id) DO UPDATE SET seen=max(seen,excluded.seen);
+END;
+CREATE INDEX temp.reading_time ON reading(ts);
+-- Recovering unfinished samples populates the same index as live ingestion.
 INSERT INTO reading SELECT * FROM hub_pending;
 CREATE TEMP TABLE throttle (addr TEXT NOT NULL, what TEXT NOT NULL, first INTEGER NOT NULL,
     fails INTEGER NOT NULL, PRIMARY KEY(addr,what));

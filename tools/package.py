@@ -24,6 +24,7 @@ for label, machine in [("amd64", 62), ("arm64", 183)]:
 for name in ["install.sh", "monitor-r.service"]:
     put(name, (root / "deploy" / name).read_bytes())
 put("USAGE.md", (root / "USAGE.md").read_bytes())
+put("docs/protocol.md", (root / "docs/protocol.md").read_bytes())
 put(
     "licenses/monitor-agent-MIT.txt",
     (root / "licenses/monitor-agent-MIT.txt").read_bytes(),
@@ -52,13 +53,13 @@ def digest(data):
 
 manifest = "".join(digest(v) + "  " + k + "\n" for k, v in sorted(files.items()))
 put("SHA256SUMS", manifest.encode())
-target = out / "monitor-r-0.1.1-linux.tar.gz"
+target = out / "monitor-r-0.2.0-linux.tar.gz"
 with (
     gzip.GzipFile(filename=target, mode="wb", mtime=0) as gz,
     tarfile.open(fileobj=gz, mode="w") as tg,
 ):
     for name, data in sorted(files.items()):
-        info = tarfile.TarInfo("monitor-r-0.1.1/" + name)
+        info = tarfile.TarInfo("monitor-r-0.2.0/" + name)
         info.size = len(data)
         info.mode = (
             0o755

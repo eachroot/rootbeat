@@ -6,10 +6,11 @@ python3 - <<'PY'
 import subprocess, tarfile, tempfile
 from pathlib import Path
 with tempfile.TemporaryDirectory() as d:
-    with tarfile.open("monitor-r-0.1.1-linux.tar.gz") as f:
+    with tarfile.open("monitor-r-0.2.0-linux.tar.gz") as f:
         assert all(x.isfile() and not x.name.startswith("/") and ".." not in x.name for x in f)
         f.extractall(d,filter="data")
-    root=Path(d)/"monitor-r-0.1.1"
+    root=Path(d)/"monitor-r-0.2.0"
+    assert (root/"docs/protocol.md").read_bytes() == Path("../docs/protocol.md").read_bytes()
     p=subprocess.run(["bash","install.sh","--check"],cwd=root,stdout=subprocess.PIPE,text=True,check=True)
     print("packaged installer:",p.stdout.strip().splitlines()[-1])
     for arch in ("amd64","arm64"):

@@ -16,11 +16,12 @@ fn tasks(p: &Peer) {
         &[&p.node],
     );
     if !body.is_empty() {
-        send(
-            p.id,
-            1,
-            &format!("{{\"method\":\"ping.tasks\",\"params\":{}}}", body),
-        );
+        let msg = if p.v1 {
+            format!("{{\"type\":\"probes\",\"data\":{}}}", body)
+        } else {
+            format!("{{\"method\":\"ping.tasks\",\"params\":{}}}", body)
+        };
+        send(p.id, 1, &msg);
     }
 }
 pub fn refresh(h: &Hub) {
@@ -50,6 +51,7 @@ pub fn open(h: &mut Hub, id: u64, node: String, session: String, ip: String) {
         error(400, "invalid WebSocket upgrade");
         return;
     }
+    let v1 = get("@u") == "/api/v1/agent/stream";
     if unsafe { accept_ws() } == 0 {
         return;
     }
@@ -58,6 +60,8 @@ pub fn open(h: &mut Hub, id: u64, node: String, session: String, ip: String) {
         node,
         session,
         ip,
+        v1,
+        identified: false,
         received: ms(),
         report: 0,
         ping: ms(),
@@ -75,11 +79,13 @@ pub fn open(h: &mut Hub, id: u64, node: String, session: String, ip: String) {
             send(id, 0, "");
             return;
         }
-        send(
-            id,
-            1,
-            r#"{"method":"capabilities","params":{"sticky":["boot_id","iface","mem_total","swap_total","disk_total"]}}"#,
-        );
+        if !p.v1 {
+            send(
+                id,
+                1,
+                r#"{"method":"capabilities","params":{"sticky":["boot_id","iface","mem_total","swap_total","disk_total"]}}"#,
+            );
+        }
         tasks(&p);
     }
     h.peers.push(p);
@@ -107,39 +113,74 @@ pub fn incoming(h: &mut Hub, id: u64) {
         send(id, 0, "");
         return;
     }
-    let method = field(&raw, "method");
-    let b = field(&raw, "params");
-    if !web::is_object(&b) {
+    let method = field(&raw, if p.v1 { "type" } else { "method" });
+    let node = &p.node;
+    let sample = if p.v1 { "sample" } else { "report" };
+    let identify = if p.v1 { "identify" } else { "hello" };
+    let probe = if p.v1 { "probe" } else { "ping.result" };
+    if method == sample {
+        if (p.v1 && !p.identified) || (p.report != 0 && now - p.report < 250) {
+            if p.v1 {
+                send(id, 0, "");
+            }
+            return;
+        }
+        let stamp = now.to_string();
+        let accepted = if p.v1 {
+            cached(7, sql::SAMPLE, &[node, &raw, &stamp])
+        } else {
+            let b = field(&raw, "params");
+            if !web::is_object(&b) {
+                return;
+            }
+            cached(4, sql::REPORT, &[node, &b, &stamp])
+        };
+        if accepted.unwrap_or_default().is_empty() {
+            if p.v1 {
+                send(id, 0, "");
+            }
+            return;
+        }
+        p.report = now;
+        let _ = cached(5, sql::TRAFFIC, &[node]);
+        let _ = cached(
+            6,
+            "INSERT INTO reading SELECT id,seen,cpu,mem_used,swap_used,disk_used,net_rx,net_tx,tcp,udp,procs FROM figures WHERE id=?1",
+            &[node],
+        );
         return;
     }
-    let node = &p.node;
-    match method.as_str() {
-        "hello" => {
-            let _ = query(sql::HELLO, &[node, &b, &p.ip]);
+    let b = field(&raw, if p.v1 { "data" } else { "params" });
+    if !web::is_object(&b) || (p.v1 && val("SELECT json_type(?1,'$.data')", &[&raw]) != "object") {
+        if p.v1 {
+            send(id, 0, "");
         }
-        "report" => {
-            if p.report != 0 && now - p.report < 250 {
-                return;
-            }
-            p.report = now;
-            if cached(4, sql::REPORT, &[node, &b, &now.to_string()])
-                .unwrap_or_default()
-                .is_empty()
-            {
-                return;
-            }
-            let _ = cached(5, sql::TRAFFIC, &[node]);
-            let _ = cached(
-                6,
-                "INSERT INTO reading SELECT id,seen,cpu,mem_used,swap_used,disk_used,net_rx,net_tx,tcp,udp,procs FROM figures WHERE id=?1",
-                &[node],
-            );
+        return;
+    }
+    if method == identify {
+        if p.v1
+            && val(
+                "SELECT json_type(?1,'$.agent_version')='text' AND length(?1->>'agent_version') BETWEEN 1 AND 64",
+                &[&b],
+            ) != "1"
+        {
+            send(id, 0, "");
+            return;
         }
-        "ping.result" => {
-            let _=query("INSERT OR REPLACE INTO ping_record(node_id,task_id,ts,latency)
-                SELECT node_id,task_id,unixepoch(),cast(?2->>'latency_ms' as integer) FROM ping_node WHERE node_id=?1 AND task_id=?2->>'task_id' AND json_type(?2,'$.latency_ms')='integer' AND (?2->>'latency_ms') BETWEEN -1 AND 600000",&[node,&b]);
+        p.identified = query(sql::HELLO, &[node, &b, &p.ip]).is_some();
+        if !p.identified {
+            send(id, 0, "");
         }
-        _ => {}
+    } else if method == probe && (!p.v1 || p.identified) {
+        let _ = query(
+            "INSERT OR REPLACE INTO ping_record(node_id,task_id,ts,latency)
+             SELECT node_id,task_id,unixepoch(),cast(?2->>'latency_ms' as integer) FROM ping_node
+             WHERE node_id=?1 AND task_id=?2->>'task_id' AND json_type(?2,'$.task_id')='integer'
+             AND json_type(?2,'$.latency_ms')='integer' AND (?2->>'latency_ms') BETWEEN -1 AND 600000",
+            &[node,&b],
+        );
+    } else if p.v1 {
+        send(id, 0, "");
     }
 }
 pub fn tick(h: &mut Hub) {

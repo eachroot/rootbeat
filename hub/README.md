@@ -1,15 +1,21 @@
-# 部署 Monitor Rattle Hub
+# 部署 EachRoot Monitor Hub
 
 Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[构建说明](../README.md)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
+
+## 从 0.1.x 升级
+
+备份数据库和配置，检查恢复副本可用后，停止旧进程。在独立目录使用新程序和原数据库启动 Hub，确认已有 Agent 在线，随后再更新 Agent。新装节点走 [EachRoot Monitor v1](../docs/protocol.md)。切回旧 Hub 前先让已升级的 Agent 设置 `MONITOR_PROTOCOL=legacy`，再切回旧程序。用备份还原数据库会丢失备份之后的记录。
+
+默认状态页和 Emerald 的前端源码都在本仓库。Emerald 访客归属查询默认关闭，可在主题设置开启。外部汇率请求默认关闭，金额换算使用内置参考值，构建时设置 `VITE_MONITOR_ONLINE_RATES=true` 可以启用在线汇率。选择点状地图时浏览器可能访问外部地图资源。
 
 ## 首次启动
 
 以独立的非特权账户在 Linux 上操作。进入 `hub/dist` 并校验安装包。另选一个持久目录保存数据库，更新程序时保留这个目录。
 
 ```bash
-grep '  monitor-r-hub-0.1.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar -xzf monitor-r-hub-0.1.0-linux.tar.gz
-cd monitor-r-hub-0.1.0
+grep '  monitor-r-hub-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar -xzf monitor-r-hub-0.2.0-linux.tar.gz
+cd monitor-r-hub-0.2.0
 sha256sum -c SHA256SUMS
 
 umask 077

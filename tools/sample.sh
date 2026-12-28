@@ -10,7 +10,9 @@ for arch in amd64 arm64; do
   fi
   "${cmd[@]}" "dist/monitor-r-linux-$arch" --sample | python3 -c 'import sys,json;
 for l in sys.stdin:
- d=json.loads(l)["params"]
+ d=json.loads(l)["data"]
+ if isinstance(d,list):
+  print("sample values",len(d));continue
  print({k:v for k,v in d.items() if k not in ("hostname","ipv4","ipv6","boot_id")})'
 done
 wc -c dist/*

@@ -69,7 +69,7 @@ fetch() {
     (cd "$stage" && printf '%s  monitor-r\n' "$hash" | sha256sum -c -) ||
         die "binary SHA-256 mismatch"
 }
-# v1.6.1 returns a valid held token even outside an open batch window.
+# A valid token can be verified even outside an open enrollment window.
 # With no registration key this request cannot create a node.
 authorize() {
     if [ -n "$key" ]; then
@@ -84,7 +84,7 @@ authorize() {
         printf 'X-Node-Token: %s\n' "$held" >>"$stage/headers"
     fi
     answer=$(printf '%s' "$name" | curl -qfsS --proto '=https' --connect-timeout 12 \
-        --max-time 30 --header "@$stage/headers" --data-binary @- "$site/api/agent/register") ||
+        --max-time 30 --header "@$stage/headers" --data-binary @- "$site/api/v1/agent/enroll") ||
         die "Hub refused the token or batch key, or is unreachable"
     valid_key "$answer" || die "invalid Hub response"
     [ -n "$key" ] || [ "$answer" = "$token" ] || die "node token mismatch"

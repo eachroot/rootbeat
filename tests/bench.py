@@ -71,7 +71,8 @@ if __name__ == "__main__":
     print(
         json.dumps(
             compare(
-                {"rust": int(sys.argv[1]), "rattle": int(sys.argv[2])}, int(sys.argv[3])
+                {"baseline": int(sys.argv[1]), "candidate": int(sys.argv[2])},
+                int(sys.argv[3]),
             )
         )
     )

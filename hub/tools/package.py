@@ -1,4 +1,4 @@
-"""Build a private, dual-architecture runtime archive using an explicit file list."""
+"""Build a dual-architecture runtime archive using an explicit file list."""
 
 import gzip
 import hashlib
@@ -11,7 +11,7 @@ here = Path(__file__).resolve().parents[1]
 out = here / "dist"
 root = here.parent
 files = {}
-prefix = "monitor-r-hub-0.1.0"
+prefix = "monitor-r-hub-0.2.0"
 
 
 def sha(data):
@@ -40,14 +40,14 @@ with tarfile.open(out / "web.tar.gz") as archive:
     for member in archive:
         name = member.name
         assert member.isfile() and re.fullmatch(
-            r"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rattle/assets/[\w.-]+|rattle/(?:install\.sh|v0\.1\.1/(?:monitor-r-linux-(?:amd64|arm64)|LICENSES\.txt)))",
+            r"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rattle/assets/[\w.-]+|rattle/(?:install\.sh|v0\.2\.0/(?:monitor-r-linux-(?:amd64|arm64)|LICENSES\.txt)))",
             name,
         )
         put(name, archive.extractfile(member).read())
 for arch in ("amd64", "arm64"):
     filename = "monitor-r-linux-" + arch
     assert (
-        files["web/rattle/v0.1.1/" + filename]
+        files["web/rattle/v0.2.0/" + filename]
         == (root / "dist" / filename).read_bytes()
     )
 for fname, source, label in (
@@ -60,12 +60,22 @@ put("licenses/monitor-MIT.txt", (root / "licenses/monitor-MIT.txt").read_bytes()
 put(
     "licenses/emerald-LICENSE.txt", (root / "licenses/emerald-LICENSE.txt").read_bytes()
 )
-put("licenses/shared-runtime-notices.txt", files["web/rattle/v0.1.1/LICENSES.txt"])
+put("licenses/default-theme-LICENSE.txt", (root / "web/default/LICENSE").read_bytes())
+put("licenses/shared-runtime-notices.txt", files["web/rattle/v0.2.0/LICENSES.txt"])
 put("start.sh", (here / "tools/start.sh").read_bytes())
 put("nginx/monitor.example.conf", (here / "deploy/nginx.conf").read_bytes())
 for name in ("auth.inc", "locations.inc", "nocache.inc", "card.js", "card.css"):
     put("nginx/monitor-r-ui/" + name, (here / "ui/monitor-ssh" / name).read_bytes())
-put("README.md", (here / "README.md").read_bytes())
+instructions = (here / "README.md").read_text(encoding="utf8")
+instructions = (
+    instructions.replace("(../USAGE.md)", "(USAGE.md)")
+    .replace("(../docs/", "(docs/")
+    .replace("(deploy/nginx.conf)", "(nginx/monitor.example.conf)")
+    .replace("(../README.md)", "(https://github.com/eachroot/monitor)")
+)
+put("README.md", instructions.encode())
+for name in ("USAGE.md", "docs/protocol.md", "docs/performance.md"):
+    put(name, (root / name).read_bytes())
 put(
     "SHA256SUMS", "".join(f"{sha(v)}  {k}\n" for k, v in sorted(files.items())).encode()
 )

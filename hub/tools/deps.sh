@@ -14,8 +14,6 @@ fetch() {
 fetch sqlite-amalgamation.zip c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782 https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
 fetch argon2.tar.gz daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c https://codeload.github.com/P-H-C/phc-winner-argon2/tar.gz/refs/tags/20190702
 fetch mongoose-7.24.tar.gz 0b21cc2ac2a094600d58f2bd20d42aa21ce88375adefc32af481fe89997285fb https://codeload.github.com/cesanta/mongoose/tar.gz/refs/tags/7.24
-fetch default-theme.tar.gz 4b8bdb0464daacddf473cec30056d45a56035ff795f9cc3b388ce26718b946b8 https://github.com/monitor-probe/monitor-theme-default/releases/download/v1.5.0/theme.tar.gz
-fetch emerald-1.0.9.tar.gz a9f51616c8e650720dc12f9933dfcbeaf478211779818f30779ffde8fc3eb670 https://github.com/binaryu/monitor-theme-emerald/releases/download/v1.0.9/theme.tar.gz
 dir=$work/hub
 python3 -m zipfile -e .tools/sqlite-amalgamation.zip "$dir"
 tar xf .tools/argon2.tar.gz -C "$dir" --no-same-owner

@@ -68,18 +68,20 @@ struct Probe {
 pub struct Tasks {
     items: Vec<Probe>,
     pub sticky: bool,
+    legacy: bool,
 }
 impl Tasks {
-    pub fn new() -> Tasks {
+    pub fn new(legacy: bool) -> Tasks {
         Tasks {
             items: Vec::new(),
             sticky: false,
+            legacy,
         }
     }
     pub fn update(&mut self, text: &str) -> Option<()> {
-        let method = value(text, "method")?;
-        let params = value(text, "params")?;
-        if method == "\"capabilities\"" {
+        let method = value(text, if self.legacy { "method" } else { "type" })?;
+        let params = value(text, if self.legacy { "params" } else { "data" })?;
+        if self.legacy && method == "\"capabilities\"" {
             let allowed = value(params, "sticky")?;
             self.sticky = [
                 "\"boot_id\"",
@@ -92,7 +94,12 @@ impl Tasks {
             .all(|v| allowed.contains(*v));
             return Some(());
         }
-        if method != "\"ping.tasks\"" {
+        let expected = if self.legacy {
+            "\"ping.tasks\""
+        } else {
+            "\"probes\""
+        };
+        if method != expected {
             return None;
         }
         let mut s = params.strip_prefix('[')?.strip_suffix(']')?.trim();
@@ -144,13 +151,21 @@ impl Tasks {
         for p in &mut self.items {
             if p.job.as_ref().is_some_and(|j| j.is_finished()) {
                 let ms = p.job.take()?.join().ok()?;
-                if ms >= -1
-                    && !sock.text(&format!(
-                        "{{\"method\":\"ping.result\",\"params\":{{\"task_id\":{},\"latency_ms\":{}}}}}",
-                        p.id, ms
-                    ))
-                {
-                    return None;
+                if ms >= -1 {
+                    let msg = if self.legacy {
+                        format!(
+                            "{{\"method\":\"ping.result\",\"params\":{{\"task_id\":{},\"latency_ms\":{}}}}}",
+                            p.id, ms
+                        )
+                    } else {
+                        format!(
+                            "{{\"type\":\"probe\",\"data\":{{\"task_id\":{},\"latency_ms\":{}}}}}",
+                            p.id, ms
+                        )
+                    };
+                    if !sock.text(&msg) {
+                        return None;
+                    }
                 }
             }
             if p.next <= now && p.job.is_none() {

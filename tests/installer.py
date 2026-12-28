@@ -9,7 +9,7 @@ import http.client
 import json
 import os
 from pathlib import Path
-import re
+import secrets
 import shutil
 import socket
 import ssl
@@ -26,7 +26,7 @@ conf = Path("/etc/monitor-r/agent.env")
 unit = Path("/etc/systemd/system/monitor-r.service")
 shim = Path("/opt/shim")
 ca = Path("/etc/ssl/certs/ca-certificates.crt")
-hubfile = root / ".tools/monitor-hub-x86_64-unknown-linux-musl"
+hubfile = root / "hub/dist/monitor-r-hub-linux-amd64"
 log = Path("/run/hub.log")
 corrupt = False
 
@@ -105,7 +105,7 @@ esac
 
 
 async def serve(reader, writer):
-    """Serve the exact bundle and proxy the registration API and WebSocket to the stock Hub."""
+    """Serve the exact bundle and proxy the registration API and WebSocket to the local Hub."""
 
     async def pipe(src, dest):
         while data := await src.read(65536):
@@ -116,7 +116,7 @@ async def serve(reader, writer):
     try:
         head = await reader.readuntil(b"\r\n\r\n")
         route = head.split(b" ")[1].decode()
-        if route in ("/api/agent/ws", "/api/agent/register"):
+        if route in ("/api/v1/agent/stream", "/api/v1/agent/enroll"):
             r, upstream = await asyncio.open_connection("127.0.0.1", 28080)
             upstream.write(head[:-2] + b"X-Forwarded-Proto: https\r\n\r\n")
             await upstream.drain()
@@ -133,8 +133,8 @@ async def serve(reader, writer):
         else:
             assert route in (
                 "/rattle/install.sh",
-                "/rattle/v0.1.1/monitor-r-linux-amd64",
-                "/rattle/v0.1.1/monitor-r-linux-arm64",
+                "/rattle/v0.2.0/monitor-r-linux-amd64",
+                "/rattle/v0.2.0/monitor-r-linux-arm64",
             )
             data = (public / route[1:]).read_bytes()
             if corrupt and "linux-" in route:
@@ -211,7 +211,7 @@ def exercise():
                 data = api("nodes")["nodes"]
                 n = next((n for n in data if n["name"] == label), None)
                 if n and n["online"] and (n.get("metrics") or {}).get("mem_total"):
-                    assert n["agent_version"] == "monitor-r/0.1.1"
+                    assert n["agent_version"] == "monitor-r/0.2.0"
                     assert n["arch"] == ("x86_64" if arch == "amd64" else "aarch64")
                     # The Hub first reports a cadence once two samples arrive.
                     if n["interval"] is None:
@@ -223,13 +223,12 @@ def exercise():
             stop(proc)
 
     for _ in range(100):
-        m = re.search(r"Emergency password:\s+(\S+)", log.read_text())
-        if m:
+        if "listening on" in log.read_text():
             break
         time.sleep(0.1)
-    assert m
-    time.sleep(0.3)
-    api("auth/login", {"password": m[1]})
+    else:
+        raise RuntimeError("Local Hub startup failed")
+    api("auth/login", {"password": Path("/run/seed").read_text()})
     nid = api("nodes", {"name": "single", "public": False})["id"]
     token = api(f"nodes/{nid}/token")["token"]
     single = ["--server", site, "--token", token]
@@ -293,6 +292,7 @@ async def main():
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     ctx.load_cert_chain(ca, "/run/test.key")
     listener = await asyncio.start_server(serve, "127.0.0.1", 443, ssl=ctx)
+    Path("/run/seed").write_text(secrets.token_hex(24))
     with log.open("w") as out:
         proc = subprocess.Popen(
             [
@@ -303,6 +303,8 @@ async def main():
                 "127.0.0.1:28080",
                 "--db",
                 "/run/monitor.db",
+                "--init-password-file",
+                "/run/seed",
             ],
             cwd="/run",
             stdout=out,
