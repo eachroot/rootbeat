@@ -43,7 +43,9 @@ cd monitor
 
 ## 架构与限制
 
-[Agent](src/main.rt) 按 [EachRoot Monitor v1](docs/protocol.zh-CN.md) 上报。[Hub](hub/src/main.rt) 使用单线程 [Linux 事件循环](hub/src/network.c)，配合 PicoHTTPParser 和 wslay 处理网络连接。[面板与主题](web)均从本仓库构建。管理界面目前使用中文。
+[Agent](src/main.rt) 按 [EachRoot Monitor v1](docs/protocol.zh-CN.md) 上报。[Hub](hub/src/main.rt) 使用单线程 [Linux 事件循环](hub/src/network.c)，配合 PicoHTTPParser 和 wslay 处理网络连接。[面板与主题](web)均从本仓库构建。
+
+管理面板、默认主题和 Emerald 主题按浏览器语言偏好顺序选择中文或英文。各中文地区均显示简体中文，两种语言都未匹配时显示英文。可在页头选择「简体中文」「English」或「跟随浏览器」。浏览器会记住选择，同一站点的页面和标签页同步切换。节点名、备注和公告保持原文。
 
 单个 Hub 最多接受 512 个同时连接，Agent、浏览器和 HTTP 请求共用额度。外部通知、GitHub 登录和 Hub 自动升级暂未接入。Agent 使用本机接口地址，未单独探测双栈 NAT 出口。部署前请验证公开权限、采集范围和恢复流程。
 

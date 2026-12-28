@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useEffect, useRef, useState } from "react"
 import { Copy } from "lucide-react"
 import { toast } from "sonner"
@@ -66,7 +67,7 @@ export function useRegisterWindow() {
         epoch.current++
         setKey("")
         setUntil(0)
-        toast.success("注册窗口已关闭")
+        toast.success(tr("注册窗口已关闭"))
       } catch (e) {
         toast.error((e as Error).message)
       }
@@ -79,7 +80,7 @@ function RattleOptions() {
     <div className="space-y-1">
       <h3 className="text-sm font-medium">Rattle Agent v{rattleVersion}</h3>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        以 root 在目标 Linux 服务器执行。脚本自动识别 AMD64 和 ARM64，使用 systemd 管理服务。
+        {tr("以 root 在目标 Linux 服务器执行。脚本自动识别 AMD64 和 ARM64，使用 systemd 管理服务。")}
       </p>
     </div>
   )
@@ -99,13 +100,12 @@ export function RegisterDialog({ site, reg, onClose }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>批量添加</DialogTitle>
+          <DialogTitle>{tr("批量添加")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-5">
           {/* One string: JSX turns a line break inside CJK text into a visible space. */}
           <p className="text-sm text-muted-foreground">
-            {"开一个一小时的注册窗口。期间这条命令在任意机器上跑一次，那台机器就会自己出现在列表里，" +
-              "名字默认是「节点 N」（N 是节点编号）。命令里没有任何一台机器的凭证，可以同时发给多台机器。"}
+            {tr("开一个一小时的注册窗口。期间这条命令在任意机器上跑一次，那台机器就会自己出现在列表里，名字默认是「节点 N」（N 是节点编号）。命令里没有任何一台机器的凭证，可以同时发给多台机器。")}
           </p>
           <section className="space-y-3">
             <RattleOptions />
@@ -114,27 +114,26 @@ export function RegisterDialog({ site, reg, onClose }: {
           </section>
           {reg.left > 0 ? (
             <section className="space-y-2 border-t pt-5">
-              <h3 className="text-sm font-medium">安装命令</h3>
+              <h3 className="text-sm font-medium">{tr("安装命令")}</h3>
               <Command className={`max-h-40 min-h-24 ${command ? "" : "text-muted-foreground"}`}>
-                {command || "网卡名有误，改正后显示命令"}
+                {command || tr("网卡名有误，改正后显示命令")}
               </Command>
               {/* Per machine, so it cannot be part of the one command. */}
               <p className="text-xs leading-relaxed text-muted-foreground">
-                要给某台单独起名，在它执行的命令末尾加 <code>--name 名字</code>，只对新建的节点生效。
-                在窗口关闭前，在每台目标机器上各执行一次。核对节点列表后立即关闭窗口。
+                {tr("要给某台单独起名，在它执行的命令末尾加")} <code>{tr("--name 名字")}</code>{tr("，只对新建的节点生效。 在窗口关闭前，在每台目标机器上各执行一次。核对节点列表后立即关闭窗口。")}
               </p>
-              <OptionRow title={`窗口 ${clock} 后自动关闭`} hint="到点自动失效，装完了也可以现在就关">
-                <Button variant="outline" size="sm" onClick={reg.close}>立即关闭</Button>
+              <OptionRow title={tr("窗口 {0} 后自动关闭", clock)} hint={tr("到点自动失效，装完了也可以现在就关")}>
+                <Button variant="outline" size="sm" onClick={reg.close}>{tr("立即关闭")}</Button>
               </OptionRow>
             </section>
           ) : (
-            <Button onClick={reg.open}>开启一小时窗口</Button>
+            <Button onClick={reg.open}>{tr("开启一小时窗口")}</Button>
           )}
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>关闭</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("关闭")}</Button>
           <Button onClick={() => copy(command)} disabled={!command}>
-            <Copy className="size-4" /> 复制
+            <Copy className="size-4" /> {tr("复制")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -156,11 +155,11 @@ function useIntervalOption(current?: number | null) {
 function IntervalOption({ option, batch = false }: { option: ReturnType<typeof useIntervalOption>; batch?: boolean }) {
   return (
     <OptionRow
-      title="上报间隔"
-      hint={batch ? "1–3600 秒，默认 1 秒。这一批机器都按这个间隔上报，机器多时可以调大" : (
+      title={tr("上报间隔")}
+      hint={batch ? tr("1–3600 秒，默认 1 秒。这一批机器都按这个间隔上报，机器多时可以调大") : (
         <>
-          1–3600 秒，默认 1 秒。不改动时沿用机器上原有的间隔
-          {option.current && <span className="mt-0.5 block">当前：{option.current} 秒</span>}
+          {tr("1–3600 秒，默认 1 秒。不改动时沿用机器上原有的间隔")}
+          {option.current && <span className="mt-0.5 block">{tr("当前：")}{option.current} {tr("秒")}</span>}
         </>
       )}
     >
@@ -172,10 +171,10 @@ function IntervalOption({ option, batch = false }: { option: ReturnType<typeof u
           value={option.typed}
           placeholder={String(option.current ?? 1)}
           onChange={(e) => option.setTyped(e.target.value.replace(/\D/g, ""))}
-          aria-label="上报间隔（秒）"
+          aria-label={tr("上报间隔（秒）")}
           className="tnum h-8 w-20 bg-background text-right"
         />
-        秒
+        {tr("秒")}
       </span>
     </OptionRow>
   )
@@ -196,8 +195,8 @@ function useIfaceOption(current: string | undefined) {
 
 function describeIface(spec: string) {
   const { only, skip } = ifaceChoice(spec)
-  const parts = [only && `只统计 ${only.replaceAll(",", "、")}`, skip && `不统计 ${skip.replaceAll(",", "、")}`]
-  return parts.filter(Boolean).join("；") || "默认规则"
+  const parts = [only && tr("只统计 {0}", only.replaceAll(",", tr("、"))), skip && tr("不统计 {0}", skip.replaceAll(",", tr("、")))]
+  return parts.filter(Boolean).join(tr("；")) || tr("默认规则")
 }
 
 function IfaceOption({ option, batch = false }: { option: ReturnType<typeof useIfaceOption>; batch?: boolean }) {
@@ -215,23 +214,23 @@ function IfaceOption({ option, batch = false }: { option: ReturnType<typeof useI
     </Field>
   )
   const hint = on
-    ? batch ? "每台机器都按这里的设置统计" : "覆盖这台机器原有的设置"
-    : batch ? "关闭时各台机器沿用原有设置，新机器按默认规则" : "关闭时沿用机器上原有的设置，转发流量的机器才需要指定"
+    ? batch ? tr("每台机器都按这里的设置统计") : tr("覆盖这台机器原有的设置")
+    : batch ? tr("关闭时各台机器沿用原有设置，新机器按默认规则") : tr("关闭时沿用机器上原有的设置，转发流量的机器才需要指定")
   return (
     <OptionRow
-      title="指定统计的网卡"
-      hint={<>{hint}{current !== undefined && <span className="mt-0.5 block">当前：{describeIface(current)}</span>}</>}
+      title={tr("指定统计的网卡")}
+      hint={<>{hint}{current !== undefined && <span className="mt-0.5 block">{tr("当前：")}{describeIface(current)}</span>}</>}
       toggle
       below={on && (
         <div className="space-y-2.5">
           <div className="grid gap-3 sm:grid-cols-2">
-            {field("only", "只统计", "如 WAN 口 eth1 或 pppoe-wan")}
-            {field("skip", "不统计", "如 LAN 口 eth0")}
+            {field("only", tr("只统计"), tr("如 WAN 口 eth1 或 pppoe-wan"))}
+            {field("skip", tr("不统计"), tr("如 LAN 口 eth0"))}
           </div>
           <p className={`text-xs leading-relaxed ${bad ? "text-destructive" : "text-muted-foreground"}`}>
             {bad
-              ? `「${bad.name}」不是有效的网卡名：写完整的名字，多个用逗号分隔`
-              : "写完整的网卡名，多个用逗号分隔。两项都留空即恢复默认规则。"}
+              ? tr("「{0}」不是有效的网卡名：写完整的名字，多个用逗号分隔", bad.name)
+              : tr("写完整的网卡名，多个用逗号分隔。两项都留空即恢复默认规则。")}
           </p>
         </div>
       )}
@@ -266,7 +265,7 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
   }, [node.id])
 
   const command = token && iface.valid ? installCommand(site, token, interval.flag, iface.flag) : ""
-  const placeholder = token ? "网卡名有误，改正后显示命令" : unread ? `读取凭证失败：${unread}` : "正在读取凭证…"
+  const placeholder = token ? tr("网卡名有误，改正后显示命令") : unread ? tr("读取凭证失败：{0}", unread) : tr("正在读取凭证…")
 
   async function rotate() {
     setRotating(true)
@@ -275,7 +274,7 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
       setToken(fresh.token)
       setUnread("")
       setConfirmRotate(false)
-      toast.success("凭证已换发，需用新命令重装")
+      toast.success(tr("凭证已换发，需用新命令重装"))
       onRotated()
     } catch (e) {
       toast.error((e as Error).message)
@@ -294,7 +293,7 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
           <DialogTitle>{nameText(node.name)}</DialogTitle>
           {/* The one place a single node's agent version is shown, and what an
               issue report asks for. Empty until the node has reported once. */}
-          {node.agent_version && <DialogDescription>当前运行 {agentLabel(node.agent_version)}</DialogDescription>}
+          {node.agent_version && <DialogDescription>{tr("当前运行")} {agentLabel(node.agent_version)}</DialogDescription>}
         </DialogHeader>
         <div className="space-y-5">
           <section className="space-y-3">
@@ -303,32 +302,32 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
             <IfaceOption option={iface} />
           </section>
           <section className="space-y-2 border-t pt-5">
-            <h3 className="text-sm font-medium">安装命令</h3>
+            <h3 className="text-sm font-medium">{tr("安装命令")}</h3>
             <Command className={`max-h-40 min-h-24 ${command ? "" : "text-muted-foreground"}`}>
               {command || placeholder}
             </Command>
             <p className="text-xs leading-relaxed text-muted-foreground">
-              命令含此节点的凭证，只在一台机器上使用。若旧 Agent 正在使用该凭证，请先停用旧服务。
+              {tr("命令含此节点的凭证，只在一台机器上使用。若旧 Agent 正在使用该凭证，请先停用旧服务。")}
             </p>
           </section>
-          <OptionRow title="换发凭证" hint="旧凭证立即作废，agent 掉线，需用新命令重装">
+          <OptionRow title={tr("换发凭证")} hint={tr("旧凭证立即作废，agent 掉线，需用新命令重装")}>
             <Button variant="outline" size="sm" disabled={rotating} onClick={() => setConfirmRotate(true)}>
-              换发
+              {tr("换发")}
             </Button>
           </OptionRow>
         </div>
         <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>关闭</Button>
+          <Button variant="ghost" onClick={onClose}>{tr("关闭")}</Button>
           <Button onClick={() => copy(command)} disabled={!command}>
-            <Copy className="size-4" /> 复制
+            <Copy className="size-4" /> {tr("复制")}
           </Button>
         </DialogFooter>
       </DialogContent>
       {confirmRotate && (
         <ConfirmDialog
-          title={`给「${node.name}」换发凭证？`}
-          description="旧凭证立即作废，agent 掉线，必须用新命令重装。仅在凭证可能泄露时使用。"
-          confirmLabel="换发凭证"
+          title={tr("给「{0}」换发凭证？", node.name)}
+          description={tr("旧凭证立即作废，agent 掉线，必须用新命令重装。仅在凭证可能泄露时使用。")}
+          confirmLabel={tr("换发凭证")}
           busy={rotating}
           onClose={() => setConfirmRotate(false)}
           onConfirm={rotate}

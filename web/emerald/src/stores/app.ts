@@ -1,3 +1,4 @@
+import { locale } from '@/i18n'
 import type { PublicSettings } from '@/utils/api'
 import type { ByteDecimalsConfig } from '@/utils/helper'
 import { usePreferredDark, useStorageAsync } from '@vueuse/core'
@@ -34,7 +35,7 @@ const useAppStore = defineStore('app', () => {
 
   // 使用 VueUse 的 useStorageAsync 搭配 safeStorage 实现自动持久化（防 SecurityError）
   const themeMode = useStorageAsync<ThemeMode>('themeMode', 'auto', safeStorage)
-  const lang = ref<Lang>('zh-CN')
+  const lang = computed<Lang>(() => locale())
   const publicSettings = ref<PublicSettings>()
   const nodeSelectedGroup = useStorageAsync<string>('nodeSelectedGroup', 'all', safeStorage)
   const isLoggedIn = ref<boolean>(false)

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { CurrencyCode } from '@/utils/financeHelper'
 import { Icon } from '@iconify/vue'
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
@@ -109,10 +110,10 @@ const monthlyAverageCostText = computed(() => {
     return '-'
 
   if (Number(data.value.billing_cycle) <= 0)
-    return appStore.lang === 'zh-CN' ? '不适用' : 'N/A'
+    return tr('不适用')
 
   const monthlyAverageCost = financeHelper.calculateMonthlyAverageCostCNY(data.value, exchangeRates.value)
-  return `${formatFinanceMetricValue(monthlyAverageCost, financeBaseCurrency.value)} / 月`
+  return tr('{0} / 月', formatFinanceMetricValue(monthlyAverageCost, financeBaseCurrency.value))
 })
 
 const remainingTimeText = computed(() => {
@@ -148,26 +149,26 @@ const metricCards = computed<MetricCard[]>(() => {
 
   return [
     {
-      label: '节点价格',
+      label: tr('节点价格'),
       value: nodePrice.value,
       unit: nodePrice.unit,
       icon: 'tabler:cash',
     },
     {
-      label: '月均支出',
+      label: tr('月均支出'),
       value: monthlyAverageCost.value,
       unit: monthlyAverageCost.unit,
       icon: 'tabler:receipt-2',
     },
     {
-      label: '剩余时间',
+      label: tr('剩余时间'),
       value: remainingTime.value,
       unit: remainingTime.unit,
       icon: 'tabler:calendar-dollar',
       valueClass: remainingTimeValueClass.value,
     },
     {
-      label: '剩余价值',
+      label: tr('剩余价值'),
       value: remainingValue.value,
       unit: remainingValue.unit,
       icon: 'tabler:coins',
@@ -177,29 +178,29 @@ const metricCards = computed<MetricCard[]>(() => {
 
 const hardwareInfo = computed<InfoItem[]>(() => [
   { label: 'CPU', value: data.value ? `${data.value.cpu_name} (x${data.value.cpu_cores})` : '-', icon: 'icon-park-outline:cpu' },
-  { label: '架构', value: data.value?.arch ?? '-', icon: 'icon-park-outline:application-two' },
-  { label: '虚拟化', value: data.value?.virtualization ?? '-', icon: 'icon-park-outline:server' },
+  { label: tr('架构'), value: data.value?.arch ?? '-', icon: 'icon-park-outline:application-two' },
+  { label: tr('虚拟化'), value: data.value?.virtualization ?? '-', icon: 'icon-park-outline:server' },
   { label: 'GPU', value: data.value?.gpu_name || '-', icon: 'icon-park-outline:video-one' },
 ])
 
 const systemInfo = computed<InfoItem[]>(() => [
-  { label: '操作系统', value: data.value?.os ?? '-', icon: 'icon-park-outline:computer' },
-  { label: '内核版本', value: data.value?.kernel_version ?? '-', icon: 'icon-park-outline:code' },
+  { label: tr('操作系统'), value: data.value?.os ?? '-', icon: 'icon-park-outline:computer' },
+  { label: tr('内核版本'), value: data.value?.kernel_version ?? '-', icon: 'icon-park-outline:code' },
   {
-    label: '系统负载',
+    label: tr('系统负载'),
     value: data.value && (data.value.load != null || data.value.load5 != null || data.value.load15 != null)
       ? `${(data.value.load ?? 0).toFixed(2)}, ${(data.value.load5 ?? 0).toFixed(2)}, ${(data.value.load15 ?? 0).toFixed(2)}`
       : '-',
     icon: 'icon-park-outline:chart-line',
   },
-  { label: '运行时间', value: formatUptime(data.value?.uptime ?? 0, 'minute'), icon: 'icon-park-outline:timer' },
-  { label: '最后上报', value: formatDateTime(data.value?.time), icon: 'icon-park-outline:time' },
+  { label: tr('运行时间'), value: formatUptime(data.value?.uptime ?? 0, 'minute'), icon: 'icon-park-outline:timer' },
+  { label: tr('最后上报'), value: formatDateTime(data.value?.time), icon: 'icon-park-outline:time' },
 ])
 
 const storageInfo = computed<InfoItem[]>(() => [
-  { label: '内存', value: formatBytes(data.value?.mem_total ?? 0), icon: 'icon-park-outline:memory' },
-  { label: '内存交换', value: formatBytes(data.value?.swap_total ?? 0), icon: 'icon-park-outline:switch' },
-  { label: '硬盘', value: formatBytes(data.value?.disk_total ?? 0), icon: 'icon-park-outline:hard-disk' },
+  { label: tr('内存'), value: formatBytes(data.value?.mem_total ?? 0), icon: 'icon-park-outline:memory' },
+  { label: tr('内存交换'), value: formatBytes(data.value?.swap_total ?? 0), icon: 'icon-park-outline:switch' },
+  { label: tr('硬盘'), value: formatBytes(data.value?.disk_total ?? 0), icon: 'icon-park-outline:hard-disk' },
 ])
 
 const trafficUsed = computed(() => {
@@ -220,20 +221,20 @@ const trafficUsedPercentage = computed(() => {
 
 const trafficUsageText = computed(() => {
   if (!hasTrafficLimit.value)
-    return '无限流量'
+    return tr('无限流量')
 
   return `${formatBytes(trafficUsed.value)} / ${formatBytes(data.value?.traffic_limit ?? 0)}`
 })
 
-async function copyText(text?: string, label: string = '内容') {
+async function copyText(text?: string, label: string = tr('内容')) {
   if (!text)
     return
   try {
     await navigator.clipboard.writeText(text)
-    message.success(`${label}已复制到剪贴板`)
+    message.success(tr('{0}已复制到剪贴板', label))
   }
   catch {
-    message.error('复制失败')
+    message.error(tr('复制失败'))
   }
 }
 
@@ -249,10 +250,10 @@ const trafficProgressStyle = computed(() => ({
         class="border-none transition-all rounded-md"
         :class="pickSurfaceClass('bg-background/60 hover:bg-background', 'bg-background/50 hover:bg-background backdrop-blur-xs')"
       >
-        <Empty description="节点不存在或已被删除">
+        <Empty :description="tr('节点不存在或已被删除')">
           <template #extra>
             <Button @click="router.push('/')">
-              返回首页
+              {{ tr('返回首页') }}
             </Button>
           </template>
         </Empty>
@@ -265,14 +266,14 @@ const trafficProgressStyle = computed(() => ({
           <Icon icon="tabler:arrow-left" :width="16" :height="16" />
         </Button>
         <div class="text-lg font-bold flex gap-2 items-center">
-          <img
+          <img v-if="data.region"
             :src="getFlagSrc(data.region)" :alt="getRegionDisplayName(data.region)"
             class="size-6"
           >
           <span>{{ data.name }}</span>
         </div>
         <Badge :variant="data.online ? 'default' : 'destructive'" class="text-xs !rounded">
-          {{ data.online ? '在线' : formatOfflineTime(data) }}
+          {{ data.online ? tr('在线') : formatOfflineTime(data) }}
         </Badge>
       </div>
 
@@ -312,7 +313,7 @@ const trafficProgressStyle = computed(() => ({
 
       <div class="px-4 gap-4 grid grid-cols-1 lg:grid-cols-2">
         <CardX
-          title="硬件信息" size="small"
+          :title="tr('硬件信息')" size="small"
           class="group h-full border-none transition-all rounded-md"
           :class="pickSurfaceClass('bg-background/60 hover:bg-background', 'bg-background/50 hover:bg-background backdrop-blur-xs')"
         >
@@ -331,7 +332,7 @@ const trafficProgressStyle = computed(() => ({
         </CardX>
 
         <CardX
-          title="系统信息" size="small"
+          :title="tr('系统信息')" size="small"
           class="group h-full border-none transition-all rounded-md"
           :class="pickSurfaceClass('bg-background/60 hover:bg-background', 'bg-background/50 hover:bg-background backdrop-blur-xs')"
         >
@@ -347,7 +348,7 @@ const trafficProgressStyle = computed(() => ({
               </div>
               <div class="flex min-w-0 gap-2 items-center">
                 <img
-                  v-if="item.label === '操作系统'" :src="getOSImage(data.os)" :alt="getOSName(data.os)"
+                  v-if="item.label === tr('操作系统')" :src="getOSImage(data.os)" :alt="getOSName(data.os)"
                   class="size-5 shrink-0"
                 >
                 <span class="text-xs sm:text-sm break-all">
@@ -359,7 +360,7 @@ const trafficProgressStyle = computed(() => ({
         </CardX>
 
         <CardX
-          title="存储信息" size="small"
+          :title="tr('存储信息')" size="small"
           class="group h-full border-none transition-all rounded-md"
           :class="pickSurfaceClass('bg-background/60 hover:bg-background', 'bg-background/50 hover:bg-background backdrop-blur-xs')"
         >
@@ -378,7 +379,7 @@ const trafficProgressStyle = computed(() => ({
         </CardX>
 
         <CardX
-          title="网络信息" size="small"
+          :title="tr('网络信息')" size="small"
           class="group h-full border-none transition-all rounded-md"
           :class="pickSurfaceClass('bg-background/60 hover:bg-background', 'bg-background/50 hover:bg-background backdrop-blur-xs')"
           content-class="pt-0"
@@ -394,11 +395,11 @@ const trafficProgressStyle = computed(() => ({
               <div class="relative flex flex-col gap-1.5">
                 <div class="flex gap-1 items-center text-muted-foreground">
                   <Icon icon="icon-park-outline:transfer-data" :width="14" :height="14" />
-                  <span class="text-xs sm:text-sm">总流量</span>
+                  <span class="text-xs sm:text-sm">{{ tr('总流量') }}</span>
                   <div class="flex-1" />
                   <span
                     class="text-[11px] font-medium text-foreground/70 flex items-center gap-1 shrink-0"
-                    title="总上传 / 总下载"
+                    :title="tr('总上传 / 总下载')"
                   >
                     <span>↑ {{ formatBytes(data?.net_total_up ?? 0) }}</span>
                     <span class="opacity-40">·</span>
@@ -415,7 +416,7 @@ const trafficProgressStyle = computed(() => ({
             <div class="min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2 justify-between">
               <div class="flex gap-1 items-center text-muted-foreground">
                 <Icon icon="icon-park-outline:dashboard-one" :width="14" :height="14" />
-                <span class="text-xs sm:text-sm">网络速率</span>
+                <span class="text-xs sm:text-sm">{{ tr('网络速率') }}</span>
               </div>
               <span class="text-xs sm:text-sm font-medium break-all flex flex-row flex-wrap items-center gap-1.5">
                 <span class="inline-flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
@@ -435,7 +436,7 @@ const trafficProgressStyle = computed(() => ({
               v-if="appStore.isLoggedIn && data?.ipv4"
               class="group/ip min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2 cursor-pointer hover:bg-slate-500/10 transition-colors"
               :class="!data?.ipv6 && 'sm:col-span-2'"
-              title="点击复制 IPv4"
+              :title="tr('点击复制 IPv4')"
               @click="copyText(data.ipv4, 'IPv4')"
             >
               <div class="flex gap-1 items-center text-muted-foreground">
@@ -454,7 +455,7 @@ const trafficProgressStyle = computed(() => ({
               v-if="appStore.isLoggedIn && data?.ipv6"
               class="group/ip min-w-0 flex flex-col gap-1 rounded-sm bg-slate-500/5 p-2 cursor-pointer hover:bg-slate-500/10 transition-colors"
               :class="!data?.ipv4 && 'sm:col-span-2'"
-              title="点击复制 IPv6"
+              :title="tr('点击复制 IPv6')"
               @click="copyText(data.ipv6, 'IPv6')"
             >
               <div class="flex gap-1 items-center text-muted-foreground">

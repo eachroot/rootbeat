@@ -1,3 +1,5 @@
+import { tr, useLanguage, hubError } from "@/i18n"
+import { LanguagePicker } from "./components/LanguagePicker"
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { ExternalLink, LogOut, Moon, Sun } from "lucide-react"
 import { Toaster } from "sonner"
@@ -99,6 +101,8 @@ function useTheme() {
 }
 
 export default function App() {
+  const { locale } = useLanguage()
+  useEffect(() => { document.title = `EachRoot Monitor · ${tr("后台")}` }, [locale])
   const [path, go] = usePath()
   const [dark, toggleTheme] = useTheme()
   const [me, setMe] = useState<Me | null>(null)
@@ -130,13 +134,15 @@ export default function App() {
   // normally.
   if (!me) return (
     <div className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">
-      {meError ? <div className="space-y-3 text-center"><p role="alert">加载失败：{meError}</p><Button onClick={loadMe}>重试</Button></div> : "加载中…"}
+      <div className="absolute right-4 top-3"><LanguagePicker /></div>
+      {meError ? <div className="space-y-3 text-center"><p role="alert">{tr("加载失败：")}{hubError(meError)}</p><Button onClick={loadMe}>{tr("重试")}</Button></div> : tr("加载中…")}
     </div>
   )
 
   if (!me.authed) {
     return (
       <>
+        <div className="absolute right-4 top-3"><LanguagePicker /></div>
         <Login github={me.github} onDone={() => { loadMe(); refresh(); go("/admin/nodes") }} />
         <Toaster position="top-center" theme={dark ? "dark" : "light"} />
       </>
@@ -154,31 +160,32 @@ export default function App() {
     <TooltipProvider delayDuration={300}>
       <div className="min-h-svh">
         <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
+          <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-3 sm:gap-3">
             {/* The site name is the way back to the status page, as in the
                 theme's own header. */}
-            <a href="/" className="font-semibold transition-opacity hover:opacity-70">
+            <a href="/" className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70">
               {me.site_name || "Monitor"}
             </a>
-            <span className="text-xs text-muted-foreground">后台</span>
+            <span className="hidden text-xs text-muted-foreground sm:inline">{tr("后台")}</span>
             <div className="flex-1" />
+            <LanguagePicker />
             {/* The status page is a separate app, so this is a navigation. */}
             <Button variant="ghost" size="sm" asChild>
-              <a href="/">
-                <ExternalLink /> 状态面板
+              <a href="/" aria-label={tr("状态面板")}>
+                <ExternalLink /> <span className="hidden sm:inline">{tr("状态面板")}</span>
               </a>
             </Button>
-            <Button variant="ghost" size="icon" onClick={toggleTheme} title="切换主题">
+            <Button variant="ghost" size="icon" onClick={toggleTheme} title={tr("切换主题")}>
               {dark ? <Sun /> : <Moon />}
             </Button>
-            <Button variant="ghost" size="icon" onClick={signOut} title="退出登录">
+            <Button variant="ghost" size="icon" onClick={signOut} title={tr("退出登录")}>
               <LogOut />
             </Button>
           </div>
         </header>
 
         <main className="mx-auto max-w-7xl space-y-5 px-4 py-6">
-          {error && <p className="text-sm text-destructive">{error}</p>}
+          {error && <p className="text-sm text-destructive">{hubError(error)}</p>}
           {!nodes ? (
             <Skeleton className="h-64" />
           ) : (

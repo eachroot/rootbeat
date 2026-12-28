@@ -1,3 +1,4 @@
+import { tr, locale } from "../i18n.ts"
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
 const unitOf = (n: number, base = 1024) => Math.min(Math.floor(Math.log(n) / Math.log(base)), UNITS.length - 1)
@@ -69,7 +70,7 @@ export function uptime(seconds: number): string {
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  return d > 0 ? `${d} 天 ${h} 小时` : h > 0 ? `${h} 小时 ${m} 分` : `${m} 分`
+  return d > 0 ? tr("{0} 天 {1} 小时", d, h) : h > 0 ? tr("{0} 小时 {1} 分", h, m) : tr("{0} 分", m)
 }
 
 /** Whole days until a date, negative once it has passed. */
@@ -100,10 +101,11 @@ const MONEY = new Map<string, Intl.NumberFormat>()
  */
 export function money(amount: number, currency: string): string {
   try {
-    let format = MONEY.get(currency)
+    const key = locale() + currency
+    let format = MONEY.get(key)
     if (!format) {
-      format = new Intl.NumberFormat("zh-CN", { style: "currency", currency, maximumFractionDigits: 2 })
-      MONEY.set(currency, format)
+      format = new Intl.NumberFormat(locale(), { style: "currency", currency, maximumFractionDigits: 2 })
+      MONEY.set(key, format)
     }
     return format.format(amount)
   } catch {
@@ -120,10 +122,10 @@ const CYCLE_WORDS: Record<number, string> = { 1: "月付", 3: "季付", 6: "半�
 
 /** How a billing cycle reads: 月付, 5 年付, 18 个月付, 一次性. */
 export function cycle(billing: string): string {
-  if (billing === "once") return "一次性"
+  if (billing === "once") return tr("一次性")
   const months = NAMED_CYCLES[billing] ?? Number(/^(\d+)m$/.exec(billing)?.[1])
   if (!months) return billing
-  return CYCLE_WORDS[months] ?? (months % 12 ? `${months} 个月付` : `${months / 12} 年付`)
+  return CYCLE_WORDS[months] ? tr(CYCLE_WORDS[months]) : (months % 12 ? tr("{0} 个月付", months) : tr("{0} 年付", months / 12))
 }
 
 // Built once: recharts calls a tickFormatter for every sample when laying out an
@@ -134,22 +136,27 @@ export function cycle(billing: string): string {
 //
 // They take epoch milliseconds, as Date does. The hub answers in seconds, which
 // the charts convert as the rows arrive.
-const HHMM = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" })
+function clocks(language: string) {
+  const HHMM = new Intl.DateTimeFormat(language, { hourCycle: "h23", hour: "2-digit", minute: "2-digit" })
 
-const MDHHMM = new Intl.DateTimeFormat("zh-CN", {
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-})
+  const MDHHMM = new Intl.DateTimeFormat(language, {
+    month: "2-digit",
+    day: "2-digit",
+    hourCycle: "h23", hour: "2-digit",
+    minute: "2-digit",
+  })
 
-const MMDD = new Intl.DateTimeFormat("zh-CN", { month: "2-digit", day: "2-digit" })
+  const MMDD = new Intl.DateTimeFormat(language, { month: "2-digit", day: "2-digit" })
+  return { HHMM, MDHHMM, MMDD }
+}
+const CLOCKS = { "zh-CN": clocks("zh-CN"), "en-US": clocks("en-US") }
 
 /**
  * Axis ticks for a window `hours` wide. Beyond a day a bare "14:00" recurs each
  * midnight and the axis no longer indicates which day it refers to.
  */
 export function clockFor(hours: number): (ms: number) => string {
+  const { HHMM, MDHHMM } = CLOCKS[locale()]
   return hours <= 24 ? HHMM.format : MDHHMM.format
 }
 
@@ -162,7 +169,7 @@ export function clockFor(hours: number): (ms: number) => string {
  */
 export function tickClock(ticks: number[], hours: number): (ms: number) => string {
   const midnight = (t: number) => new Date(t).getHours() === 0 && new Date(t).getMinutes() === 0
-  return ticks.length > 0 && ticks.every(midnight) ? MMDD.format : clockFor(hours)
+  return ticks.length > 0 && ticks.every(midnight) ? CLOCKS[locale()].MMDD.format : clockFor(hours)
 }
 
 // Round chart windows, in hours: up to a week they are drawn from minute rows,
@@ -181,7 +188,7 @@ export function windows(days: number): { hours: number; label: string }[] {
   const whole = Math.max(1, Math.floor(days)) * 24
   return [...WINDOWS.filter((h) => h * 1.25 <= whole), whole].map((hours) => ({
     hours,
-    label: hours < 24 ? `${hours} 小时` : hours === 8760 ? "1 年" : `${hours / 24} 天`,
+    label: hours < 24 ? tr("{0} 小时", hours) : hours === 8760 ? tr("1 年") : tr("{0} 天", hours / 24),
   }))
 }
 
@@ -397,11 +404,11 @@ export function deployed(node: { cpu_cores: number; mem_total: number }): boolea
  * beside its words where the line wraps.
  */
 export function fleetParts(nodes: { online: boolean; cpu_cores: number; mem_total: number }[]): string[] {
-  if (nodes.length === 0) return ["暂无节点"]
+  if (nodes.length === 0) return [tr("暂无节点")]
   const absent = nodes.filter((n) => !n.online && deployed(n)).length
   const pending = nodes.filter((n) => !n.online && !deployed(n)).length
-  const parts = [absent > 0 ? `${absent} 个离线` : "", pending > 0 ? `${pending} 个未接入` : ""].filter(Boolean)
-  return parts.length > 0 ? parts : ["全部在线"]
+  const parts = [absent > 0 ? tr("{0} 个离线", absent) : "", pending > 0 ? tr("{0} 个未接入", pending) : ""].filter(Boolean)
+  return parts.length > 0 ? parts : [tr("全部在线")]
 }
 
 export function sinceSeen(node: { last_seen: number; last_seen_ago?: number | null }): number {

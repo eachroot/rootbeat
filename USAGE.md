@@ -12,10 +12,10 @@ Upgrade the Hub to 0.2.0 first. It accepts both v1 and 0.1.x connections. To con
 
 The Hub hosts the dashboard and stores the data. Install only the Agent on each monitored server. The installer needs root, systemd, curl, CA certificates, sha256sum and flock.
 
-1. Sign in to your Hub at `/admin/nodes`. Create a private node for this machine.
-2. Select the download icon labeled **安装 Rattle Agent**. Choose the network interfaces and sample interval, then click **复制** to copy the command. Keep it private because it contains a credential.
+1. Sign in to your Hub at `/admin/nodes`. Choose **English** in the header if needed. Create a private node for this machine.
+2. Select the download icon labeled **Install Rattle Agent**. Choose the network interfaces and sample interval, then click **Copy**. Keep the command private because it contains a credential.
 3. Run the command in a root shell on the monitored machine. The installer recognizes x86_64, amd64, aarch64 and arm64, downloads the matching binary, checks its SHA-256 digest and enables `monitor-r.service`.
-4. Check the node is online. Reopen the installation dialog to see its version. For multiple hosts, use **批量添加** for time-limited enrollment and close the registration window when finished.
+4. Check the node is online. Reopen the installation dialog to see its version. For multiple hosts, use **Bulk enrollment** and close the registration window when finished.
 
 The installer manages only `monitor-r.service`. Stop any process that still uses the same node credential before reusing a node. The node deletion dialog shows the uninstall command. Deleting a node and uninstalling the local service are separate operations.
 

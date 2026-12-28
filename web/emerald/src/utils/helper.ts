@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import dayjs from 'dayjs'
 
 /** 字节单位常量 */
@@ -172,7 +173,7 @@ export function formatBytesPerSecondWithConfig(bytes: number, config?: ByteDecim
  */
 export function formatUptime(seconds: number): string {
   if (!seconds || seconds <= 0)
-    return '0 秒'
+    return tr('0 秒')
 
   const parts: string[] = []
   let remaining = seconds
@@ -180,12 +181,12 @@ export function formatUptime(seconds: number): string {
   for (const { value, label } of TIME_UNITS) {
     const amount = Math.floor(remaining / value)
     if (amount > 0) {
-      parts.push(`${amount} ${label}`)
+      parts.push(`${amount} ${tr(label)}`)
       remaining %= value
     }
   }
 
-  return parts.length > 0 ? parts.join(' ') : '0 秒'
+  return parts.length > 0 ? parts.join(' ') : tr('0 秒')
 }
 
 /**
@@ -200,7 +201,7 @@ export function formatUptime(seconds: number): string {
  */
 export function formatUptimeWithFormat(seconds: number, format: UptimeFormat = 'day'): string {
   if (!seconds || seconds <= 0)
-    return '0 秒'
+    return tr('0 秒')
 
   // 根据格式确定最大单位索引（从天开始）
   const formatMaxUnitIndexMap: Record<UptimeFormat, number> = {
@@ -221,7 +222,7 @@ export function formatUptimeWithFormat(seconds: number, format: UptimeFormat = '
     const { value, label } = unit
     const amount = Math.floor(remaining / value)
     if (amount > 0) {
-      parts.push(`${amount} ${label}`)
+      parts.push(`${amount} ${tr(label)}`)
       remaining %= value
     }
     // 达到最大单位索引时停止
@@ -233,8 +234,8 @@ export function formatUptimeWithFormat(seconds: number, format: UptimeFormat = '
   // 如果没有任何单位有值，显示"不足 1 X"
   if (parts.length === 0) {
     const fallbackUnit = TIME_UNITS[maxUnitIndex]
-    const fallbackLabel = fallbackUnit?.label ?? '秒'
-    return `不足 1 ${fallbackLabel}`
+    const fallbackLabel = tr(fallbackUnit?.label ?? '秒')
+    return tr('不足 1 {0}', fallbackLabel)
   }
 
   return parts.join(' ')

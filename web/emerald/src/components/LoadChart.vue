@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { MetricsPoint } from '@/utils/api'
 import type { RecordFormat } from '@/utils/recordHelper'
 import { Icon } from '@iconify/vue'
@@ -147,26 +148,26 @@ const presetViews = [
 
 // 可用视图列表
 const availableViews = computed(() => {
-  const views: { label: string, hours?: number }[] = [{ label: '实时' }]
+  const views: { label: string, hours?: number }[] = [{ label: tr('实时') }]
   const maxHours = maxRecordPreserveTime.value
 
   for (const v of presetViews) {
     if (maxHours >= v.hours) {
-      views.push({ label: v.label, hours: v.hours })
+      views.push({ label: tr(v.label), hours: v.hours })
     }
   }
 
   const maxPreset = presetViews.at(-1)
   if (maxPreset && maxHours > maxPreset.hours) {
     const label = maxHours % 24 === 0
-      ? `${Math.floor(maxHours / 24)} 天`
-      : `${maxHours} 小时`
+      ? tr('{0} 天', Math.floor(maxHours / 24))
+      : tr('{0} 小时', maxHours)
     views.push({ label, hours: maxHours })
   }
   else if (maxHours > 1 && !presetViews.some(v => v.hours === maxHours)) {
     const label = maxHours % 24 === 0
-      ? `${Math.floor(maxHours / 24)} 天`
-      : `${maxHours} 小时`
+      ? tr('{0} 天', Math.floor(maxHours / 24))
+      : tr('{0} 小时', maxHours)
     views.push({ label, hours: maxHours })
   }
 
@@ -174,12 +175,12 @@ const availableViews = computed(() => {
 })
 
 // 当前选中的视图
-const selectedView = ref<string>('实时')
+const selectedView = ref('0')
 const selectedHours = computed(() => {
-  const view = availableViews.value.find(v => v.label === selectedView.value)
+  const view = availableViews.value.find(v => String(v.hours ?? 0) === selectedView.value)
   return view?.hours
 })
-const isRealtime = computed(() => selectedView.value === '实时')
+const isRealtime = computed(() => selectedView.value === '0')
 
 // 数据状态
 const remoteData = shallowRef<StatusRecord[]>([])
@@ -271,7 +272,7 @@ async function fetchChartMetrics(hours: number) {
     remoteData.value = convertMetricsToStatusRecords(list, res.step)
   }
   catch (err) {
-    error.value = err instanceof Error ? err.message : '获取数据失败'
+    error.value = err instanceof Error ? err.message : tr('获取数据失败')
     remoteData.value = []
   }
   finally {
@@ -417,7 +418,7 @@ const cpuChartOption = computed(() => ({
       const timeStr = formatTimeForTooltip(record.time, selectedHours.value || 1)
       let sampleInfo = ''
       if (record.minutes != null && record.step != null && record.minutes < Math.floor(record.step / 60)) {
-        sampleInfo = ` <span style="font-size:11px;opacity:0.75;font-weight:normal">(${record.minutes}m 采样)</span>`
+        sampleInfo = ` <span style="font-size:11px;opacity:0.75;font-weight:normal">(${record.minutes}m ${tr('采样')})</span>`
       }
       let html = `<div style="font-weight:600;margin-bottom:6px;color:${chartThemeColors.value.textSecondary}">${timeStr}${sampleInfo}</div>`
       html += '<div style="display:flex;flex-direction:column;gap:4px">'
@@ -429,11 +430,11 @@ const cpuChartOption = computed(() => ({
         if (item.seriesName === 'CPU') {
           html += `<div style="display:flex;align-items:center">${colorDot}<span>CPU</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(1) ?? '-'}%</span></div>`
         }
-        else if (item.seriesName === 'CPU 峰值') {
-          html += `<div style="display:flex;align-items:center">${colorDot}<span>CPU 峰值</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(1) ?? '-'}%</span></div>`
+        else if (item.seriesName === tr('CPU 峰值')) {
+          html += `<div style="display:flex;align-items:center">${colorDot}<span>${tr('CPU 峰值')}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(1) ?? '-'}%</span></div>`
         }
-        else if (item.seriesName === '负载') {
-          html += `<div style="display:flex;align-items:center">${colorDot}<span>系统负载</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(2) ?? '-'}</span></div>`
+        else if (item.seriesName === tr('负载')) {
+          html += `<div style="display:flex;align-items:center">${colorDot}<span>${tr('系统负载')}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${item.value?.toFixed(2) ?? '-'}</span></div>`
         }
       }
       html += '</div>'
@@ -444,8 +445,8 @@ const cpuChartOption = computed(() => ({
     ? {
         data: [
           'CPU',
-          ...(hasCpuPeak.value ? ['CPU 峰值'] : []),
-          ...(hasLoad.value ? ['负载'] : []),
+          ...(hasCpuPeak.value ? [tr('CPU 峰值')] : []),
+          ...(hasLoad.value ? [tr('负载')] : []),
         ],
         bottom: 4,
         itemWidth: 12,
@@ -470,7 +471,7 @@ const cpuChartOption = computed(() => ({
       ? [
           {
             ...baseYAxisConfig.value,
-            name: '负载',
+            name: tr('负载'),
             nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 0, 0, 40] },
             min: 0,
             splitLine: { show: false },
@@ -503,7 +504,7 @@ const cpuChartOption = computed(() => ({
     ...(hasCpuPeak.value
       ? [
           {
-            name: 'CPU 峰值',
+            name: tr('CPU 峰值'),
             type: 'line',
             data: chartData.value.map(r => r.cpu_peak),
             showSymbol: false,
@@ -515,7 +516,7 @@ const cpuChartOption = computed(() => ({
     ...(hasLoad.value
       ? [
           {
-            name: '负载',
+            name: tr('负载'),
             type: 'line',
             data: chartData.value.map(r => r.load),
             showSymbol: false,
@@ -560,8 +561,8 @@ const memoryChartOption = computed(() => ({
         if (item.seriesName === 'RAM') {
           html += `<div style="display:flex;align-items:center">${colorDot}<span>RAM</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(ramUsed)} (${ramPercent}%)</span></div>`
         }
-        else if (item.seriesName === 'Swap') {
-          html += `<div style="display:flex;align-items:center">${colorDot}<span>Swap</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(swapUsed)} (${swapPercent}%)</span></div>`
+        else if (item.seriesName === tr('内存交换')) {
+          html += `<div style="display:flex;align-items:center">${colorDot}<span>${tr('内存交换')}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(swapUsed)} (${swapPercent}%)</span></div>`
         }
       }
       html += '</div>'
@@ -572,7 +573,7 @@ const memoryChartOption = computed(() => ({
   xAxis: baseXAxisConfig.value,
   yAxis: {
     ...baseYAxisConfig.value,
-    name: '内存',
+    name: tr('内存'),
     nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 40, 0, 0] },
     axisLabel: {
       ...baseYAxisConfig.value.axisLabel,
@@ -602,7 +603,7 @@ const memoryChartOption = computed(() => ({
       },
     },
     {
-      name: 'Swap',
+      name: tr('内存交换'),
       type: 'line',
       data: chartData.value.map(r => r.swap ?? 0),
 
@@ -638,7 +639,7 @@ const diskChartOption = computed(() => ({
 
       let html = `<div style="font-weight:600;margin-bottom:6px;color:${chartThemeColors.value.textSecondary}">${timeStr}</div>`
       html += '<div style="display:flex;flex-direction:column;gap:4px">'
-      html += `<div style="display:flex;align-items:center">${colorDot}<span>磁盘已用</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(diskUsed)} (${diskPercent}%)</span></div>`
+      html += `<div style="display:flex;align-items:center">${colorDot}<span>${tr('磁盘已用')}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(diskUsed)} (${diskPercent}%)</span></div>`
       html += '</div>'
       return html
     },
@@ -647,7 +648,7 @@ const diskChartOption = computed(() => ({
   xAxis: baseXAxisConfig.value,
   yAxis: {
     ...baseYAxisConfig.value,
-    name: '磁盘',
+    name: tr('磁盘'),
     nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 40, 0, 0] },
     axisLabel: {
       ...baseYAxisConfig.value.axisLabel,
@@ -656,7 +657,7 @@ const diskChartOption = computed(() => ({
   },
   series: [
     {
-      name: '磁盘已用',
+      name: tr('磁盘已用'),
       type: 'line',
       data: chartData.value.map(r => r.disk ?? 0),
       showSymbol: false,
@@ -681,12 +682,12 @@ const diskChartOption = computed(() => ({
 // 较新的 Hub 为每个时间桶返回最高速率：长时间段的平均值会抹平突发，峰值用虚线补上
 const hasNetworkPeak = computed(() => chartData.value.some(r => r.net_in_peak != null || r.net_out_peak != null))
 
-const NETWORK_SERIES_LABELS: Record<string, string> = {
-  下载: '↓ 下载',
-  上传: '↑ 上传',
-  下载峰值: '↓ 峰值',
-  上传峰值: '↑ 峰值',
-}
+const NETWORK_SERIES_LABELS = computed<Record<string, string>>(() => ({
+  [tr('下载')]: tr('↓ 下载'),
+  [tr('上传')]: tr('↑ 上传'),
+  [tr('下载峰值')]: tr('↓ 峰值'),
+  [tr('上传峰值')]: tr('↑ 峰值'),
+}))
 
 // 网络图表
 const networkChartOption = computed(() => ({
@@ -713,7 +714,7 @@ const networkChartOption = computed(() => ({
         if (item.value == null)
           continue
         const colorDot = `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${item.color};margin-right:8px;flex-shrink:0"></span>`
-        const label = NETWORK_SERIES_LABELS[item.seriesName] ?? item.seriesName
+        const label = NETWORK_SERIES_LABELS.value[item.seriesName] ?? item.seriesName
         html += `<div style="display:flex;align-items:center">${colorDot}<span>${label}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${formatBytes(item.value)}/s</span></div>`
       }
       html += '</div>'
@@ -721,7 +722,7 @@ const networkChartOption = computed(() => ({
     },
   },
   legend: {
-    data: hasNetworkPeak.value ? ['下载', '上传', '下载峰值', '上传峰值'] : ['下载', '上传'],
+    data: hasNetworkPeak.value ? [tr('下载'), tr('上传'), tr('下载峰值'), tr('上传峰值')] : [tr('下载'), tr('上传')],
     bottom: 4,
     itemWidth: 12,
     itemHeight: 12,
@@ -733,7 +734,7 @@ const networkChartOption = computed(() => ({
   xAxis: baseXAxisConfig.value,
   yAxis: {
     ...baseYAxisConfig.value,
-    name: '速度',
+    name: tr('速度'),
     nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 40, 0, 0] },
     axisLabel: {
       ...baseYAxisConfig.value.axisLabel,
@@ -742,14 +743,14 @@ const networkChartOption = computed(() => ({
   },
   series: [
     {
-      name: '下载',
+      name: tr('下载'),
       type: 'line',
       data: chartData.value.map(r => r.net_in ?? 0),
       showSymbol: false,
       lineStyle: { width: 1.5, color: chartColors.quinary, cap: 'round' as const },
     },
     {
-      name: '上传',
+      name: tr('上传'),
       type: 'line',
       data: chartData.value.map(r => r.net_out ?? 0),
       showSymbol: false,
@@ -758,14 +759,14 @@ const networkChartOption = computed(() => ({
     ...(hasNetworkPeak.value
       ? [
           {
-            name: '下载峰值',
+            name: tr('下载峰值'),
             type: 'line',
             data: chartData.value.map(r => r.net_in_peak),
             showSymbol: false,
             lineStyle: { width: 1, type: 'dashed' as const, opacity: 0.6, color: chartColors.quinary, cap: 'round' as const },
           },
           {
-            name: '上传峰值',
+            name: tr('上传峰值'),
             type: 'line',
             data: chartData.value.map(r => r.net_out_peak),
             showSymbol: false,
@@ -819,7 +820,7 @@ const connectionsChartOption = computed(() => ({
   xAxis: baseXAxisConfig.value,
   yAxis: {
     ...baseYAxisConfig.value,
-    name: '连接数',
+    name: tr('连接数'),
     nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 40, 0, 0] },
     min: 0,
     axisLabel: {
@@ -870,7 +871,7 @@ const processChartOption = computed(() => ({
 
       let html = `<div style="font-weight:600;margin-bottom:6px;color:${chartThemeColors.value.textSecondary}">${timeStr}</div>`
       html += '<div style="display:flex;flex-direction:column;gap:4px">'
-      html += `<div style="display:flex;align-items:center">${colorDot}<span>进程数</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${displayValue}</span></div>`
+      html += `<div style="display:flex;align-items:center">${colorDot}<span>${tr('进程数')}</span><span style="margin-left:auto;font-weight:600;margin-left:16px">${displayValue}</span></div>`
       html += '</div>'
       return html
     },
@@ -879,7 +880,7 @@ const processChartOption = computed(() => ({
   xAxis: baseXAxisConfig.value,
   yAxis: {
     ...baseYAxisConfig.value,
-    name: '进程',
+    name: tr('进程'),
     nameTextStyle: { color: chartThemeColors.value.textSecondary, padding: [0, 40, 0, 0] },
     min: 0,
     axisLabel: {
@@ -889,7 +890,7 @@ const processChartOption = computed(() => ({
   },
   series: [
     {
-      name: '进程数',
+      name: tr('进程数'),
       type: 'line',
       data: chartData.value.map(r => r.process ?? 0),
 
@@ -960,7 +961,7 @@ onMounted(() => {
     <Tabs v-model="selectedView" class="w-full items-center">
       <TabsList :class="pickSurfaceClass('h-8 bg-background/60 pointer-events-auto rounded-md', 'h-8 bg-background/50 backdrop-blur-xl pointer-events-auto rounded-md')">
         <TabsTrigger
-          v-for="view in availableViews" :key="view.label" :value="view.label"
+          v-for="view in availableViews" :key="view.hours" :value="String(view.hours ?? 0)"
           class="h-6.5 text-xs border-none data-[state=active]:text-emerald-600 shadow-none rounded-sm"
         >
           {{ view.label }}
@@ -974,7 +975,7 @@ onMounted(() => {
         {{ error }}
       </div>
       <div v-else-if="remoteData.length === 0 && !loading" class="py-8">
-        <Empty description="暂无负载数据" />
+        <Empty :description="tr('暂无负载数据')" />
       </div>
 
       <!-- 图表网格 -->
@@ -1008,7 +1009,7 @@ onMounted(() => {
         >
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">内存</span>
+              <span class="text-base font-bold">{{ tr('内存') }}</span>
               <div class="text-xs flex gap-1 items-baseline">
                 <template v-if="latestStatus?.ram != null">
                   <span>{{ formatBytesSplit(latestStatus.ram).value }}</span>
@@ -1038,7 +1039,7 @@ onMounted(() => {
         >
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">磁盘</span>
+              <span class="text-base font-bold">{{ tr('磁盘') }}</span>
               <div class="text-xs flex gap-1 items-baseline">
                 <template v-if="latestStatus?.disk != null">
                   <span>{{ formatBytesSplit(latestStatus.disk).value }}</span>
@@ -1067,7 +1068,7 @@ onMounted(() => {
         >
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">网络</span>
+              <span class="text-base font-bold">{{ tr('网络') }}</span>
               <div class="text-xs flex gap-2 items-baseline">
                 <span class="flex flex-row items-center justify-center gap-0.5">
                   <Icon icon="tabler:chevron-up" width="12" height="12" />
@@ -1101,7 +1102,7 @@ onMounted(() => {
         >
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">连接</span>
+              <span class="text-base font-bold">{{ tr('连接') }}</span>
               <div class="text-xs flex gap-1 items-baseline">
                 <span>TCP: {{ latestStatus?.connections ?? '-' }}</span>
                 <span>·</span>
@@ -1122,7 +1123,7 @@ onMounted(() => {
         >
           <template #header>
             <div class="flex items-center justify-between">
-              <span class="text-base font-bold">进程</span>
+              <span class="text-base font-bold">{{ tr('进程') }}</span>
               <span class="text-xs">
                 {{ latestStatus?.process ?? '-' }}
               </span>

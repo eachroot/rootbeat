@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr, locale } from '@/i18n'
 import type { EChartsOption } from 'echarts/types/dist/shared'
 import type { NodeData } from '@/stores/nodes'
 import { computed, onMounted, ref } from 'vue'
@@ -32,16 +33,16 @@ const mapName = ref<string>()
 const loading = ref(true)
 const loadError = ref<string | null>(null)
 
-const regionDisplayNames = typeof Intl.DisplayNames === 'function'
-  ? new Intl.DisplayNames(['zh-Hans'], { type: 'region' })
-  : null
+const regionDisplayNames = computed(() => typeof Intl.DisplayNames === 'function'
+  ? new Intl.DisplayNames([locale()], { type: 'region' })
+  : null)
 
 function resolveCountryDisplayName(region: string, code: string): string {
   const regionName = getRegionDisplayName(region)
   if (regionName !== region)
     return regionName
 
-  return regionDisplayNames?.of(code) ?? code
+  return regionDisplayNames.value?.of(code) ?? code
 }
 
 const points = computed<EarthMapPoint[]>(() => {
@@ -239,7 +240,7 @@ onMounted(async () => {
     mapName.value = await ensureWorldMapRegistered()
   }
   catch (error) {
-    loadError.value = error instanceof Error ? error.message : '地图资源加载失败'
+    loadError.value = error instanceof Error ? error.message : tr('地图资源加载失败')
   }
   finally {
     loading.value = false
@@ -278,7 +279,7 @@ onMounted(async () => {
           />
           <Empty
             v-else-if="loadError"
-            description="地图资源加载失败"
+            :description="tr('地图资源加载失败')"
             class="h-full"
           />
         </Spinner>

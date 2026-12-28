@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import { registerMap } from 'echarts/core'
 import { fetchWithTimeout } from '@/utils/financeHelper'
 import { emojiToRegionMap } from '@/utils/regionHelper'
@@ -186,7 +187,7 @@ async function loadWorldGeoJson(): Promise<WorldGeoJson> {
       return worldGeoJson
     }
     catch (error) {
-      console.warn(`加载世界地图失败: ${url}`, error)
+      console.warn(tr('加载世界地图失败: {0}', url), error)
     }
   }
 

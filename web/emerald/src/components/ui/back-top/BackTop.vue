@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { onMounted, onUnmounted, ref } from 'vue'
 
 interface Props {
@@ -47,7 +48,7 @@ onUnmounted(() => {
     <button
       v-show="show"
       class="fixed bottom-8 right-8 z-[9999] size-10 rounded-full bg-background border shadow-sm flex items-center justify-center text-foreground hover:bg-accent transition-colors"
-      aria-label="返回顶部"
+      :aria-label="tr('返回顶部')"
       @click="scrollToTop"
     >
       <svg

@@ -1,3 +1,4 @@
+import { tr, hubError } from '@/i18n'
 /**
  * EachRoot Monitor REST API & WebSocket Client
  * 适用于 monitor-theme-emerald
@@ -140,7 +141,7 @@ async function failure(res: Response): Promise<ApiError> {
   const text = res.headers.get('content-type')?.startsWith('text/plain') ? (await res.text()).trim() : ''
   return new ApiError(
     res.status,
-    text || (res.status >= 500 ? `服务暂时无法访问（HTTP ${res.status}），稍后再试` : `请求被拦截（HTTP ${res.status}），稍后再试`),
+    hubError(text) || (res.status >= 500 ? tr('服务暂时无法访问（HTTP {0}），稍后再试', res.status) : tr('请求被拦截（HTTP {0}），稍后再试', res.status)),
   )
 }
 
@@ -156,14 +157,14 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err
     }
-    throw new ApiError(0, '网络连接失败，稍后再试')
+    throw new ApiError(0, tr('网络连接失败，稍后再试'))
   }
   if (!res.ok)
     throw await failure(res)
   if (res.status === 204)
     return undefined as T
   return res.json().catch(() => {
-    throw new ApiError(res.status, '收到的不是状态数据，稍后再试')
+    throw new ApiError(res.status, tr('收到的不是状态数据，稍后再试'))
   })
 }
 
@@ -240,7 +241,7 @@ export async function saveThemeConfig(values: Record<string, unknown>): Promise<
   const url = `/api/themes/${manifest.short}/config`
   const read = await fetch(url)
   if (!read.ok)
-    throw new Error(await read.text())
+    throw new Error(hubError((await read.text()).trim()))
   const next: Record<string, unknown> = await read.json()
   for (const f of themeFields) {
     if (values[f.key] === f.default)
@@ -253,7 +254,7 @@ export async function saveThemeConfig(values: Record<string, unknown>): Promise<
     body: JSON.stringify(next),
   })
   if (!res.ok)
-    throw new Error(await res.text())
+    throw new Error(hubError((await res.text()).trim()))
 }
 
 /** 校验节点数据完整性，防止异常节点导致页面白屏 */

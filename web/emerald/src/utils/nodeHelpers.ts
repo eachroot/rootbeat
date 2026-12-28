@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { NodeData, TrafficLimitType } from '@/stores/nodes'
 import { formatDateTime } from '@/utils/helper'
 import { formatPriceWithCycle, getDaysUntilExpired, getExpireStatus, getExpireTextClass, parseTags } from '@/utils/tagHelper'
@@ -51,11 +52,9 @@ export function getPriceTags(node: NodeData, lang: 'zh-CN' | 'en-US'): PriceTagI
   if (node.price !== 0)
     tags.push({ text: priceText })
   if (status === 'long_term')
-    tags.push({ text: lang === 'zh-CN' ? '长期' : 'Long-term' })
-  else if (lang === 'zh-CN')
-    tags.push({ text: `${days >= 0 ? '+' : ''}${days}天`, highlight: true })
+    tags.push({ text: tr('长期') })
   else
-    tags.push({ text: `${days >= 0 ? '+' : ''}${days}d`, highlight: true })
+    tags.push({ text: tr('{0}{1}天', days >= 0 ? '+' : '', days), highlight: true })
   return tags
 }
 
@@ -85,32 +84,32 @@ export function getRemarkTags(remark: string | undefined): string[] {
  */
 export function formatOfflineDuration(lastSeenAgo: number | null | undefined): string {
   if (lastSeenAgo === null)
-    return '从未上报'
+    return tr('从未上报')
   if (lastSeenAgo === undefined || Number.isNaN(lastSeenAgo))
-    return '离线'
+    return tr('离线')
   if (lastSeenAgo < 60)
-    return '不足 1 分钟'
+    return tr('不足 1 分钟')
 
   const minutes = Math.floor(lastSeenAgo / 60)
   if (minutes < 60)
-    return `${minutes} 分钟`
+    return tr('{0} 分钟', minutes)
 
   const hours = Math.floor(minutes / 60)
   const remMinutes = minutes % 60
   if (hours < 24) {
-    return remMinutes > 0 ? `${hours} 小时 ${remMinutes} 分钟` : `${hours} 小时`
+    return remMinutes > 0 ? tr('{0} 小时 {1} 分钟', hours, remMinutes) : tr('{0} 小时', hours)
   }
 
   const days = Math.floor(hours / 24)
   const remHours = hours % 24
-  return remHours > 0 ? `${days} 天 ${remHours} 小时` : `${days} 天`
+  return remHours > 0 ? tr('{0} 天 {1} 小时', days, remHours) : tr('{0} 天', days)
 }
 
 export function formatOfflineTime(node: NodeData): string {
   if (node.last_seen_ago === null)
-    return '从未上报'
+    return tr('从未上报')
   if (typeof node.last_seen_ago === 'number')
-    return `离线 ${formatOfflineDuration(node.last_seen_ago)}`
+    return tr('离线 {0}', formatOfflineDuration(node.last_seen_ago))
   return formatDateTime(node.time)
 }
 

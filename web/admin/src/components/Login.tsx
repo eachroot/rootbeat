@@ -1,3 +1,4 @@
+import { tr, hubError } from "@/i18n"
 import { useEffect, useState } from "react"
 
 import { Button } from "@/components/ui/button"
@@ -66,23 +67,23 @@ export function Login({ github, onDone }: { github: boolean; onDone: () => void 
   return (
     <div className="grid min-h-svh place-items-center p-6">
       <Card className="w-full max-w-sm gap-5 p-6">
-        <h1 className="text-lg font-semibold">登录后台</h1>
+        <h1 className="text-lg font-semibold">{tr("登录后台")}</h1>
 
         {error && (
-          <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>
+          <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{hubError(error)}</p>
         )}
 
         {github && (
           <>
             <Button asChild variant="outline" className="w-full">
               <a href="/api/auth/github">
-                <GithubMark /> 使用 GitHub 登录
+                <GithubMark /> {tr("使用 GitHub 登录")}
               </a>
             </Button>
             <div className="relative">
               <Separator />
               <span className="absolute inset-0 -top-2 mx-auto w-fit bg-card px-2 text-xs text-muted-foreground">
-                或使用应急密码
+                {tr("或使用应急密码")}
               </span>
             </div>
           </>
@@ -90,7 +91,7 @@ export function Login({ github, onDone }: { github: boolean; onDone: () => void 
 
         <form onSubmit={submit} className="space-y-3">
           <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-xs">应急密码</Label>
+            <Label htmlFor="password" className="text-xs">{tr("应急密码")}</Label>
             <Input
               id="password"
               type="password"
@@ -101,7 +102,7 @@ export function Login({ github, onDone }: { github: boolean; onDone: () => void 
             />
           </div>
           <Button type="submit" className="w-full" disabled={busy || !password}>
-            登录
+            {tr("登录")}
           </Button>
         </form>
       </Card>

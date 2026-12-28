@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { PingPoint } from '@/utils/api'
 import { Icon } from '@iconify/vue'
 import dayjs from 'dayjs'
@@ -75,21 +76,21 @@ const availableViews = computed(() => {
 
   for (const v of presetViews) {
     if (maxHours >= v.hours) {
-      views.push(v)
+      views.push({ ...v, label: tr(v.label) })
     }
   }
 
   const maxPreset = presetViews.at(-1)
   if (maxPreset && maxHours > maxPreset.hours) {
     const label = maxHours % 24 === 0
-      ? `${Math.floor(maxHours / 24)} 天`
-      : `${maxHours} 小时`
+      ? tr('{0} 天', Math.floor(maxHours / 24))
+      : tr('{0} 小时', maxHours)
     views.push({ label, hours: maxHours })
   }
   else if (maxHours > 1 && !presetViews.some(v => v.hours === maxHours)) {
     const label = maxHours % 24 === 0
-      ? `${Math.floor(maxHours / 24)} 天`
-      : `${maxHours} 小时`
+      ? tr('{0} 天', Math.floor(maxHours / 24))
+      : tr('{0} 小时', maxHours)
     views.push({ label, hours: maxHours })
   }
 
@@ -97,9 +98,9 @@ const availableViews = computed(() => {
 })
 
 // 当前选中的视图
-const selectedView = ref<string>('')
+const selectedView = ref('')
 const selectedHours = computed(() => {
-  const view = availableViews.value.find(v => v.label === selectedView.value)
+  const view = availableViews.value.find(v => String(v.hours) === selectedView.value)
   return view?.hours || 1
 })
 
@@ -107,7 +108,7 @@ const selectedHours = computed(() => {
 watch(availableViews, (views) => {
   const firstView = views[0]
   if (firstView && !selectedView.value) {
-    selectedView.value = firstView.label
+    selectedView.value = String(firstView.hours)
   }
 }, { immediate: true })
 
@@ -279,7 +280,7 @@ async function fetchMonitorPingRecords(uuid: string, hours: number): Promise<Pin
 
     return {
       id,
-      name: probeNames[String(id)] || `探针 #${id}`,
+      name: probeNames[String(id)] || tr('探针 #{0}', id),
       interval: 60,
       ...stats,
     }
@@ -339,7 +340,7 @@ async function fetchRecords() {
     if (requestId !== fetchRequestId)
       return
 
-    error.value = err instanceof Error ? err.message : '获取数据失败'
+    error.value = err instanceof Error ? err.message : tr('获取数据失败')
     remoteData.value = []
     lossRecordsData.value = []
     tasks.value = []
@@ -765,7 +766,7 @@ const pingChartOption = computed(() => {
     },
     yAxis: {
       type: 'value',
-      name: '延迟 (ms)',
+      name: tr('延迟 (ms)'),
       nameTextStyle: { color: chartThemeColors.value.textSecondary },
       axisLabel: { fontSize: 11, color: chartThemeColors.value.textSecondary, formatter: '{value}' },
       axisLine: { show: false },
@@ -804,7 +805,7 @@ watch(() => props.uuid, () => {
 onMounted(() => {
   const firstView = availableViews.value[0]
   if (firstView && !selectedView.value) {
-    selectedView.value = firstView.label
+    selectedView.value = String(firstView.hours)
   }
   fetchRecords()
 })
@@ -817,7 +818,7 @@ onMounted(() => {
       <div class="min-w-0 flex-1 overflow-x-auto pointer-events-auto">
         <TabsList :class="pickSurfaceClass('w-max h-8 bg-background/60 rounded-md', 'w-max h-8 bg-background/50 backdrop-blur-xl rounded-md')">
           <TabsTrigger
-            v-for="view in availableViews" :key="view.label" :value="view.label"
+            v-for="view in availableViews" :key="view.hours" :value="String(view.hours)"
             class="h-6.5 flex-none shrink-0 text-xs border-none data-[state=active]:text-emerald-600 shadow-none rounded-sm"
           >
             {{ view.label }}
@@ -831,14 +832,14 @@ onMounted(() => {
           :class="[selectedTaskIds.length === tasks.length && 'bg-background !text-emerald-600']"
           @click="showAllTasks"
         >
-          全选
+          {{ tr('全选') }}
         </Button>
         <Button
           variant="ghost" size="xs" class="h-7 rounded-sm border-none bg-background/60 hover:bg-background"
           :class="[!selectedTaskIds.length && 'bg-background !text-emerald-600']"
           @click="hideAllTasks"
         >
-          全不选
+          {{ tr('全不选') }}
         </Button>
       </div>
     </Tabs>
@@ -849,7 +850,7 @@ onMounted(() => {
         {{ error }}
       </div>
       <div v-else-if="tasks.length === 0 && !loading" class="py-8">
-        <Empty description="暂无延迟数据" />
+        <Empty :description="tr('暂无延迟数据')" />
       </div>
 
       <template v-else>
@@ -880,19 +881,19 @@ onMounted(() => {
                   <template #content>
                     <div class="text-xs gap-x-4 gap-y-1.5 grid grid-cols-4">
                       <template v-if="task.min !== undefined">
-                        <span class="text-muted-foreground">最小</span>
+                        <span class="text-muted-foreground">{{ tr('最小') }}</span>
                         <span class="font-medium">{{ Math.round(task.min) }} ms</span>
                       </template>
                       <template v-if="task.max !== undefined">
-                        <span class="text-muted-foreground">最大</span>
+                        <span class="text-muted-foreground">{{ tr('最大') }}</span>
                         <span class="font-medium">{{ Math.round(task.max) }} ms</span>
                       </template>
                       <template v-if="task.avg !== undefined">
-                        <span class="text-muted-foreground">平均</span>
+                        <span class="text-muted-foreground">{{ tr('平均') }}</span>
                         <span class="font-medium">{{ Math.round(task.avg) }} ms</span>
                       </template>
                       <template v-if="task.latest !== undefined">
-                        <span class="text-muted-foreground">最新</span>
+                        <span class="text-muted-foreground">{{ tr('最新') }}</span>
                         <span class="font-medium">{{ Math.round(task.latest) }} ms</span>
                       </template>
                       <template v-if="task.p50 !== undefined">
@@ -904,19 +905,19 @@ onMounted(() => {
                         <span class="font-medium">{{ Math.round(task.p99) }} ms</span>
                       </template>
                       <template v-if="task.p99_p50_ratio !== undefined">
-                        <span class="text-muted-foreground">波动率</span>
+                        <span class="text-muted-foreground">{{ tr('波动率') }}</span>
                         <span class="font-medium">{{ task.p99_p50_ratio.toFixed(2) }}</span>
                       </template>
                       <template v-if="task.interval !== undefined">
-                        <span class="text-muted-foreground">间隔</span>
+                        <span class="text-muted-foreground">{{ tr('间隔') }}</span>
                         <span class="font-medium">{{ task.interval }}s</span>
                       </template>
                       <template v-if="task.type">
-                        <span class="text-muted-foreground">类型</span>
+                        <span class="text-muted-foreground">{{ tr('类型') }}</span>
                         <span class="font-medium">{{ task.type.toUpperCase() }}</span>
                       </template>
                       <template v-if="task.total !== undefined">
-                        <span class="text-muted-foreground">总数</span>
+                        <span class="text-muted-foreground">{{ tr('总数') }}</span>
                         <span class="font-medium">{{ task.total }}</span>
                       </template>
                     </div>
@@ -924,14 +925,14 @@ onMounted(() => {
                 </DataTooltip>
               </div>
               <div class="text-xs mt-1 flex gap-1.5 items-center text-muted-foreground">
-                <span class="font-medium" title="平均延迟">
+                <span class="font-medium" :title="tr('平均延迟')">
                   {{ task.avg !== undefined ? `${Math.round(task.avg)}ms` : '-' }}
                 </span>
                 <span class="opacity-60">·</span>
-                <span title="丢包率">{{ task.loss.toFixed(2) }}%</span>
+                <span :title="tr('丢包率')">{{ task.loss.toFixed(2) }}%</span>
                 <template v-if="task.p99_p50_ratio !== undefined">
                   <span class="opacity-60">·</span>
-                  <span title="波动率">{{ task.p99_p50_ratio.toFixed(2) }}</span>
+                  <span :title="tr('波动率')">{{ task.p99_p50_ratio.toFixed(2) }}</span>
                 </template>
               </div>
             </div>
@@ -944,14 +945,14 @@ onMounted(() => {
             variant="ghost" size="xs" class="h-7 rounded-sm border-none bg-background/60 hover:bg-background"
             :class="[showDelay && 'bg-background !text-emerald-600']" @click="showDelay = !showDelay"
           >
-            延迟
+            {{ tr('延迟') }}
           </Button>
           <!-- 丢包可视化开关 -->
           <Button
             variant="ghost" size="xs" class="h-7 rounded-sm border-none bg-background/60 hover:bg-background"
             :class="[showLoss && 'bg-background !text-emerald-600']" @click="showLoss = !showLoss"
           >
-            丢包
+            {{ tr('丢包') }}
           </Button>
           <!-- 平滑峰值开关 -->
           <div class="flex gap-2 items-center">
@@ -959,10 +960,10 @@ onMounted(() => {
               variant="ghost" size="xs" class="h-7 rounded-sm border-none bg-background/60 hover:bg-background"
               :class="[cutPeak && 'bg-background !text-emerald-600']" @click="cutPeak = !cutPeak"
             >
-              平滑峰值
+              {{ tr('平滑峰值') }}
             </Button>
             <DataTooltip
-              content="使用 EWMA 算法平滑数据并过滤突变值"
+              :content="tr('使用 EWMA 算法平滑数据并过滤突变值')"
               placement="top"
               :content-class="pickSurfaceClass('whitespace-nowrap text-[11px]', 'whitespace-nowrap text-[11px] backdrop-blur-xl')"
             >

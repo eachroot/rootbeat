@@ -1,3 +1,4 @@
+import { locale } from '@/i18n'
 import dayjs from 'dayjs'
 import { CURRENCY_SYMBOLS, normalizeCurrency } from '@/utils/financeHelper'
 
@@ -151,7 +152,7 @@ export function parseBillingCycleType(billingCycle: number): BillingCycleType {
  * @param lang 语言
  * @returns 显示文本
  */
-export function getBillingCycleText(billingCycle: number, lang: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+export function getBillingCycleText(billingCycle: number, lang: 'zh-CN' | 'en-US' = locale()): string {
   const type = parseBillingCycleType(billingCycle)
 
   if (type === 'custom' && billingCycle > 0) {
@@ -285,7 +286,7 @@ export function getExpireStatusHexColor(status: ExpireStatus): string {
  */
 export function getExpireText(
   expiredAt: string | number | undefined,
-  lang: 'zh-CN' | 'en-US' = 'zh-CN',
+  lang: 'zh-CN' | 'en-US' = locale(),
   expiresIn?: number | null,
 ): string {
   const days = getDaysUntilExpired(expiredAt, expiresIn)
@@ -361,7 +362,7 @@ export function parseTags(tags: string | undefined): Array<{ text: string, color
  * @param lang 语言
  * @returns 价格显示文本
  */
-export function formatPrice(price: number, currency: string = 'CNY', lang: 'zh-CN' | 'en-US' = 'zh-CN'): string {
+export function formatPrice(price: number, currency: string = 'CNY', lang: 'zh-CN' | 'en-US' = locale()): string {
   if (price === 0 || price === -1)
     return lang === 'zh-CN' ? '免费' : 'Free'
 
@@ -395,7 +396,7 @@ export function formatPriceWithCycle(
   price: number,
   billingCycle: number,
   currency: string = 'CNY',
-  lang: 'zh-CN' | 'en-US' = 'zh-CN',
+  lang: 'zh-CN' | 'en-US' = locale(),
 ): string {
   const priceText = formatPrice(price, currency, lang)
   const cycleText = getBillingCycleText(billingCycle, lang)

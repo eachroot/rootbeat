@@ -1,3 +1,4 @@
+import { tr, locale } from "../i18n.ts"
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"]
 
 const unitOf = (n: number, base: number) => Math.min(Math.floor(Math.log(n) / Math.log(base)), UNITS.length - 1)
@@ -22,7 +23,7 @@ export function uptime(seconds: number): string {
   const d = Math.floor(seconds / 86400)
   const h = Math.floor((seconds % 86400) / 3600)
   const m = Math.floor((seconds % 3600) / 60)
-  return d > 0 ? `${d} 天 ${h} 小时` : h > 0 ? `${h} 小时 ${m} 分` : `${m} 分`
+  return d > 0 ? tr("{0} 天 {1} 小时", d, h) : h > 0 ? tr("{0} 小时 {1} 分", h, m) : tr("{0} 分", m)
 }
 
 /**
@@ -45,10 +46,11 @@ const MONEY = new Map<string, Intl.NumberFormat>()
  */
 export function money(amount: number, currency: string): string {
   try {
-    let format = MONEY.get(currency)
+    const key = locale() + currency
+    let format = MONEY.get(key)
     if (!format) {
-      format = new Intl.NumberFormat("zh-CN", { style: "currency", currency, maximumFractionDigits: 2 })
-      MONEY.set(currency, format)
+      format = new Intl.NumberFormat(locale(), { style: "currency", currency, maximumFractionDigits: 2 })
+      MONEY.set(key, format)
     }
     return format.format(amount)
   } catch {

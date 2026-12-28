@@ -1,3 +1,4 @@
+import { tr, hubError } from "../i18n.ts"
 import { useEffect, useState } from "react"
 
 export type Metrics = {
@@ -233,7 +234,7 @@ export function configSections(form: (ConfigField | ConfigTitle)[]): { label: st
   for (const entry of form) {
     if (entry.type === "title") sections.push({ label: entry.label, fields: [] })
     else {
-      if (!sections.length) sections.push({ label: "通用", fields: [] })
+      if (!sections.length) sections.push({ label: tr("通用"), fields: [] })
       sections[sections.length - 1].fields.push(entry)
     }
   }
@@ -344,11 +345,11 @@ export function loopbackOrigin(origin: string): boolean {
  * same rule, and a GET carries no `Origin` for it to answer this in advance.
  */
 export function provisionRefusal(origin: string, site: string): string {
-  if (site && !provisioningSite(site)) return "hub 的 --site 不是 https 域名，改正后才能添加或安装节点。"
+  if (site && !provisioningSite(site)) return tr("hub 的 --site 不是 https 域名，改正后才能添加或安装节点。")
   if (provisioningSite(origin) || (loopbackOrigin(origin) && site)) return ""
   return loopbackOrigin(origin)
-    ? "从隧道或回环地址进面板时，要给 hub 加 --site 指定节点可达的 https 域名。"
-    : "请通过 HTTPS 域名访问面板后添加或安装节点。"
+    ? tr("从隧道或回环地址进面板时，要给 hub 加 --site 指定节点可达的 https 域名。")
+    : tr("请通过 HTTPS 域名访问面板后添加或安装节点。")
 }
 
 /** `1.2.3` as numbers, or null for anything else. */
@@ -433,12 +434,12 @@ export class ApiError extends Error {
  */
 async function failure(res: Response): Promise<ApiError> {
   const text = res.headers.get("content-type")?.startsWith("text/plain") ? (await res.text()).trim() : ""
-  if (text) return new ApiError(res.status, text)
+  if (text) return new ApiError(res.status, hubError(text))
   return new ApiError(
     res.status,
     res.status >= 500
-      ? `hub 没有正常响应（HTTP ${res.status}），检查 hub 是否在运行、反向代理是否指向它`
-      : `请求被拦截（HTTP ${res.status}），不是 hub 的回复，检查反向代理或 CDN 的设置`,
+      ? tr("hub 没有正常响应（HTTP {0}），检查 hub 是否在运行、反向代理是否指向它", res.status)
+      : tr("请求被拦截（HTTP {0}），不是 hub 的回复，检查反向代理或 CDN 的设置", res.status),
   )
 }
 
@@ -449,7 +450,7 @@ async function send(url: string, init?: RequestInit): Promise<Response> {
   } catch (e) {
     // An abort was asked for, and the caller tells it apart by name.
     if ((e as Error).name === "AbortError") throw e
-    throw new ApiError(0, "连不上 hub，检查网络后重试")
+    throw new ApiError(0, tr("连不上 hub，检查网络后重试"))
   }
 }
 
@@ -458,7 +459,7 @@ async function json<T>(res: Response): Promise<T> {
   try {
     return await res.json()
   } catch {
-    throw new ApiError(res.status, "收到的不是 hub 的回复，检查反向代理是否把 /api 转给了 hub")
+    throw new ApiError(res.status, tr("收到的不是 hub 的回复，检查反向代理是否把 /api 转给了 hub"))
   }
 }
 
@@ -489,7 +490,7 @@ export async function upload<T>(
   onProgress?: (sent: number) => void,
   signal?: AbortSignal,
 ): Promise<T> {
-  if (file.size === 0) throw new ApiError(400, "文件是空的")
+  if (file.size === 0) throw new ApiError(400, tr("文件是空的"))
   let last: Response | null = null
   for (let offset = 0; offset < file.size; offset += CHUNK) {
     // A chunk boundary is a genuine stopping point: the hub applies nothing until
@@ -508,7 +509,7 @@ export async function upload<T>(
     // A 413 never reached the hub: the proxy in front answered, and only its
     // own logs record it. The message names the setting responsible.
     if (res.status === 413) {
-      throw new ApiError(413, "反向代理拒收了 4 MiB 的分片，把 nginx 的 client_max_body_size 调到 8m")
+      throw new ApiError(413, tr("反向代理拒收了 4 MiB 的分片，把 nginx 的 client_max_body_size 调到 8m"))
     }
     if (!res.ok) throw await failure(res)
     last = res
@@ -584,7 +585,7 @@ export function useNodes() {
       const watch = () => {
         if (silent) clearTimeout(silent)
         silent = setTimeout(() => {
-          setError("实时数据中断，正在重新连接")
+          setError(tr("实时数据中断，正在重新连接"))
           resume()
         }, 10_000)
       }

@@ -2,6 +2,9 @@
 import assert from "node:assert/strict"
 import { badIfaceName, behind, byName, changes, configFields, configForm, configOverrides, configSections, configValues, currentIface, fits, GIB, gbOf, groupsOf, ifaceChoice, ifaceSpec, inGroup, keepOrder, loopbackOrigin, outdatedAgents, provisioningSite, provisionRefusal, shortAddress, trafficCorrection, upload, CHUNK } from "./api.ts"
 import { addMonths, bytes, clockSeconds, clockTime, hubZoneName, utcOffset, zoneOffset } from "./format.ts"
+import { setLanguage } from "../../../shared/locale.ts"
+
+setLanguage("zh")
 
 // The same results as the hub's roll-over, which uses chrono's checked_add_months.
 assert.equal(addMonths("2026-11-20", 1), "2026-12-20")

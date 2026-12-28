@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr, locale } from '@/i18n'
 import { Icon } from '@iconify/vue'
 import { computed, onMounted, ref } from 'vue'
 import { useAppStore } from '@/stores/app'
@@ -39,19 +40,19 @@ const IPV6_SEGMENT_REGEX = /^[\dA-F]{1,4}$/i
 const IPV6_DOUBLE_COLON = '::'
 
 const loading = ref(true)
-const device = ref('检测中')
-const browser = ref('检测中')
-const ip = ref('获取中')
-const isp = ref('获取中')
-const location = ref('正在定位访客来源')
+const client = computed(detectClient)
+const ip = ref('')
+const isp = ref('')
+const location = ref('')
 const countryCode = ref('')
-const visitTime = ref(formatVisitTime(new Date()))
+const visited = new Date()
+const visitTime = computed(() => formatVisitTime(visited))
 const flagVisible = ref(true)
 const expand = ref(false)
 
-const subtitle = computed(() => loading.value ? '检测中' : location.value || '网络访客')
+const subtitle = computed(() => loading.value ? tr('检测中') : location.value || (ip.value ? tr('未知位置') : tr('网络访客')))
 const flagSrc = computed(() => countryCode.value ? `/assets/flags/${countryCode.value}.svg` : '')
-const displayIp = computed(() => expand.value ? ip.value : maskIpForCollapsedState(ip.value))
+const displayIp = computed(() => loading.value ? tr('获取中') : !ip.value ? tr('暂无法获取') : expand.value ? ip.value : maskIpForCollapsedState(ip.value))
 
 const visitorRows = computed<VisitorInfoRow[]>(() => [
   {
@@ -59,7 +60,7 @@ const visitorRows = computed<VisitorInfoRow[]>(() => [
     icon: 'tabler:world-pin',
   },
   {
-    value: device.value,
+    value: client.value.device,
     icon: 'tabler:device-desktop',
     expandOnly: true,
   },
@@ -68,11 +69,11 @@ const visitorRows = computed<VisitorInfoRow[]>(() => [
     icon: 'tabler:brand-socket-io',
   },
   {
-    value: browser.value,
+    value: client.value.browser,
     icon: 'tabler:browser',
   },
   {
-    value: isp.value,
+    value: isp.value || (loading.value ? tr('获取中') : ip.value ? tr('未知运营商') : tr('网络信息不可用')),
     icon: 'tabler:building-skyscraper',
     expandOnly: true,
   },
@@ -91,7 +92,7 @@ function getItemTransitionStyle(index: number): Record<string, string> {
 }
 
 function formatVisitTime(date: Date): string {
-  return new Intl.DateTimeFormat('zh-CN', {
+  return new Intl.DateTimeFormat(locale(), {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -165,17 +166,17 @@ function isValidIpv6Segment(segment: string, index: number, segments: string[]):
 function detectClient(): VisitorClientData {
   const ua = navigator.userAgent
 
-  let detectedDevice = '桌面设备'
+  let detectedDevice = tr('桌面设备')
   if (ANDROID_REGEX.test(ua))
-    detectedDevice = 'Android 手机'
+    detectedDevice = tr('Android 手机')
   else if (IPHONE_OR_IPOD_REGEX.test(ua))
     detectedDevice = 'iPhone'
   else if (IPAD_REGEX.test(ua))
     detectedDevice = 'iPad'
   else if (TABLET_REGEX.test(ua))
-    detectedDevice = '平板电脑'
+    detectedDevice = tr('平板电脑')
 
-  let detectedBrowser = '未知浏览器'
+  let detectedBrowser = tr('未知浏览器')
   const edgeMatch = ua.match(EDGE_VERSION_REGEX)
   const operaMatch = ua.match(OPERA_VERSION_REGEX)
   const chromeMatch = ua.match(CHROME_VERSION_REGEX)
@@ -239,8 +240,8 @@ async function fetchVisitorGeo(): Promise<VisitorGeoData | null> {
 
       return {
         ip: data.ip,
-        isp: data.isp || data.organization || data.asn_organization || '未知运营商',
-        location: [data.country, data.city || data.region].filter(Boolean).join(' · ') || '未知位置',
+        isp: data.isp || data.organization || data.asn_organization || '',
+        location: [data.country, data.city || data.region].filter(Boolean).join(' · ') ,
         countryCode: data.country_code || '',
       }
     },
@@ -265,8 +266,8 @@ async function fetchVisitorGeo(): Promise<VisitorGeoData | null> {
 
       return {
         ip: data.ip,
-        isp: data.connection?.isp || data.connection?.org || '未知运营商',
-        location: [data.country, data.city || data.region].filter(Boolean).join(' · ') || '未知位置',
+        isp: data.connection?.isp || data.connection?.org || '',
+        location: [data.country, data.city || data.region].filter(Boolean).join(' · ') ,
         countryCode: data.country_code || '',
       }
     },
@@ -301,11 +302,11 @@ async function fetchVisitorGeo(): Promise<VisitorGeoData | null> {
 
       return {
         ip: data.ip,
-        isp: data.asn?.org || data.company?.name || data.datacenter?.datacenter || data.asn?.descr || '未知运营商',
+        isp: data.asn?.org || data.company?.name || data.datacenter?.datacenter || data.asn?.descr || '',
         location: [
           data.location?.country || data.datacenter?.country,
           data.location?.city || data.location?.state || data.datacenter?.city || data.datacenter?.region,
-        ].filter(Boolean).join(' · ') || '未知位置',
+        ].filter(Boolean).join(' · ') ,
         countryCode: data.location?.country_code || data.asn?.country || data.datacenter?.country || '',
       }
     },
@@ -327,8 +328,8 @@ async function fetchVisitorGeo(): Promise<VisitorGeoData | null> {
 
       return {
         ip: data.ip,
-        isp: data.org || '未知运营商',
-        location: [data.country_name, data.city || data.region].filter(Boolean).join(' · ') || '未知位置',
+        isp: data.org || '',
+        location: [data.country_name, data.city || data.region].filter(Boolean).join(' · ') ,
         countryCode: data.country_code || '',
       }
     },
@@ -351,8 +352,8 @@ async function fetchVisitorGeo(): Promise<VisitorGeoData | null> {
 
       return {
         ip: data.data.ip,
-        isp: data.data.isp || '未知运营商',
-        location: [data.data.country, data.data.city || data.data.province].filter(Boolean).join(' · ') || '未知位置',
+        isp: data.data.isp || '',
+        location: [data.data.country, data.data.city || data.data.province].filter(Boolean).join(' · ') ,
         countryCode: data.data.countryCode || '',
       }
     },
@@ -374,11 +375,6 @@ function handleFlagError(): void {
 }
 
 onMounted(async () => {
-  const client = detectClient()
-  device.value = client.device
-  browser.value = client.browser
-  visitTime.value = formatVisitTime(new Date())
-
   const geo = await fetchVisitorGeo()
   if (geo) {
     ip.value = geo.ip
@@ -387,11 +383,7 @@ onMounted(async () => {
     countryCode.value = geo.countryCode.toUpperCase()
     appStore.visitorCountryCode = geo.countryCode.toUpperCase()
   }
-  else {
-    ip.value = '暂无法获取'
-    isp.value = '网络信息不可用'
-    location.value = '网络访客'
-  }
+
 
   loading.value = false
 })

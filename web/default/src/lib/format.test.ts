@@ -7,6 +7,9 @@ import {
   axisBytes, axisTop, baseOf, bytes, cpuName, cycle, daysUntil, deployed, despike, fleetParts, money, osName, pair, percent, quarters,
   RATE_FLOOR, rateAxis, sinceSeen, tickClock, timeTicks, uptime, windows, withGaps,
 } from "./format.ts"
+import { setLanguage } from "../../../shared/locale.ts"
+
+setLanguage("zh")
 
 let failed = 0
 function eq(got: unknown, want: unknown, what: string) {

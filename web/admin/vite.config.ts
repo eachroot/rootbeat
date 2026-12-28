@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: { alias: { "@": import.meta.dirname + "/src" } },
   build: { chunkSizeWarningLimit: 900 },
   server: {
+    fs: { allow: [import.meta.dirname, import.meta.dirname + "/../shared"] },
     proxy: {
       "/api": { target: "http://127.0.0.1:28081", ws: true },
       // The settings page previews the theme's icon, which only the hub serves.

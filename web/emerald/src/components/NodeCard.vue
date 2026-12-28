@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { NodeData } from '@/stores/nodes'
 import { Icon } from '@iconify/vue'
 import { computed } from 'vue'
@@ -28,7 +29,7 @@ const { formatBytes, formatBytesPerSecond, formatUptime } = useNodeFormatters()
 
 const offlineTime = computed(() => {
   if (props.node.last_seen_ago === null)
-    return '从未上报'
+    return tr('从未上报')
   if (typeof props.node.last_seen_ago === 'number')
     return formatOfflineDuration(props.node.last_seen_ago)
   return formatDateTime(props.node.time)
@@ -117,7 +118,7 @@ function openPingDialog() {
           <div class="flex flex-col gap-1">
             <div class="w-full text-xs flex flex-row justify-between">
               <span class="text-muted-foreground">
-                内存
+                {{ tr('内存') }}
               </span>
               <span>{{ memPercentage.toFixed(1) }}%</span>
             </div>
@@ -128,7 +129,7 @@ function openPingDialog() {
               </div>
               <template #content>
                 <div class="flex items-center justify-between gap-3 whitespace-nowrap">
-                  <span class="text-background/70">Swap</span>
+                  <span class="text-background/70">{{ tr('内存交换') }}</span>
                   <span>{{ formatBytes(props.node.swap ?? 0) }}</span>
                 </div>
               </template>
@@ -139,7 +140,7 @@ function openPingDialog() {
           <div class="flex flex-col gap-1">
             <div class="w-full text-xs flex flex-row justify-between">
               <span class="text-muted-foreground">
-                硬盘
+                {{ tr('硬盘') }}
               </span>
               <span>{{ diskPercentage.toFixed(1) }}%</span>
             </div>
@@ -153,7 +154,7 @@ function openPingDialog() {
           <div class="flex flex-col gap-1">
             <div class="w-full text-xs flex flex-row justify-between">
               <span class="text-muted-foreground">
-                流量
+                {{ tr('流量') }}
               </span>
               <span>{{ trafficUsedPercentage.toFixed(1) }}%</span>
             </div>
@@ -190,7 +191,7 @@ function openPingDialog() {
             v-if="!props.node.online"
             class="absolute inset-0 z-10 flex flex-col items-center justify-center space-y-1"
           >
-            <span class="text-sm text-red-600">离线</span>
+            <span class="text-sm text-red-600">{{ tr('离线') }}</span>
             <div :title="formatDateTime(props.node.time)">
               {{ offlineTime }}
             </div>
@@ -198,7 +199,7 @@ function openPingDialog() {
           <div class="flex flex-col gap-y-2" :class="[!props.node.online && 'blur-xs opacity-60 pointer-events-none']">
             <div class="flex items-center">
               <span class="truncate">
-                速率
+                {{ tr('速率') }}
               </span>
               <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
               <div class="truncate flex flex-row gap-1">
@@ -214,7 +215,7 @@ function openPingDialog() {
             </div>
             <div class="flex items-center justify-between">
               <span class="truncate">
-                在线
+                {{ tr('在线') }}
               </span>
               <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
               <span class="truncate">
@@ -223,7 +224,7 @@ function openPingDialog() {
             </div>
             <div class="flex items-center justify-between">
               <span class="truncate">
-                费用
+                {{ tr('费用') }}
               </span>
               <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
               <DataTooltip placement="left" :content="expiredDate" content-class="whitespace-nowrap right-0 mr-0">
@@ -239,7 +240,7 @@ function openPingDialog() {
             </div>
             <div class="flex items-center justify-between">
               <span class="truncate">
-                三网
+                {{ tr('三网') }}
               </span>
               <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
               <div v-if="topPingNetworks.length > 0" class="flex flex-row">
@@ -262,11 +263,11 @@ function openPingDialog() {
               <div
                 role="button" tabindex="0"
                 class="group/panel relative col-span-3 flex h-6 cursor-pointer flex-col gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :title="latencyPanelTooltip" :aria-label="`${props.node.name} 延迟`" @click.stop="openPingDialog"
+                :title="latencyPanelTooltip" :aria-label="tr('{0} 延迟', props.node.name)" @click.stop="openPingDialog"
                 @keydown.enter.stop.prevent="openPingDialog" @keydown.space.stop.prevent="openPingDialog"
               >
                 <div class="flex items-center justify-between text-[11px] leading-none relative">
-                  <span class="text-muted-foreground">延迟</span>
+                  <span class="text-muted-foreground">{{ tr('延迟') }}</span>
                   <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
                   <span class="font-medium text-foreground/85">{{ latencyDisplay }}</span>
                 </div>
@@ -289,11 +290,11 @@ function openPingDialog() {
               <div
                 role="button" tabindex="0"
                 class="group/panel relative col-span-3 flex h-6 cursor-pointer flex-col gap-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                :title="lossPanelTooltip" :aria-label="`${props.node.name} 丢包`" @click.stop="openPingDialog"
+                :title="lossPanelTooltip" :aria-label="tr('{0} 丢包', props.node.name)" @click.stop="openPingDialog"
                 @keydown.enter.stop.prevent="openPingDialog" @keydown.space.stop.prevent="openPingDialog"
               >
                 <div class="flex items-center justify-between text-[11px] leading-none">
-                  <span class="text-muted-foreground">丢包</span>
+                  <span class="text-muted-foreground">{{ tr('丢包') }}</span>
                   <div class="border-t-2 border-dotted border-gray-500/10 mx-2 flex-1" />
                   <span class="font-medium text-foreground/85">{{ lossDisplay }}</span>
                 </div>

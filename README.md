@@ -43,7 +43,9 @@ Medians of three 65-second runs on native AMD64 under WSL2, excluding the proxy 
 
 ## Architecture and limits
 
-The [Agent](src/main.rt) reports over [EachRoot Monitor v1](docs/protocol.md). The [Hub](hub/src/main.rt) uses a single [Linux event loop](hub/src/network.c) with PicoHTTPParser and wslay. The [dashboard and themes](web) build from this repository. The administration interface currently uses Chinese labels.
+The [Agent](src/main.rt) reports over [EachRoot Monitor v1](docs/protocol.md). The [Hub](hub/src/main.rt) uses a single [Linux event loop](hub/src/network.c) with PicoHTTPParser and wslay. The [dashboard and themes](web) build from this repository.
+
+The admin panel and both public themes (Default and Emerald) use the first supported language in your browser preferences. Chinese variants use Simplified Chinese. If neither Chinese nor English is listed, the interface uses English. Choose **English**, **简体中文** or **Browser default** in the header. Your browser remembers the choice across pages and tabs on that site. Node names, notes and announcements stay as entered.
 
 Each Hub accepts up to 512 simultaneous connections shared by Agents, browsers and HTTP requests. External notifications, GitHub login and automatic Hub upgrades are unavailable. The Agent reports interface addresses without probing external dual-stack NAT addresses. Test visibility, collection and database recovery before rollout.
 

@@ -1,3 +1,4 @@
+import { tr } from "../i18n.ts"
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
 
@@ -22,7 +23,7 @@ export function useSettings(quiet = false) {
     s,
     set: (k: string, v: string) => setS((old) => ({ ...(old ?? {}), [k]: v })),
     // Resolves to whether the hub took the patch; a failure is already toasted.
-    save: async (patch: Record<string, string>, done = "已保存") => {
+    save: async (patch: Record<string, string>, done = tr("已保存")) => {
       try {
         await api("/settings", { method: "PUT", body: JSON.stringify(patch) })
       } catch (e) {

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- The admin panel, Default and Emerald themes, and optional SSH blocklist support English and Simplified Chinese. The header lets you follow browser preferences or save a language for this site.
+
 - The Hub uses Linux sockets, PicoHTTPParser and wslay for HTTP, WebSocket delivery and downloads. The Agent protocol, configuration and persistent database format stay the same. Rebuild Hub dependencies before compiling.
 - Original EachRoot code and documentation are under [MIT](LICENSE). Both offline packages include English and Simplified Chinese guides and license files.
 - Transport tests cover split and chunked requests, concurrent downloads and control frames between WebSocket fragments.

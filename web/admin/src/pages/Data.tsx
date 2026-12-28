@@ -1,3 +1,4 @@
+import { tr, locale } from "@/i18n"
 import { useEffect, useState } from "react"
 import { Download } from "lucide-react"
 import { toast } from "sonner"
@@ -40,7 +41,7 @@ export function Data() {
     setBusy("vacuum")
     try {
       const { pruned, freed } = await api<{ pruned: number; freed: number }>("/db/vacuum", { method: "POST" })
-      toast.success(`已清理 ${pruned} 行，回收 ${bytes(freed)}`)
+      toast.success(tr("已清理 {0} 行，回收 {1}", pruned, bytes(freed)))
       load()
     } catch (e) {
       toast.error((e as Error).message)
@@ -61,19 +62,19 @@ export function Data() {
   return (
     <div className="space-y-4">
       <Card className="gap-4 p-5">
-        <h3 className="text-sm font-medium">数据库</h3>
+        <h3 className="text-sm font-medium">{tr("数据库")}</h3>
         {/* Five columns: the file and the window on one row, the four row counts
             on the next. On two columns the free space takes a row of its own, so
             the window and each kind's two tiers still pair up. */}
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-          {stat("文件大小", bytes(info.size))}
-          {stat("预写日志", bytes(info.wal))}
-          {stat("可回收空间", bytes(info.free), "col-span-2 sm:col-span-1")}
-          {stat("保留天数", `${info.retention} 天`)}
+          {stat(tr("文件大小"), bytes(info.size))}
+          {stat(tr("预写日志"), bytes(info.wal))}
+          {stat(tr("可回收空间"), bytes(info.free), "col-span-2 sm:col-span-1")}
+          {stat(tr("保留天数"), tr("{0} 天", info.retention))}
           {/* 和保留天数并排：跨度小于保留期是还没攒够，大于保留期就是每小时
               那次 prune 没在跑。 */}
-          {stat("历史跨度", info.oldest_ago !== null ? `${Math.floor(info.oldest_ago / 86400)} 天` : "—")}
-          {DB_ROWS.map(([key, label]) => stat(label, (info.rows[key] ?? 0).toLocaleString()))}
+          {stat(tr("历史跨度"), info.oldest_ago !== null ? tr("{0} 天", Math.floor(info.oldest_ago / 86400)) : "—")}
+          {DB_ROWS.map(([key, label]) => stat(tr(label), (info.rows[key] ?? 0).toLocaleString(locale())))}
         </div>
         <p className="truncate text-xs text-muted-foreground" title={info.path}>
           <code>{info.path}</code>
@@ -82,23 +83,23 @@ export function Data() {
 
       <Card className="gap-4 p-5">
         <div>
-          <h3 className="text-sm font-medium">回收空间</h3>
+          <h3 className="text-sm font-medium">{tr("回收空间")}</h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            清掉超出保留天数的历史，再重建数据库文件把空出来的页还给磁盘（SQLite 的 VACUUM）。重建期间需要约为数据库两倍的空闲磁盘，过程中面板和上报会短暂变慢。
+            {tr("清掉超出保留天数的历史，再重建数据库文件把空出来的页还给磁盘（SQLite 的 VACUUM）。重建期间需要约为数据库两倍的空闲磁盘，过程中面板和上报会短暂变慢。")}
           </p>
         </div>
         <div>
           <Button size="sm" variant="secondary" disabled={!!busy} onClick={() => setConfirm("vacuum")}>
-            {busy === "vacuum" ? "回收中…" : "立即回收"}
+            {busy === "vacuum" ? tr("回收中…") : tr("立即回收")}
           </Button>
         </div>
       </Card>
 
       <Card className="gap-4 p-5">
         <div>
-          <h3 className="text-sm font-medium">备份</h3>
+          <h3 className="text-sm font-medium">{tr("备份")}</h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            导出的 SQLite 快照含节点凭证和登录密码哈希，请妥善保管。恢复时先停用目标 Hub，在服务器上离线操作。
+            {tr("导出的 SQLite 快照含节点凭证和登录密码哈希，请妥善保管。恢复时先停用目标 Hub，在服务器上离线操作。")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -106,7 +107,7 @@ export function Data() {
               the response, never held in the page. */}
           <Button size="sm" asChild>
             <a href="/api/db/backup" download>
-              <Download /> 导出备份
+              <Download /> {tr("导出备份")}
             </a>
           </Button>
         </div>
@@ -114,9 +115,9 @@ export function Data() {
 
       {confirm === "vacuum" && (
         <ConfirmDialog
-          title="回收空间？"
-          description="超出保留天数的历史会被删除，然后重建数据库文件。累计流量不受影响。"
-          confirmLabel={busy === "vacuum" ? "回收中…" : "开始回收"}
+          title={tr("回收空间？")}
+          description={tr("超出保留天数的历史会被删除，然后重建数据库文件。累计流量不受影响。")}
+          confirmLabel={busy === "vacuum" ? tr("回收中…") : tr("开始回收")}
           busy={!!busy}
           onClose={() => setConfirm(null)}
           onConfirm={vacuum}

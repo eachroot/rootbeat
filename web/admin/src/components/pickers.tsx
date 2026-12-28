@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useState } from "react"
 import { Search } from "lucide-react"
 
@@ -40,17 +41,17 @@ export function GroupFilter({ nodes, value, onChange, className = "" }: {
   if (!groups.length) return null
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className={className} aria-label="按分组筛选"><SelectValue /></SelectTrigger>
+      <SelectTrigger className={className} aria-label={tr("按分组筛选")}><SelectValue /></SelectTrigger>
       <SelectContent position="popper">
-        <SelectItem value="all">全部分组</SelectItem>
+        <SelectItem value="all">{tr("全部分组")}</SelectItem>
         {groups.map((g) => <SelectItem key={g} value={`=${g}`}>{g}</SelectItem>)}
-        <SelectItem value="none">未分组</SelectItem>
+        <SelectItem value="none">{tr("未分组")}</SelectItem>
       </SelectContent>
     </Select>
   )
 }
 
-export function NodeSearch({ value, onChange, className = "", placeholder = "名称/地址/地区/分组", label = "搜索节点" }: {
+export function NodeSearch({ value, onChange, className = "", placeholder = tr("名称/地址/地区/分组"), label = tr("搜索节点") }: {
   value: string
   onChange: (value: string) => void
   className?: string
@@ -95,8 +96,8 @@ function Picker<T extends { id: number }>({ visible, chosen, onPick, disabled = 
     <div className="rounded-lg border">
       <div className="flex flex-wrap items-center gap-1 border-b p-2">
         {toolbar}
-        <Button type="button" size="sm" variant="ghost" className="px-2.5" disabled={disabled || visibleChosen === visible.length} onClick={() => onPick(visible, true)}>全选</Button>
-        <Button type="button" size="sm" variant="ghost" className="px-2.5" disabled={disabled || visibleChosen === 0} onClick={() => onPick(visible, false)}>全不选</Button>
+        <Button type="button" size="sm" variant="ghost" className="px-2.5" disabled={disabled || visibleChosen === visible.length} onClick={() => onPick(visible, true)}>{tr("全选")}</Button>
+        <Button type="button" size="sm" variant="ghost" className="px-2.5" disabled={disabled || visibleChosen === 0} onClick={() => onPick(visible, false)}>{tr("全不选")}</Button>
       </div>
       <div
         ref={(el) => { if (el && !listHeight) setListHeight(el.offsetHeight) }}
@@ -138,7 +139,7 @@ export function NodePicker({ nodes, chosen, onPick, disabled = false }: {
         <NodeSearch className="min-w-0 flex-1 basis-40" value={query} onChange={setQuery} />
         <GroupFilter nodes={nodes} value={group} onChange={setGroup} className="w-32" />
       </>}
-      empty={nodes.length ? "没有匹配的节点" : "先添加节点"}
+      empty={nodes.length ? tr("没有匹配的节点") : tr("先添加节点")}
       // Three columns keep a few dozen nodes within one scroll. A phone gets
       // one: two cut a name to a few characters, and a tap shows no title.
       listClass="grid-cols-1 min-[480px]:grid-cols-2 sm:grid-cols-3"
@@ -165,8 +166,8 @@ export function ProbePicker({ tasks, chosen, onPick }: {
       visible={needle ? tasks.filter((t) => `${t.name} ${t.target}`.toLowerCase().includes(needle)) : tasks}
       chosen={chosen}
       onPick={onPick}
-      toolbar={<NodeSearch className="min-w-0 flex-1 basis-32" value={query} onChange={setQuery} placeholder="名称/目标" label="搜索监控" />}
-      empty={tasks.length ? "没有匹配的监控" : "还没有延迟监控，先点「添加监控」"}
+      toolbar={<NodeSearch className="min-w-0 flex-1 basis-32" value={query} onChange={setQuery} placeholder={tr("名称/目标")} label={tr("搜索监控")} />}
+      empty={tasks.length ? tr("没有匹配的监控") : tr("还没有延迟监控，先点「添加监控」")}
       listClass="grid-cols-1"
       title={(t) => `${t.name} · ${t.target}`}
     >

@@ -11,9 +11,12 @@ export default defineConfig({
   },
   plugins: [vue(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  server: { proxy: {
-    '/api': { target: process.env.MONITOR_HUB || 'http://127.0.0.1:28081', changeOrigin: true, ws: true },
-  }},
+  server: {
+    fs: { allow: [import.meta.dirname, import.meta.dirname + '/../shared'] },
+    proxy: {
+      '/api': { target: process.env.MONITOR_HUB || 'http://127.0.0.1:28081', changeOrigin: true, ws: true },
+    },
+  },
   build: {
     chunkSizeWarningLimit: 650,
     rollupOptions: { output: { manualChunks: {

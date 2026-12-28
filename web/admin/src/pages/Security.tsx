@@ -1,3 +1,4 @@
+import { tr, locale } from "@/i18n"
 import { useCallback, useEffect, useState } from "react"
 import { Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -38,7 +39,7 @@ function Sessions({ rows, reload }: { rows: Session[]; reload: () => void }) {
     setBusy(id)
     try {
       await api(`/sessions/${id}`, { method: "DELETE" })
-      toast.success("已删除会话")
+      toast.success(tr("已删除会话"))
       reload()
     } catch (e) {
       toast.error((e as Error).message)
@@ -50,22 +51,22 @@ function Sessions({ rows, reload }: { rows: Session[]; reload: () => void }) {
   return (
     <Card className="gap-4 p-5">
       <div>
-        <h3 className="text-sm font-medium">登录会话</h3>
+        <h3 className="text-sm font-medium">{tr("登录会话")}</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          每次登录一条，14 天后过期。删除后该设备下一次请求就被登出。
+          {tr("每次登录一条，14 天后过期。删除后该设备下一次请求就被登出。")}
         </p>
       </div>
       <div className="divide-y">
         {rows.map((s) => (
           <div key={s.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="tnum">{new Date(s.created_at * 1000).toLocaleString("zh-CN")}</span>
-              {s.current && <Badge variant="secondary">当前设备</Badge>}
+              <span className="tnum">{new Date(s.created_at * 1000).toLocaleString(locale())}</span>
+              {s.current && <Badge variant="secondary">{tr("当前设备")}</Badge>}
             </div>
             {/* 当前会话没有删除按钮：右上角的退出登录做的就是这件事，而在这里删
                 只会让已经渲染好的面板以为自己还登着。 */}
             {!s.current && (
-              <Button size="icon" variant="ghost" title="删除会话" aria-label="删除会话" disabled={!!busy} onClick={() => remove(s.id)}>
+              <Button size="icon" variant="ghost" title={tr("删除会话")} aria-label={tr("删除会话")} disabled={!!busy} onClick={() => remove(s.id)}>
                 <Trash2 />
               </Button>
             )}
@@ -91,12 +92,12 @@ export function Security() {
 
       <Card className="gap-4 p-5">
         <div>
-          <h3 className="text-sm font-medium">登录密码</h3>
+          <h3 className="text-sm font-medium">{tr("登录密码")}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            修改后其它设备登录立即失效，当前设备不受影响。
+            {tr("修改后其它设备登录立即失效，当前设备不受影响。")}
           </p>
         </div>
-        <Field label="新密码" hint="至少 12 位">
+        <Field label={tr("新密码")} hint={tr("至少 12 位")}>
           <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" />
         </Field>
         <div>
@@ -104,9 +105,9 @@ export function Security() {
             size="sm"
             disabled={password.length < 12}
             // Every other session ends with the change, so the list is read again.
-            onClick={() => save({ admin_password: password }, "密码已修改").then((ok) => { if (ok) { setPassword(""); sessions.load() } })}
+            onClick={() => save({ admin_password: password }, tr("密码已修改")).then((ok) => { if (ok) { setPassword(""); sessions.load() } })}
           >
-            修改密码
+            {tr("修改密码")}
           </Button>
         </div>
       </Card>

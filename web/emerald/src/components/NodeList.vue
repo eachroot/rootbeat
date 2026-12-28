@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { NodeData } from '@/stores/nodes'
 import { Icon } from '@iconify/vue'
 import { computed, ref } from 'vue'
@@ -156,7 +157,7 @@ function getRowTransitionStyle(index: number): Record<string, string> {
           @click="handleSort(col)"
         >
           <span class="text-xs text-muted-foreground">
-            {{ col.label }}{{ col.sortable && sortKey === col.key ? (sortDir === 1 ? ' ↑' : ' ↓') : '' }}
+            {{ tr(col.label) }}{{ col.sortable && sortKey === col.key ? (sortDir === 1 ? ' ↑' : ' ↓') : '' }}
           </span>
         </div>
       </div>
@@ -251,7 +252,7 @@ function getRowTransitionStyle(index: number): Record<string, string> {
                   role="button"
                   tabindex="0"
                   class="outline-none"
-                  :aria-label="`${node.name} 延迟 / 丢包`"
+                  :aria-label="tr('{0} 延迟 / 丢包', node.name)"
                   @click.stop="openPingDialog(node)"
                   @keydown.enter.stop.prevent="openPingDialog(node)"
                   @keydown.space.stop.prevent="openPingDialog(node)"
@@ -298,7 +299,7 @@ function getRowTransitionStyle(index: number): Record<string, string> {
                   </div>
                   <template #content>
                     <div class="flex items-center justify-between gap-3 whitespace-nowrap">
-                      <span class="text-background/70">Swap</span>
+                      <span class="text-background/70">{{ tr('内存交换') }}</span>
                       <span>{{ formatBytes(node.swap ?? 0) }}</span>
                     </div>
                   </template>
@@ -382,7 +383,7 @@ function getRowTransitionStyle(index: number): Record<string, string> {
             <div class="grid gap-2 items-center justify-center" :style="gridStyle">
               <div class="h-full space-y-1" :style="offlineOverlayContentStyle">
                 <div class="text-sm font-semibold truncate">
-                  <span class="text-red-500">离线</span> {{ node.name }}
+                  <span class="text-red-500">{{ tr('离线') }}</span> {{ node.name }}
                 </div>
                 <div class="text-xs text-muted-foreground" :title="formatDateTime(node.time)">
                   {{ formatOfflineTime(node) }}

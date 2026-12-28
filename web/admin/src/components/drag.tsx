@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useEffect, useRef, useState } from "react"
 import { flushSync } from "react-dom"
 import { GripVertical } from "lucide-react"
@@ -217,7 +218,7 @@ export function useDragOrder<T extends { id: number }>(items: T[], path: string,
   }
 }
 
-export function DragHandle({ name, disabled, title = "拖动排序", ...events }: React.ComponentProps<"button"> & { name: string }) {
+export function DragHandle({ name, disabled, title = tr("拖动排序"), ...events }: React.ComponentProps<"button"> & { name: string }) {
   return (
     <button
       type="button"
@@ -226,7 +227,7 @@ export function DragHandle({ name, disabled, title = "拖动排序", ...events }
       // A larger target for a finger, and no text selection from a press.
       className="cursor-grab touch-none rounded p-1 text-muted-foreground select-none hover:bg-muted hover:text-foreground active:cursor-grabbing aria-disabled:cursor-default aria-disabled:opacity-40 aria-disabled:hover:bg-transparent pointer-coarse:p-2"
       title={title}
-      aria-label={`拖动 ${name} 排序`}
+      aria-label={tr("拖动 {0} 排序", name)}
       {...events}
     >
       <GripVertical className="size-4" />

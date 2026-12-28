@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr, locale } from '@/i18n'
 import type { NodeData } from '@/stores/nodes'
 import type { CurrencyCode } from '@/utils/financeHelper'
 import { Icon } from '@iconify/vue'
@@ -126,21 +127,21 @@ const formattedMonthlyAverageCost = computed(() => {
 })
 const financeSummaryItems = computed(() => [
   {
-    label: '总价值',
+    label: tr('总价值'),
     icon: 'tabler:wallet',
     value: formattedTotalValue.value.value,
     symbol: formattedTotalValue.value.symbol,
     currency: formattedTotalValue.value.currency,
   },
   {
-    label: '月均支出',
+    label: tr('月均支出'),
     icon: 'tabler:receipt-2',
     value: formattedMonthlyAverageCost.value.value,
     symbol: formattedMonthlyAverageCost.value.symbol,
-    currency: `${formattedMonthlyAverageCost.value.currency}/月`,
+    currency: tr('{0}/月', formattedMonthlyAverageCost.value.currency),
   },
   {
-    label: '剩余价值',
+    label: tr('剩余价值'),
     icon: 'tabler:coins',
     value: formattedRemainingValue.value.value,
     symbol: formattedRemainingValue.value.symbol,
@@ -157,7 +158,7 @@ const exchangeRateRows = computed(() => financeRateCurrencies.map((currency) => 
     baseCurrency: exchangeRateBaseCurrency.value,
     baseSymbol: financeHelper.CURRENCY_SYMBOLS[exchangeRateBaseCurrency.value],
     targetSymbol: financeHelper.CURRENCY_SYMBOLS[currency],
-    rate: new Intl.NumberFormat('zh-CN', {
+    rate: new Intl.NumberFormat(locale(), {
       maximumFractionDigits: 6,
       minimumFractionDigits: 6,
     }).format(rate),
@@ -199,7 +200,7 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground">内存用量</span>
+            <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('内存用量') }}</span>
             <Icon
               icon="tabler:cash" :width="20" :height="20"
               class="text-slate-500/20 group-hover:text-slate-500 transition-colors"
@@ -207,13 +208,13 @@ onMounted(async () => {
           </div>
           <Transition v-bind="metricSwitchTransitionProps">
             <div
-              :key="`memory-${summaryTransitionKey}`" class="flex items-baseline gap-1 min-w-0"
+              :key="`memory-${summaryTransitionKey}`" class="flex flex-wrap items-baseline gap-x-1 min-w-0"
               :style="getMetricSwitchStyle(0)"
             >
               <span class="text-md md:text-2xl font-bold leading-none tracking-tight">
                 {{ formattedMemoryUsed.value }}
               </span>
-              <span class="text-[11px] md:text-xs font-medium text-muted-foreground truncate">
+              <span class="text-[11px] md:text-xs font-medium text-muted-foreground">
                 {{ formattedMemoryUsed.unit }} / {{ formattedMemoryTotal.value }} {{ formattedMemoryTotal.unit }}
               </span>
             </div>
@@ -231,7 +232,7 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground">硬盘用量</span>
+            <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('硬盘用量') }}</span>
             <Icon
               icon="tabler:server-2" :width="20" :height="20"
               class="text-slate-500/20 group-hover:text-slate-500 transition-colors"
@@ -239,12 +240,12 @@ onMounted(async () => {
           </div>
           <Transition v-bind="metricSwitchTransitionProps">
             <div
-              :key="`disk-${summaryTransitionKey}`" class="flex items-baseline gap-1 min-w-0"
+              :key="`disk-${summaryTransitionKey}`" class="flex flex-wrap items-baseline gap-x-1 min-w-0"
               :style="getMetricSwitchStyle(1)"
             >
               <span class="text-md md:text-2xl font-bold leading-none tracking-tight">{{ formattedDiskUsed.value
               }}</span>
-              <span class="text-[11px] md:text-xs font-medium text-muted-foreground truncate">
+              <span class="text-[11px] md:text-xs font-medium text-muted-foreground">
                 {{ formattedDiskUsed.unit }} / {{ formattedDiskTotal.value }} {{ formattedDiskTotal.unit }}
               </span>
             </div>
@@ -263,7 +264,7 @@ onMounted(async () => {
         >
           <div class="flex h-full flex-col justify-between gap-1">
             <div class="flex items-start justify-between">
-              <span class="text-xs font-medium tracking-wider text-muted-foreground">剩余价值</span>
+              <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('剩余价值') }}</span>
               <Icon
                 icon="tabler:cash" :width="20" :height="20"
                 class="text-slate-500/20 group-hover:text-slate-500 transition-colors"
@@ -271,7 +272,7 @@ onMounted(async () => {
             </div>
             <Transition v-bind="metricSwitchTransitionProps">
               <div
-                :key="`remaining-value-${summaryTransitionKey}`" class="flex items-baseline gap-1 min-w-0"
+                :key="`remaining-value-${summaryTransitionKey}`" class="flex flex-wrap items-baseline gap-x-1 min-w-0"
                 :style="getMetricSwitchStyle(2)"
               >
                 <span class="text-md md:text-2xl font-bold leading-none tracking-tight">
@@ -318,12 +319,12 @@ onMounted(async () => {
             <div class="shrink-0 flex flex-col flex-1">
               <div class="flex mb-1 items-center justify-between gap-2">
                 <div class="flex items-center gap-1 text-xs font-medium tracking-wider text-muted-foreground">
-                  今日汇率
+                  {{ tr('今日汇率') }}
                 </div>
                 <select
                   :value="exchangeRateBaseCurrency"
                   class="shrink-0 rounded-sm border border-border/70 bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus:text-foreground"
-                  aria-label="切换汇率基准币种" @click.stop @change.stop="setExchangeRateBaseCurrency"
+                  :aria-label="tr('切换汇率基准币种')" @click.stop @change.stop="setExchangeRateBaseCurrency"
                 >
                   <option v-for="currency in financeRateCurrencies" :key="currency" :value="currency">
                     {{ currency }}
@@ -362,7 +363,7 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground">累计流量</span>
+            <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('累计流量') }}</span>
             <Icon
               icon="tabler:download" :width="20" :height="20"
               class="text-slate-500/20 group-hover:text-slate-500 transition-colors"
@@ -401,7 +402,7 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground">实时上行</span>
+            <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('实时上行') }}</span>
             <Icon
               icon="tabler:chevrons-up" :width="20" :height="20"
               class="text-slate-500/20 group-hover:text-slate-500 transition-colors"
@@ -430,7 +431,7 @@ onMounted(async () => {
       >
         <div class="flex h-full flex-col justify-between gap-1">
           <div class="flex items-start justify-between">
-            <span class="text-xs font-medium tracking-wider text-muted-foreground">实时下行</span>
+            <span class="text-xs font-medium tracking-wider text-muted-foreground">{{ tr('实时下行') }}</span>
             <Icon
               icon="tabler:chevrons-down" :width="20" :height="20"
               class="text-slate-500/20 group-hover:text-slate-500 transition-colors"

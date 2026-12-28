@@ -1,3 +1,5 @@
+import { tr, useLanguage, hubError } from "@/i18n"
+import { LanguagePicker } from "./components/LanguagePicker"
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react"
 import { Moon, Sun, Wrench } from "lucide-react"
 
@@ -106,6 +108,7 @@ function useTheme() {
 }
 
 export default function App() {
+  useLanguage()
   const [dark, toggleTheme] = useTheme()
   const [me, setMe] = useState<Me | null>(null)
   const [meError, setMeError] = useState("")
@@ -167,7 +170,8 @@ export default function App() {
   // failure belongs beside the page rather than over it.
   if (!me) return (
     <div className="grid min-h-svh place-items-center p-6 text-sm text-muted-foreground">
-      {meError ? <div className="space-y-3 text-center"><p role="alert">加载失败：{meError}</p><Button onClick={loadMe}>重试</Button></div> : "加载中…"}
+      <div className="absolute right-4 top-3"><LanguagePicker /></div>
+      {meError ? <div className="space-y-3 text-center"><p role="alert">{tr("加载失败：")}{hubError(meError)}</p><Button onClick={loadMe}>{tr("重试")}</Button></div> : tr("加载中…")}
     </div>
   )
 
@@ -177,28 +181,29 @@ export default function App() {
   return (
     <div className="min-h-svh">
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-4 py-3 sm:gap-3 sm:px-6">
           {/* The site name is the way back to the list, so a node page needs
               no back button of its own. */}
-          <button className="font-semibold transition-opacity hover:opacity-70" onClick={() => go(null)}>
+          <button className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70" onClick={() => go(null)}>
             {me.site_name || "Monitor"}
           </button>
           <div className="flex-1" />
+          <LanguagePicker />
           {/* The panel is a separate app built into the hub, not part of this
               theme, so this is a navigation rather than a route. */}
           <Button variant="ghost" size="sm" asChild>
             <a href="/admin/">
-              <Wrench /> {me.authed ? "进入后台" : "登录"}
+              <Wrench /> {me.authed ? tr("进入后台") : tr("登录")}
             </a>
           </Button>
-          <Button variant="ghost" size="icon" onClick={toggleTheme} title="切换主题">
+          <Button variant="ghost" size="icon" onClick={toggleTheme} title={tr("切换主题")}>
             {dark ? <Sun /> : <Moon />}
           </Button>
         </div>
       </header>
 
       <main className="mx-auto max-w-[1400px] space-y-5 px-4 py-4 sm:px-6">
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {error && <p className="text-sm text-destructive">{hubError(error)}</p>}
 
         {open !== null ? (
           !nodes ? (
@@ -209,7 +214,7 @@ export default function App() {
             </Suspense>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
-              节点不存在或未公开。<button className="underline" onClick={() => go(null)}>返回列表</button>
+              {tr("节点不存在或未公开。")}<button className="underline" onClick={() => go(null)}>{tr("返回列表")}</button>
             </p>
           )
         ) : !nodes || !config ? (
@@ -229,7 +234,7 @@ export default function App() {
         )}
       </main>
       <footer className="mx-auto max-w-[1400px] px-4 pb-5 text-xs text-muted-foreground sm:px-6">
-        本站作者 <a data-site-author href="https://github.com/eachroot/monitor" target="_blank"
+        {tr("本站作者")} <a data-site-author href="https://github.com/eachroot/monitor" target="_blank"
           rel="noopener noreferrer" className="font-medium text-foreground hover:underline">EachRoot</a>
       </footer>
     </div>
@@ -258,14 +263,14 @@ function NodeList({ nodes, group, summary, onGroup, onOpen }: {
   }, [current, group, onGroup])
   const shown = current === null ? nodes : nodes.filter((n) => (n.group ?? "") === current)
   const tabs = [
-    [null, "全部", nodes.length] as const,
+    [null, tr("全部"), nodes.length] as const,
     ...groups.map((g) => [g, g, nodes.filter((n) => n.group === g).length] as const),
-    ...(ungrouped ? [["", "未分组", ungrouped] as const] : []),
+    ...(ungrouped ? [["", tr("未分组"), ungrouped] as const] : []),
   ]
   return (
     <>
       {groups.length > 0 && (
-        <div role="group" aria-label="分组" className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
+        <div role="group" aria-label={tr("分组")} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
           {tabs.map(([value, label, count]) => (
             <Button
               // Group names are free text, so they carry a prefix no key of
@@ -285,7 +290,7 @@ function NodeList({ nodes, group, summary, onGroup, onOpen }: {
       )}
       {summary && <Summary nodes={shown} group={current} />}
       {nodes.length === 0 ? (
-        <p className="py-16 text-center text-sm text-muted-foreground">还没有节点</p>
+        <p className="py-16 text-center text-sm text-muted-foreground">{tr("还没有节点")}</p>
       ) : (
         // Keyed by the tab, so a group's cards mount with its nodes as they are
         // now rather than as each card last showed while it was off screen.

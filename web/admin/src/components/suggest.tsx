@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useEffect, useId, useRef, useState } from "react"
 import { Check, ChevronDown } from "lucide-react"
 
@@ -111,7 +112,7 @@ export function SuggestInput({ options, empty, label, value, onChange, maxLength
           <button
             type="button"
             tabIndex={-1}
-            aria-label={`选择${label}`}
+            aria-label={tr("选择{0}", label)}
             className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground"
             onMouseDown={(e) => {
               e.preventDefault()
@@ -173,12 +174,12 @@ export function ZoneInput({ zones, empty, value, onChange }: {
     <SuggestInput
       options={() => (zones.length ? zones : zoneNames()).map((zone) => ({ value: zone, note: zoneOffset(zone) }))}
       empty={empty}
-      label="时区"
+      label={tr("时区")}
       value={value}
       onChange={onChange}
       pickFirst
       searchNotes
-      fresh={() => "列表里没有这个时区名，保存时由 hub 核对"}
+      fresh={() => tr("列表里没有这个时区名，保存时由 hub 核对")}
     />
   )
 }

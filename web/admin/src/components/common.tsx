@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useId, useState } from "react"
 import { CircleQuestionMark } from "lucide-react"
 import { toast } from "sonner"
@@ -34,7 +35,7 @@ export function Segments<K extends string>({ label, options, value, onPick }: {
   )
 }
 
-export function copy(text: string, done = "已复制") {
+export function copy(text: string, done = tr("已复制")) {
   // navigator.clipboard exists only in a secure context. Over plain http the
   // copy command still works from a click, the clipboard filled from its event.
   if (!navigator.clipboard) {
@@ -42,11 +43,11 @@ export function copy(text: string, done = "已复制") {
     document.addEventListener("copy", put)
     const ok = document.execCommand("copy")
     document.removeEventListener("copy", put)
-    return ok ? toast.success(done) : toast.error("复制失败")
+    return ok ? toast.success(done) : toast.error(tr("复制失败"))
   }
   navigator.clipboard.writeText(text).then(
     () => toast.success(done),
-    () => toast.error("复制失败"),
+    () => toast.error(tr("复制失败")),
   )
 }
 
@@ -128,7 +129,7 @@ export function Help({ children, width = "max-w-64" }: { children: React.ReactNo
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label="说明"
+          aria-label={tr("说明")}
           className="text-muted-foreground hover:text-foreground"
           onPointerDown={(e) => e.preventDefault()}
           onClick={(e) => {
@@ -201,7 +202,7 @@ export function ConfirmDialog({ title, description, confirmLabel, busy = false, 
         </DialogHeader>
         {children}
         <DialogFooter className="border-t pt-4">
-          <Button variant="ghost" onClick={onClose} disabled={locked}>取消</Button>
+          <Button variant="ghost" onClick={onClose} disabled={locked}>{tr("取消")}</Button>
           <Button variant="destructive" onClick={onConfirm} disabled={busy}>{confirmLabel}</Button>
         </DialogFooter>
       </DialogContent>

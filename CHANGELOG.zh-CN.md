@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 管理面板、默认主题、Emerald 主题和可选 SSH 黑名单支持简体中文和英文。可在页头选择跟随浏览器，或为本站指定语言。
+
 - Hub 使用 Linux 套接字、PicoHTTPParser 和 wslay 处理 HTTP、WebSocket 和文件下载。Agent 协议、配置与持久化数据库格式不变。编译前请重新构建 Hub 依赖。
 - EachRoot 原创代码与文档采用 [MIT](LICENSE) 许可。两个离线包都包含英文、简体中文指南和许可证文件。
 - 新增网络回归测试，覆盖分段请求、分块上传、并发下载和 WebSocket 分片间的控制帧。

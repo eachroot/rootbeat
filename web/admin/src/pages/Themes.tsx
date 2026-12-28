@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useEffect, useState } from "react"
 import { SlidersHorizontal } from "lucide-react"
 import { toast } from "sonner"
@@ -53,7 +54,7 @@ function ThemeSettings({ theme, saved, onClose }: {
   const [base, setBase] = useState(saved)
   const [saving, setSaving] = useState(false)
   const set = (key: string, value: unknown) => setValues((old) => ({ ...old, [key]: value }))
-  const label = (field: ConfigField) => field.label || field.key
+  const label = (field: ConfigField) => field.label ? tr(field.label) : field.key
   // A number box holds its text while being edited; an empty one holds no
   // number, where Number("") would read as 0.
   const typed = (f: ConfigField) =>
@@ -69,10 +70,10 @@ function ThemeSettings({ theme, saved, onClose }: {
     if (invalid) {
       setCurrent(Math.max(0, sections.findIndex((section) => section.fields.includes(invalid))))
       const range =
-        invalid.min !== undefined && invalid.max !== undefined ? `${invalid.min}–${invalid.max} 之间的`
-        : invalid.min !== undefined ? `不小于 ${invalid.min} 的`
-        : invalid.max !== undefined ? `不大于 ${invalid.max} 的` : ""
-      return toast.error(`「${label(invalid)}」要填${range}数字`)
+        invalid.min !== undefined && invalid.max !== undefined ? tr("{0}–{1} 之间的", invalid.min, invalid.max)
+        : invalid.min !== undefined ? tr("不小于 {0} 的", invalid.min)
+        : invalid.max !== undefined ? tr("不大于 {0} 的", invalid.max) : ""
+      return toast.error(tr("「{0}」要填{1}数字", label(invalid), range))
     }
     setSaving(true)
     try {
@@ -80,7 +81,7 @@ function ThemeSettings({ theme, saved, onClose }: {
         method: "PUT",
         body: JSON.stringify(configOverrides(fields, base, Object.fromEntries(fields.map((f) => [f.key, typed(f)])))),
       })
-      toast.success("主题设置已保存，公开页刷新后生效")
+      toast.success(tr("主题设置已保存，公开页刷新后生效"))
       onClose()
     } catch (e) {
       toast.error((e as Error).message)
@@ -91,11 +92,11 @@ function ThemeSettings({ theme, saved, onClose }: {
 
   const input = (field: ConfigField) =>
     field.type === "boolean" ? (
-      <OptionRow key={field.key} title={label(field)} hint={field.help} toggle>
+      <OptionRow key={field.key} title={label(field)} hint={field.help && tr(field.help)} toggle>
         <Switch checked={values[field.key] as boolean} onCheckedChange={(v) => set(field.key, v)} />
       </OptionRow>
     ) : (
-      <Field key={field.key} label={label(field)} hint={field.help} className={large && field.type === "text" ? "sm:col-span-2" : ""}>
+      <Field key={field.key} label={label(field)} hint={field.help && tr(field.help)} className={large && field.type === "text" ? "sm:col-span-2" : ""}>
         {field.type === "text" ? (
           <textarea
             rows={4}
@@ -108,7 +109,7 @@ function ThemeSettings({ theme, saved, onClose }: {
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent position="popper">
               {field.options!.map((o) => (
-                <SelectItem key={o.value} value={o.value}>{o.label || o.value}</SelectItem>
+                <SelectItem key={o.value} value={o.value}>{o.label ? tr(o.label) : o.value}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -135,7 +136,7 @@ function ThemeSettings({ theme, saved, onClose }: {
         className={large ? "flex h-[min(46rem,calc(100dvh-2rem))] flex-col overflow-hidden sm:max-w-4xl" : "sm:max-w-lg"}
       >
         <DialogHeader>
-          <DialogTitle>{theme.name} 设置</DialogTitle>
+          <DialogTitle>{tr(theme.name)} {tr("设置")}</DialogTitle>
         </DialogHeader>
         <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={save}>
           <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row">
@@ -151,9 +152,9 @@ function ThemeSettings({ theme, saved, onClose }: {
                       index === current ? "bg-muted font-medium" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                     }`}
                   >
-                    <span className="whitespace-nowrap sm:whitespace-normal">{section.label}</span>
+                    <span className="whitespace-nowrap sm:whitespace-normal">{tr(section.label)}</span>
                     {section.fields.some(differs) && (
-                      <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" title="有改动" />
+                      <span className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" title={tr("有改动")} />
                     )}
                   </button>
                 ))}
@@ -168,7 +169,7 @@ function ThemeSettings({ theme, saved, onClose }: {
                   : form.map((entry, index) =>
                       entry.type === "title" ? (
                         <h3 key={`title-${index}`} className={`pt-2 text-sm font-semibold first:pt-0 ${large ? "sm:col-span-2" : ""}`}>
-                          {entry.label}
+                          {tr(entry.label)}
                         </h3>
                       ) : (
                         input(entry)
@@ -189,10 +190,10 @@ function ThemeSettings({ theme, saved, onClose }: {
                 setBase({})
               }}
             >
-              {paged ? "全部恢复默认" : "恢复默认"}
+              {paged ? tr("全部恢复默认") : tr("恢复默认")}
             </Button>
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={saving}>保存</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
+            <Button type="submit" disabled={saving}>{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -205,14 +206,14 @@ export function Themes() {
   const [editing, setEditing] = useState<{ theme: Theme; saved: Record<string, unknown> }>()
   const [pending, setPending] = useState(false)
   useEffect(() => {
-    api<{ themes: Theme[] }>("/themes").then(r => setThemes(r.themes)).catch(() => toast.error("读取主题失败"))
+    api<{ themes: Theme[] }>("/themes").then(r => setThemes(r.themes)).catch(() => toast.error(tr("读取主题失败")))
   }, [])
   async function enable(theme: Theme) {
     setPending(true)
     try {
       await api("/settings", { method: "PUT", body: JSON.stringify({ theme: theme.short }) })
       setThemes(list => list.map(t => ({ ...t, selected: t.short === theme.short })))
-      toast.success("主题已切换，刷新状态页即可查看")
+      toast.success(tr("主题已切换，刷新状态页即可查看"))
     } catch (e) { toast.error((e as Error).message) }
     finally { setPending(false) }
   }
@@ -221,7 +222,7 @@ export function Themes() {
     try {
       const saved = await api<Record<string, unknown>>(`/themes/${theme.short}/config`)
       setEditing({ theme, saved })
-    } catch { toast.error("读取主题配置失败") }
+    } catch { toast.error(tr("读取主题配置失败")) }
     finally { setPending(false) }
   }
   return (
@@ -229,17 +230,17 @@ export function Themes() {
       {themes.map(theme => (
         <Card key={theme.short} className="gap-4 p-5">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium">{theme.name}</h3>
-            <Badge variant="secondary">内置</Badge>
-            {theme.selected && <Badge>使用中</Badge>}
+            <h3 className="text-sm font-medium">{tr(theme.name)}</h3>
+            <Badge variant="secondary">{tr("内置")}</Badge>
+            {theme.selected && <Badge>{tr("使用中")}</Badge>}
             <span className="text-xs text-muted-foreground">v{theme.version} · {theme.author}</span>
           </div>
-          <p className="text-sm text-muted-foreground">{theme.description}</p>
+          <p className="text-sm text-muted-foreground">{tr(theme.description)}</p>
           <div className="flex flex-wrap items-center gap-2">
-            {!theme.selected && <Button size="sm" disabled={pending} onClick={() => enable(theme)}>启用</Button>}
+            {!theme.selected && <Button size="sm" disabled={pending} onClick={() => enable(theme)}>{tr("启用")}</Button>}
             {configFields(theme.config).length > 0 && (
               <Button size="sm" variant="secondary" disabled={pending} onClick={() => configure(theme)}>
-                <SlidersHorizontal /> 主题设置
+                <SlidersHorizontal /> {tr("主题设置")}
               </Button>
             )}
           </div>

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { Fragment } from "react"
 import { Activity, ArrowDown, ArrowDownUp, ArrowUp, Gauge, Server } from "lucide-react"
 
@@ -84,7 +85,7 @@ export function Summary({ nodes, group }: { nodes: Node[]; group: string | null 
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      <Tile icon={Server} label="节点">
+      <Tile icon={Server} label={tr("节点")}>
         <div className="tnum mt-1 text-xl font-semibold">
           {online.length} / {nodes.length}
         </div>
@@ -98,24 +99,24 @@ export function Summary({ nodes, group }: { nodes: Node[]; group: string | null 
         </div>
       </Tile>
 
-      <Tile icon={Activity} label="最忙节点">
+      <Tile icon={Activity} label={tr("最忙节点")}>
         <div className="tnum mt-1 text-xl font-semibold">{busiest ? `${cpu.toFixed(1)}%` : "—"}</div>
         <div className={cn("mt-auto truncate pt-1 text-xs", cpu >= 85 ? "font-medium text-foreground" : "text-muted-foreground")}>
-          {busiest ? busiest.name : "无在线节点"}
+          {busiest ? busiest.name : tr("无在线节点")}
         </div>
       </Tile>
 
-      <Tile icon={ArrowDownUp} label="今日流量">
+      <Tile icon={ArrowDownUp} label={tr("今日流量")}>
         <Flow
           down={bytes(sum((n) => n.day_rx))}
           up={bytes(sum((n) => n.day_tx))}
           className="mt-1 text-sm font-semibold"
         />
-        <div className="mt-2 text-xs text-muted-foreground">总流量</div>
+        <div className="mt-2 text-xs text-muted-foreground">{tr("总流量")}</div>
         <Flow down={bytes(sum((n) => n.total_rx))} up={bytes(sum((n) => n.total_tx))} className="mt-0.5 text-sm" />
       </Tile>
 
-      <Tile icon={Gauge} label="实时网速">
+      <Tile icon={Gauge} label={tr("实时网速")}>
         <Flow down={rate(now.rx)} up={rate(now.tx)} className="mt-1 text-sm font-semibold" />
         <div className="mt-auto pt-1">
           <Spark

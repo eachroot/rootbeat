@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { ArrowUpCircle, Bell, Database, Palette, Radio, Server, Settings, Shield } from "lucide-react"
 import { useEffect, useRef } from "react"
 
@@ -77,9 +78,9 @@ export function Admin({
               }`}
             >
               <Icon className="size-4" />
-              {label}
+              {tr(label)}
               {to === "/admin/update" && updates && (
-                <span className="ml-1 size-1.5 shrink-0 rounded-full bg-foreground md:ml-auto" title="有新版本" />
+                <span className="ml-1 size-1.5 shrink-0 rounded-full bg-foreground md:ml-auto" title={tr("有新版本")} />
               )}
             </button>
           )

@@ -1,3 +1,4 @@
+import { tr, locale } from "@/i18n"
 import { useRef, useState } from "react"
 import { toast } from "sonner"
 
@@ -36,17 +37,17 @@ function GroupInput({ nodes, value, onChange }: {
   const counts = new Map<string, number>()
   for (const n of nodes) if (n.group) counts.set(n.group, (counts.get(n.group) ?? 0) + 1)
   if (!counts.size) {
-    return <Input maxLength={13} value={value} onChange={(e) => onChange(e.target.value)} placeholder="未分组" />
+    return <Input maxLength={13} value={value} onChange={(e) => onChange(e.target.value)} placeholder={tr("未分组")} />
   }
   return (
     <SuggestInput
-      options={() => [...counts].map(([group, n]) => ({ value: group, note: `${n} 台` }))}
-      empty="未分组"
-      label="分组"
+      options={() => [...counts].map(([group, n]) => ({ value: group, note: tr("{0} 台", n) }))}
+      empty={tr("未分组")}
+      label={tr("分组")}
       value={value}
       onChange={onChange}
       maxLength={13}
-      fresh={(name) => `新分组「${name}」，保存后生效`}
+      fresh={(name) => tr("新分组「{0}」，保存后生效", name)}
     />
   )
 }
@@ -76,7 +77,7 @@ export function GroupDialog({ nodes, onClose, onSaved }: { nodes: Node[]; onClos
     setSaving(true)
     try {
       await api("/nodes/batch", { method: "PUT", body: JSON.stringify({ ids, patch: { group } }) })
-      toast.success(group ? `已把 ${ids.length} 台设为「${group}」` : `已把 ${ids.length} 台移出分组`)
+      toast.success(group ? tr("已把 {0} 台设为「{1}」", ids.length, group) : tr("已把 {0} 台移出分组", ids.length))
       onClose()
       // The first that moved: one already in the group stays where it was.
       onSaved(nodes.find((n) => chosen.has(n.id) && n.group !== group)?.id ?? ids[0], group)
@@ -91,23 +92,23 @@ export function GroupDialog({ nodes, onClose, onSaved }: { nodes: Node[]; onClos
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>设置分组</DialogTitle>
+          <DialogTitle>{tr("设置分组")}</DialogTitle>
           <DialogDescription className="leading-relaxed">
-            勾选节点，设为同一个分组。改名或解散：先筛选出这个分组、全选，再填新名字或清空。
+            {tr("勾选节点，设为同一个分组。改名或解散：先筛选出这个分组、全选，再填新名字或清空。")}
           </DialogDescription>
         </DialogHeader>
         <form noValidate className="contents" onSubmit={(e) => { e.preventDefault(); save() }}>
           <div className="space-y-4">
-            <Field label="分组名" hint="公开页可见，最多 13 字；留空为移出分组">
+            <Field label={tr("分组名")} hint={tr("公开页可见，最多 13 字；留空为移出分组")}>
               <GroupInput nodes={nodes} value={name} onChange={setName} />
             </Field>
             <NodePicker nodes={nodes} chosen={chosen} onPick={pick} />
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
             <Button type="submit" disabled={saving || !ids.length} className="max-w-full gap-0">
-              <span className="truncate">{group ? `设为「${group}」` : "移出分组"}</span>
-              {ids.length > 0 && <span className="tnum shrink-0">（{ids.length} 台）</span>}
+              <span className="truncate">{group ? tr("设为「{0}」", group) : tr("移出分组")}</span>
+              {ids.length > 0 && <span className="tnum shrink-0">{tr("（{0} 台）", ids.length)}</span>}
             </Button>
           </DialogFooter>
         </form>
@@ -125,14 +126,14 @@ export function CreateNode({ onClose, onSaved }: {
 
   async function save(e: React.FormEvent) {
     e.preventDefault()
-    if (!name.trim()) return toast.error("请填写节点名称")
+    if (!name.trim()) return toast.error(tr("请填写节点名称"))
     setSaving(true)
     try {
       const { id } = await api<{ id: number }>("/nodes", {
         method: "POST",
         body: JSON.stringify({ name: name.trim() }),
       })
-      toast.success("节点已添加")
+      toast.success(tr("节点已添加"))
       onClose()
       onSaved(id)
     } catch (e) {
@@ -146,15 +147,15 @@ export function CreateNode({ onClose, onSaved }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>添加节点</DialogTitle>
+          <DialogTitle>{tr("添加节点")}</DialogTitle>
         </DialogHeader>
         <form className="space-y-4" onSubmit={save}>
-          <Field label="名称">
-            <Input autoFocus maxLength={64} value={name} onChange={(e) => setName(e.target.value)} placeholder="香港 · 甲商家" />
+          <Field label={tr("名称")}>
+            <Input autoFocus maxLength={64} value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("香港 · 甲商家")} />
           </Field>
           <DialogFooter className="border-t pt-4">
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={saving}>添加</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
+            <Button type="submit" disabled={saving}>{tr("添加")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -166,21 +167,19 @@ export function CreateNode({ onClose, onSaved }: {
 // and the zones the hub can resolve.
 function useHubZone() {
   const { s } = useSettings(true)
-  if (!s) return { label: "加载中", zones: [], unresolved: [] }
+  if (!s) return { label: tr("加载中"), zones: [], unresolved: [] }
   const name = String(s.timezone || s.timezone_system || "")
   const offset = utcOffset(Number(s.timezone_offset ?? 0))
-  return { label: name ? `${name}，${offset}` : offset, zones: zonesOf(s), unresolved: unresolvedOf(s) }
+  return { label: name ? `${name}${tr("，")}${offset}` : offset, zones: zonesOf(s), unresolved: unresolvedOf(s) }
 }
-
-const CURRENCY_NAMES = new Intl.DisplayNames(["zh-CN"], { type: "currency" })
 
 // The name confirms a code the hub can only check the shape of. DisplayNames
 // echoes back a code outside ISO 4217 and throws on anything but three letters,
 // which the hub refuses with its own message.
 function currencyHint(code: string) {
   try {
-    const name = CURRENCY_NAMES.of(code)
-    return name === code ? "未知代码，照原样显示" : name
+    const name = new Intl.DisplayNames([locale()], { type: "currency" }).of(code)
+    return name === code ? tr("未知代码，照原样显示") : name
   } catch {
     return undefined
   }
@@ -255,7 +254,7 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
   }
   const set = <K extends keyof Node>(k: K, v: Node[K]) => setForm((f) => ({ ...f, [k]: v }))
   // What each address box falls back to when left empty.
-  const automatic = (v6: boolean) => (v6 ? node.ipv6_auto : node.ipv4_auto) || "无"
+  const automatic = (v6: boolean) => (v6 ? node.ipv6_auto : node.ipv4_auto) || tr("无")
   // A refusal names a field, so the page holding it is shown with the message.
   const refuse = (page: NodeTab, message: string) => {
     setTab(page)
@@ -263,9 +262,9 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
   }
 
   async function save() {
-    if (!form.name.trim()) return refuse("basic", "请填写节点名称")
+    if (!form.name.trim()) return refuse("basic", tr("请填写节点名称"))
     const resetOn = Number(resetDay)
-    if (!Number.isInteger(resetOn) || resetOn < 1 || resetOn > 31) return refuse("traffic", "每月重置日要填 1–31 之间的整数")
+    if (!Number.isInteger(resetOn) || resetOn < 1 || resetOn > 31) return refuse("traffic", tr("每月重置日要填 1–31 之间的整数"))
     // The hub refuses a length out of range and stores a named one by name, so
     // an unchanged length is compared in months, not in spelling.
     const cycle = unit === "once" ? "once" : `${length}m`
@@ -292,7 +291,7 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
     })
     const correction = trafficCorrection(pristine.current, traffic, gb)
     if ([patch.traffic_limit, ...Object.values(correction)].some((v) => v !== undefined && (!Number.isSafeInteger(v) || v < 0))) {
-      return refuse("traffic", "流量必须是有效的非负数，且不能超出精确计数范围")
+      return refuse("traffic", tr("流量必须是有效的非负数，且不能超出精确计数范围"))
     }
     // The pages holding what the request in flight sends.
     let sent: NodeTab[] = []
@@ -312,7 +311,7 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
           body: JSON.stringify(correction),
         })
       }
-      toast.success("节点设置已保存")
+      toast.success(tr("节点设置已保存"))
       onClose()
       onSaved(patch.group)
     } catch (e) {
@@ -337,7 +336,7 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
         <DialogHeader className="gap-3 border-b px-6 pt-6 pb-4">
           <DialogTitle className="pr-6">{nameText(node.name)}</DialogTitle>
           <div className="flex justify-center sm:justify-start">
-            <Segments label="设置分页" options={NODE_TABS} value={tab} onPick={setTab} />
+            <Segments label={tr("设置分页")} options={NODE_TABS.map(t => ({ ...t, label: tr(t.label) }))} value={tab} onPick={setTab} />
           </div>
         </DialogHeader>
         {/* noValidate here and in the other dialogs: save() checks every field.
@@ -352,43 +351,43 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
             {tab === "basic" && (
               <div className="space-y-4">
                 <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="名称">
+                  <Field label={tr("名称")}>
                     <Input maxLength={64} value={form.name} onChange={(e) => set("name", e.target.value)} />
                   </Field>
-                  <Field label="分组" hint="公开页可见，留空为未分组">
+                  <Field label={tr("分组")} hint={tr("公开页可见，留空为未分组")}>
                     <GroupInput nodes={nodes} value={form.group ?? ""} onChange={(v) => set("group", v)} />
                   </Field>
-                  <Field label="公开备注">
+                  <Field label={tr("公开备注")}>
                     <Input
                       value={form.public_remark ?? ""}
                       onChange={(e) => set("public_remark", e.target.value)}
-                      placeholder="公开页可见，最多 100 字"
+                      placeholder={tr("公开页可见，最多 100 字")}
                     />
                   </Field>
-                  <Field label="私有备注">
-                    <Input value={form.remark ?? ""} onChange={(e) => set("remark", e.target.value)} placeholder="仅管理员可见" />
+                  <Field label={tr("私有备注")}>
+                    <Input value={form.remark ?? ""} onChange={(e) => set("remark", e.target.value)} placeholder={tr("仅管理员可见")} />
                   </Field>
                 </div>
                 <section className="space-y-3">
                   {/* The two addresses equal in width; on a phone each takes a row. */}
                   <div className="grid gap-4 sm:grid-cols-[1fr_1fr_6rem]">
                     <Field label="IPv4">
-                      <Input value={form.ipv4_pin ?? ""} onChange={(e) => set("ipv4_pin", e.target.value)} placeholder={`自动：${automatic(false)}`} />
+                      <Input value={form.ipv4_pin ?? ""} onChange={(e) => set("ipv4_pin", e.target.value)} placeholder={tr("自动：{0}", automatic(false))} />
                     </Field>
                     <Field label="IPv6">
-                      <Input value={form.ipv6_pin ?? ""} onChange={(e) => set("ipv6_pin", e.target.value)} placeholder={`自动：${automatic(true)}`} />
+                      <Input value={form.ipv6_pin ?? ""} onChange={(e) => set("ipv6_pin", e.target.value)} placeholder={tr("自动：{0}", automatic(true))} />
                     </Field>
                     <Field
-                      label="国家/地区"
+                      label={tr("国家/地区")}
                       className="w-24 sm:w-auto"
                       helpWidth="max-w-72"
                       help={
                         <>
-                          <p>填两个字母的国家或地区代码，大小写都行；留空按地址自动识别。</p>
+                          <p>{tr("填两个字母的国家或地区代码，大小写都行；留空按地址自动识别。")}</p>
                           <p>
-                            例如：
-                            {["中国 CN", "中国香港 HK", "日本 JP", "新加坡 SG", "美国 US", "德国 DE"].map((c, i) => (
-                              <span key={c}>{i > 0 && "、"}<span className="whitespace-nowrap">{c}</span></span>
+                            {tr("例如：")}
+                            {[tr("中国 CN"), tr("中国香港 HK"), tr("日本 JP"), tr("新加坡 SG"), tr("美国 US"), tr("德国 DE")].map((c, i) => (
+                              <span key={c}>{i > 0 && tr("、")}<span className="whitespace-nowrap">{c}</span></span>
                             ))}
                           </p>
                         </>
@@ -398,19 +397,19 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                         value={form.country_pin ?? ""}
                         maxLength={2}
                         onChange={(e) => set("country_pin", e.target.value.toUpperCase())}
-                        placeholder={`自动：${node.country_auto || "无"}`}
+                        placeholder={tr("自动：{0}", node.country_auto || tr("无"))}
                       />
                     </Field>
                   </div>
                   <p className="text-xs leading-relaxed text-muted-foreground">
-                    留空为自动；手填的值会一直显示，IP 变了要自己改。
+                    {tr("留空为自动；手填的值会一直显示，IP 变了要自己改。")}
                   </p>
                 </section>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <OptionRow title="公开显示" hint="关闭后只在管理后台可见" toggle>
+                  <OptionRow title={tr("公开显示")} hint={tr("关闭后只在管理后台可见")} toggle>
                     <Switch checked={form.public} onCheckedChange={(v) => set("public", v)} />
                   </OptionRow>
-                  <OptionRow title="记录离线事件" hint="离线满 60 秒和恢复时记入本站事件" toggle>
+                  <OptionRow title={tr("记录离线事件")} hint={tr("离线满 60 秒和恢复时记入本站事件")} toggle>
                     <Switch checked={!!form.notify} onCheckedChange={(v) => set("notify", v)} />
                   </OptionRow>
                 </div>
@@ -422,22 +421,22 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                     read in share the next, each taking a row of its own on a
                     phone, where the time with its seconds needs the width. */}
                 <div className="grid grid-cols-2 gap-4">
-                  <Field label="每月额度 (GB)">
-                    <Input type="number" value={limitGb} onChange={(e) => setLimitGb(e.target.value)} placeholder="不限" />
+                  <Field label={tr("每月额度 (GB)")}>
+                    <Input type="number" value={limitGb} onChange={(e) => setLimitGb(e.target.value)} placeholder={tr("不限")} />
                   </Field>
-                  <Field label="计算方式">
+                  <Field label={tr("计算方式")}>
                     <Select value={form.traffic_mode} onValueChange={(v) => set("traffic_mode", v)}>
                       <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                       <SelectContent position="popper">
                         {Object.entries(TRAFFIC_MODES).map(([k, v]) => (
-                          <SelectItem key={k} value={k}>{v}</SelectItem>
+                          <SelectItem key={k} value={k}>{tr(v)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </Field>
-                  <Field label="商家计量" hint="照商家后台的算法选，本页的 GB 与这台节点的流量显示都按它换算" className="col-span-2">
+                  <Field label={tr("商家计量")} hint={tr("照商家后台的算法选，本页的 GB 与这台节点的流量显示都按它换算")} className="col-span-2">
                     <Segments
-                      label="商家计量"
+                      label={tr("商家计量")}
                       options={[
                         { key: "1024", label: "1 GB = 1024 MB" },
                         { key: "1000", label: "1 GB = 1000 MB" },
@@ -446,22 +445,22 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                       onPick={(k) => pickBase(Number(k))}
                     />
                   </Field>
-                  <Field label="每月重置" hint="按商家时区，可精确到秒；改后本月重算" className="col-span-2 sm:col-span-1">
+                  <Field label={tr("每月重置")} hint={tr("按商家时区，可精确到秒；改后本月重算")} className="col-span-2 sm:col-span-1">
                     <div className="flex items-center gap-2">
                       <Input
                         type="number"
                         min={1}
                         max={31}
-                        aria-label="重置日"
+                        aria-label={tr("重置日")}
                         className="w-16 shrink-0"
                         value={resetDay}
                         onChange={(e) => setResetDay(e.target.value)}
                       />
-                      <span className="shrink-0 text-sm text-muted-foreground">号</span>
+                      {locale() === "zh-CN" && <span className="shrink-0 text-sm text-muted-foreground">号</span>}
                       <Input
                         type="time"
                         step={1}
-                        aria-label="重置时刻"
+                        aria-label={tr("重置时刻")}
                         className="min-w-0 flex-1"
                         value={resetTime}
                         onChange={(e) => setResetTime(e.target.value)}
@@ -469,31 +468,31 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                     </div>
                   </Field>
                   <Field
-                    label="商家时区"
-                    hint={lostZone ? undefined : `hub 现为 ${hubZone.label}`}
+                    label={tr("商家时区")}
+                    hint={lostZone ? undefined : tr("hub 现为 {0}", hubZone.label)}
                     className="col-span-2 sm:col-span-1"
                   >
                     <ZoneInput
                       zones={hubZone.zones}
-                      empty="跟随 hub"
+                      empty={tr("跟随 hub")}
                       value={form.billing_timezone ?? ""}
                       onChange={(v) => set("billing_timezone", v)}
                     />
                     {lostZone && (
                       <p className="text-xs text-amber-600 dark:text-amber-400">
-                        hub 所在机器上找不到这个时区，现跟随 hub；装上 tzdata 即恢复
+                        {tr("hub 所在机器上找不到这个时区，现跟随 hub；装上 tzdata 即恢复")}
                       </p>
                     )}
                   </Field>
                 </div>
                 <details className="rounded-lg border bg-muted/30 px-3 py-2.5">
-                  <summary className="cursor-pointer text-sm font-medium">流量校正</summary>
+                  <summary className="cursor-pointer text-sm font-medium">{tr("流量校正")}</summary>
                   <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    按 GB 填入需要校正的值，未修改的计数器继续正常累计。
+                    {tr("按 GB 填入需要校正的值，未修改的计数器继续正常累计。")}
                   </p>
                   <div className="mt-3 grid grid-cols-2 gap-4">
                     {TRAFFIC_FIELDS.map(([key, label]) => (
-                      <Field key={key} label={`${label} (GB)`}>
+                      <Field key={key} label={`${tr(label)} (GB)`}>
                         <Input
                           type="number"
                           step="0.001"
@@ -508,27 +507,27 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
             )}
             {tab === "billing" && (
               <div className="grid grid-cols-2 gap-4">
-                <Field label="价格">
+                <Field label={tr("价格")}>
                   <Input
                     type="number"
                     min="0"
                     step="0.01"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="免费"
+                    placeholder={tr("免费")}
                   />
                 </Field>
                 <Field
-                  label="货币"
+                  label={tr("货币")}
                   hint={currencyHint(form.currency.toUpperCase())}
                   helpWidth="max-w-72"
                   help={
                     <>
-                      <p>填三个字母的货币代码，大小写都行。</p>
+                      <p>{tr("填三个字母的货币代码，大小写都行。")}</p>
                       <p>
-                        例如：
-                        {["美元 USD", "人民币 CNY", "港币 HKD", "新台币 TWD", "欧元 EUR", "日元 JPY"].map((c, i) => (
-                          <span key={c}>{i > 0 && "、"}<span className="whitespace-nowrap">{c}</span></span>
+                        {tr("例如：")}
+                        {[tr("美元 USD"), tr("人民币 CNY"), tr("港币 HKD"), tr("新台币 TWD"), tr("欧元 EUR"), tr("日元 JPY")].map((c, i) => (
+                          <span key={c}>{i > 0 && tr("、")}<span className="whitespace-nowrap">{c}</span></span>
                         ))}
                       </p>
                     </>
@@ -546,14 +545,14 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                     placeholder="USD"
                   />
                 </Field>
-                <Field label="付款周期" className="col-span-2 sm:col-span-1">
+                <Field label={tr("付款周期")} className="col-span-2 sm:col-span-1">
                   <div className="flex gap-2">
                     {unit !== "once" && (
                       <Input
                         type="number"
                         min="1"
                         step="1"
-                        aria-label="周期长度"
+                        aria-label={tr("周期长度")}
                         className="w-16 shrink-0"
                         value={count}
                         onChange={(e) => setCount(e.target.value)}
@@ -562,16 +561,16 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                     <Select value={unit} onValueChange={setUnit}>
                       <SelectTrigger className="min-w-0 flex-1"><SelectValue /></SelectTrigger>
                       <SelectContent position="popper">
-                        <SelectItem value="months">月</SelectItem>
-                        <SelectItem value="years">年</SelectItem>
-                        <SelectItem value="once">一次性</SelectItem>
+                        <SelectItem value="months">{tr("月")}</SelectItem>
+                        <SelectItem value="years">{tr("年")}</SelectItem>
+                        <SelectItem value="once">{tr("一次性")}</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                 </Field>
                 <Field
-                  label="到期时间"
-                  hint="按商家时区跨日"
+                  label={tr("到期时间")}
+                  hint={tr("按商家时区跨日")}
                   className="col-span-2 sm:col-span-1"
                   action={renewable && (
                     <Button
@@ -579,13 +578,13 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
                       variant="outline"
                       size="xs"
                       className="-my-1"
-                      title="提前续费后点这里，到期时间往后加一个付款周期，保存后生效"
+                      title={tr("提前续费后点这里，到期时间往后加一个付款周期，保存后生效")}
                       onClick={() => {
                         set("expires_at", addMonths(form.expires_at!, length))
                         setRenewals((n) => n + 1)
                       }}
                     >
-                      续期
+                      {tr("续期")}
                     </Button>
                   )}
                 >
@@ -607,8 +606,8 @@ export function NodeForm({ node, nodes, onClose, onSaved }: {
             )}
           </div>
           <DialogFooter className="border-t px-6 py-4">
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={saving}>保存</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
+            <Button type="submit" disabled={saving}>{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

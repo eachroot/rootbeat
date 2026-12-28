@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { MaybeRefOrGetter } from 'vue'
 import type { NodePingPerTaskStat } from '@/composables/useNodePingStats'
 import { computed, toValue } from 'vue'
@@ -123,11 +124,11 @@ export function useNodePingDisplay(
 
   function buildEmptyPingBars(metric: NodePingMetric): NodePingBar[] {
     const tooltip = pingStats.loading.value
-      ? '加载中'
+      ? tr('加载中')
       : pingStats.error.value
-        ? '加载失败'
+        ? tr('加载失败')
         : !pingStatsEnabled.value
-            ? '未启用记录'
+            ? tr('未启用记录')
             : metric === 'latency'
               ? 'N/A'
               : 'N/A'
@@ -148,7 +149,7 @@ export function useNodePingDisplay(
     if (pingStats.hasData.value)
       return `${Math.round(pingStats.avgLatency.value)} ms`
     if (pingStats.loading.value)
-      return options.loadingDisplayText ?? '加载中'
+      return options.loadingDisplayText ?? tr('加载中')
     return options.emptyDisplayText ?? '-'
   })
 
@@ -156,7 +157,7 @@ export function useNodePingDisplay(
     if (pingStats.hasData.value)
       return `${pingStats.avgLoss.value.toFixed(1)}%`
     if (pingStats.loading.value)
-      return options.loadingDisplayText ?? '加载中'
+      return options.loadingDisplayText ?? tr('加载中')
     return options.emptyDisplayText ?? '-'
   })
 
@@ -166,7 +167,7 @@ export function useNodePingDisplay(
         return options.loadingPanelTooltipText?.latency ?? ''
       return options.emptyPanelTooltipText?.latency ?? ''
     }
-    return `平均延迟 ${Math.round(pingStats.avgLatency.value)} ms`
+    return tr('平均延迟 {0} ms', Math.round(pingStats.avgLatency.value))
   })
 
   const lossPanelTooltip = computed(() => {
@@ -177,9 +178,9 @@ export function useNodePingDisplay(
     }
 
     const volatility = pingStats.avgVolatility.value > 0
-      ? `，平均波动 ${pingStats.avgVolatility.value.toFixed(2)}`
+      ? tr('，平均波动 {0}', pingStats.avgVolatility.value.toFixed(2))
       : ''
-    return `平均丢包 ${pingStats.avgLoss.value.toFixed(1)}%${volatility}`
+    return tr('平均丢包 {0}%{1}', pingStats.avgLoss.value.toFixed(1), volatility)
   })
 
   const topPingNetworks = computed(() => {

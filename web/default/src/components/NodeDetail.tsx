@@ -1,3 +1,4 @@
+import { tr, useLanguage, locale, hubError } from "@/i18n"
 import { memo, useEffect, useMemo, useState } from "react"
 import {
   Area, AreaChart, Brush, CartesianGrid, ComposedChart, Line, ResponsiveContainer,
@@ -80,7 +81,7 @@ const RESOURCE_SERIES = {
 // series, `swatched` puts each line's mark beside its entry instead.
 const TOOLTIP = {
   isAnimationActive: false,
-  labelFormatter: (ts: unknown) => new Date(Number(ts)).toLocaleString("zh-CN"),
+  labelFormatter: (ts: unknown) => new Date(Number(ts)).toLocaleString(locale()),
   contentStyle: {
     fontSize: 12,
     backgroundColor: "var(--color-card)",
@@ -235,26 +236,26 @@ export function NodeDetail({ node, historyDays }: { node: Node; historyDays: num
           on a phone -- a kernel version or a CPU model needs about 270px to
           stay whole. */}
       <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2 lg:grid-cols-3">
-        <Fact label="系统" value={[osName(node.os), node.kernel].filter(Boolean).join(" · ")} />
+        <Fact label={tr("系统")} value={[osName(node.os), node.kernel].filter(Boolean).join(" · ")} />
         <Fact
           label="CPU"
-          value={node.cpu_name ? `${cpuName(node.cpu_name)} × ${node.cpu_cores}` : `${node.cpu_cores} 核`}
+          value={node.cpu_name ? `${cpuName(node.cpu_name)} × ${node.cpu_cores}` : tr("{0} 核", node.cpu_cores)}
         />
-        <Fact label="内存 / 硬盘" value={`${bytes(node.mem_total)} / ${bytes(node.disk_total)}`} />
+        <Fact label={tr("内存 / 硬盘")} value={`${bytes(node.mem_total)} / ${bytes(node.disk_total)}`} />
         <Fact
-          label="架构"
-          value={[node.arch, node.virt !== "none" ? node.virt : "", m ? `${m.procs} 进程` : ""]
+          label={tr("架构")}
+          value={[node.arch, node.virt !== "none" ? node.virt : "", m ? tr("{0} 进程", m.procs) : ""]
             .filter(Boolean)
             .join(" · ")}
         />
-        <Fact label="今日流量" value={`↓ ${bytes(node.day_rx, undefined, baseOf(node))} · ↑ ${bytes(node.day_tx, undefined, baseOf(node))}`} />
+        <Fact label={tr("今日流量")} value={`↓ ${bytes(node.day_rx, undefined, baseOf(node))} · ↑ ${bytes(node.day_tx, undefined, baseOf(node))}`} />
         <Fact
-          label="续费"
+          label={tr("续费")}
           value={[
             node.price > 0
               ? `${money(node.price, node.currency)} / ${cycle(node.billing_cycle)}`
-              : "免费",
-            node.expires_at ? `${node.expires_at} 到期` : FOREVER,
+              : tr("免费"),
+            node.expires_at ? tr("{0} 到期", node.expires_at) : FOREVER,
           ].join(" · ")}
         />
       </dl>
@@ -287,7 +288,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
   memTotal: number
   diskTotal: number
 }) {
-  const ranges = useMemo(() => windows(historyDays), [historyDays])
+  const { locale: language } = useLanguage()
+  const ranges = useMemo(() => windows(historyDays), [historyDays, language])
   const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("resources")
   // Each tab keeps its own range: a 7-day trend and a 1-hour trace answer
   // different questions.
@@ -368,10 +370,10 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
           // `Math.round` would render 0.28% and 0.00% as the same badge, and the
           // absence of a badge denotes no loss.
           const loss = data?.loss?.[id] ?? 0
-          return { id, name: data?.probes?.[id] ?? `探测 ${id}`, points, loss }
+          return { id, name: data?.probes?.[id] ?? tr("探测 {0}", id), points, loss }
         })
         .filter((s) => s.points.length > 0),
-    [data],
+    [data, language],
   )
 
   // The hub answers in seconds; the time axis requires milliseconds. Each rate
@@ -503,7 +505,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
         <div className="flex gap-1">
           {TABS.map((t) => (
             <Tab key={t.key} active={tab === t.key} onClick={() => setTab(t.key)}>
-              {t.label}
+              {tr(t.label)}
             </Tab>
           ))}
         </div>
@@ -529,7 +531,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 onChange={(e) => setSmooth(e.target.checked)}
                 className="accent-foreground"
               />
-              削峰
+              {tr("削峰")}
             </label>
           )}
         </div>
@@ -539,12 +541,12 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
         <Skeleton className="h-40 w-full" />
       ) : failed ? (
         <p className="py-8 text-center text-sm text-destructive" role="alert">
-          读取历史数据失败：{failed}
-          <button className="ml-2 underline" onClick={() => setAttempt((n) => n + 1)}>重试</button>
+          {tr("读取历史数据失败：")}{hubError(failed)}
+          <button className="ml-2 underline" onClick={() => setAttempt((n) => n + 1)}>{tr("重试")}</button>
         </p>
       ) : tab === "latency" ? (
         pingSeries.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">这段时间没有延迟数据</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">{tr("这段时间没有延迟数据")}</p>
         ) : (
           // An explicit pixel height on the column, so the chart can be `flex-1`
           // within it while the legend takes what it needs: four probes are one row
@@ -565,7 +567,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 resolves at layout instead of coming back 0. */}
             <div className="min-h-0 w-full flex-1 text-muted-foreground">
               {shownProbes.length === 0 ? (
-                <p className="py-8 text-center text-sm">没有选中任何探测</p>
+                <p className="py-8 text-center text-sm">{tr("没有选中任何探测")}</p>
               ) : (
                 <ResponsiveContainer>
                   <ComposedChart data={pingRows}>
@@ -592,7 +594,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                       formatter={(v, name, item) => {
                         const loss = Number(item?.payload?.[`l${String(item.dataKey).slice(1)}`] ?? 0)
                         const dash = style(Number(String(item.dataKey).slice(1))).dash
-                        return swatched(`${Math.round(Number(v))} ms${loss > 0 ? ` · 丢 ${loss}%` : ""}`, name, item?.color, dash)
+                        return swatched(`${Math.round(Number(v))} ms${loss > 0 ? tr(" · 丢 {0}%", loss) : ""}`, name, item?.color, dash)
                       }}
                     />
                     {/* Behind the line, the range that bucket's answers
@@ -672,7 +674,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                           half its packets draws like a healthy one. */}
                       {s.loss > 0 && (
                         <span className="tnum text-muted-foreground">
-                          丢 {s.loss < 1 ? "<1" : Math.round(s.loss)}%
+                          {tr("丢")} {s.loss < 1 ? "<1" : Math.round(s.loss)}%
                         </span>
                       )}
                     </button>
@@ -683,7 +685,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
           </div>
         )
       ) : data.metrics.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">这段时间没有历史数据</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">{tr("这段时间没有历史数据")}</p>
       ) : (
         <div className="space-y-5">
           <Panel title="CPU">
@@ -703,14 +705,14 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
               own maximum, which is what an area chart does by default, puts
               127 MB of a 457 MB box at the top of the panel. The size is in the
               title because the axis top is claiming it. */}
-          <Panel title={`内存 · ${bytes(memTotal)}`}>
+          <Panel title={tr("内存 · {0}", bytes(memTotal))}>
             <ResponsiveContainer>
               <AreaChart data={chartRows}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis domain={[0, memTotal]} ticks={quarters(memTotal)} tickFormatter={axisBytes} {...VALUE_AXIS} />
                 <Tooltip {...TOOLTIP} formatter={(v) => bytes(Number(v))} />
-                <Area dataKey="mem_used" name="内存" stroke="var(--color-chart-2)" fill="var(--color-chart-2)" fillOpacity={0.15} {...RESOURCE_SERIES} />
+                <Area dataKey="mem_used" name={tr("内存")} stroke="var(--color-chart-2)" fill="var(--color-chart-2)" fillOpacity={0.15} {...RESOURCE_SERIES} />
               </AreaChart>
             </ResponsiveContainer>
           </Panel>
@@ -731,7 +733,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
               the rates are told apart by shade, and a faded edge of one would
               take the shade of the other's line. Its lower edge lies under the
               line. */}
-          <Panel title={peak ? `网络速率 · 峰值 ↓ ${rate(peak.rx)} · ↑ ${rate(peak.tx)}` : "网络速率"}>
+          <Panel title={peak ? tr("网络速率 · 峰值 ↓ {0} · ↑ {1}", rate(peak.rx), rate(peak.tx)) : tr("网络速率")}>
             <ResponsiveContainer>
               <ComposedChart data={chartRows}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
@@ -744,7 +746,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                   formatter={(_, name, item) => {
                     const mean = item?.payload?.[`net_${item.dataKey}`]
                     const top = item?.payload?.[`net_${item.dataKey}_max`]
-                    return swatched(top === undefined ? rate(mean) : `均值 ${rate(mean)} · 峰值 ${rate(top)}`, name, item?.color)
+                    return swatched(top === undefined ? rate(mean) : tr("均值 {0} · 峰值 {1}", rate(mean), rate(top)), name, item?.color)
                   }}
                 />
                 {[
@@ -764,8 +766,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                     legendType="none"
                   />
                 ))}
-                <Line dataKey="rx" name="下行" stroke="var(--color-ok)" {...RESOURCE_SERIES} />
-                <Line dataKey="tx" name="上行" stroke="var(--color-chart-1)" {...RESOURCE_SERIES} />
+                <Line dataKey="rx" name={tr("下行")} stroke="var(--color-ok)" {...RESOURCE_SERIES} />
+                <Line dataKey="tx" name={tr("上行")} stroke="var(--color-chart-1)" {...RESOURCE_SERIES} />
               </ComposedChart>
             </ResponsiveContainer>
           </Panel>
@@ -773,14 +775,14 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
           {/* The disk it is filling, for the same reason as memory: a node
               using 2.7% of its disk draws along the top of the panel when the
               axis tracks the window's own maximum. */}
-          <Panel title={`硬盘 · ${bytes(diskTotal)}`}>
+          <Panel title={tr("硬盘 · {0}", bytes(diskTotal))}>
             <ResponsiveContainer>
               <AreaChart data={chartRows}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis domain={[0, diskTotal]} ticks={quarters(diskTotal)} tickFormatter={axisBytes} {...VALUE_AXIS} />
                 <Tooltip {...TOOLTIP} formatter={(v) => bytes(Number(v))} />
-                <Area dataKey="disk_used" name="硬盘" stroke="var(--color-chart-2)" fill="var(--color-chart-2)" fillOpacity={0.15} {...RESOURCE_SERIES} />
+                <Area dataKey="disk_used" name={tr("硬盘")} stroke="var(--color-chart-2)" fill="var(--color-chart-2)" fillOpacity={0.15} {...RESOURCE_SERIES} />
               </AreaChart>
             </ResponsiveContainer>
           </Panel>

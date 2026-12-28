@@ -1,3 +1,4 @@
+import { tr, hubError } from "../i18n.ts"
 import { useEffect, useState } from "react"
 
 export type Metrics = {
@@ -96,7 +97,7 @@ async function failure(res: Response): Promise<ApiError> {
   const text = res.headers.get("content-type")?.startsWith("text/plain") ? (await res.text()).trim() : ""
   return new ApiError(
     res.status,
-    text || (res.status >= 500 ? `服务暂时无法访问（HTTP ${res.status}），稍后再试` : `请求被拦截（HTTP ${res.status}），稍后再试`),
+    hubError(text) || (res.status >= 500 ? tr("服务暂时无法访问（HTTP {0}），稍后再试", res.status) : tr("请求被拦截（HTTP {0}），稍后再试", res.status)),
   )
 }
 
@@ -126,7 +127,7 @@ export async function api<T>(path: string): Promise<T> {
       if (!res.ok) throw await failure(res)
       // A 200 carrying HTML is a proxy's page, not the hub's JSON.
       return await res.json().catch((e) => {
-        throw e instanceof SyntaxError ? new ApiError(res.status, "收到的不是状态数据，稍后再试") : e
+        throw e instanceof SyntaxError ? new ApiError(res.status, tr("收到的不是状态数据，稍后再试")) : e
       })
     } catch (e) {
       if (e instanceof ApiError) throw e
@@ -136,7 +137,7 @@ export async function api<T>(path: string): Promise<T> {
       // here aborts a request.
       const timedOut = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")
       if (!timedOut || attempt === RETRIES) {
-        throw new ApiError(0, "网络连接失败，稍后再试")
+        throw new ApiError(0, tr("网络连接失败，稍后再试"))
       }
     }
   }
@@ -279,7 +280,7 @@ export function useNodes() {
       const watch = () => {
         if (silent) clearTimeout(silent)
         silent = setTimeout(() => {
-          setError("实时数据中断，正在重新连接")
+          setError(tr("实时数据中断，正在重新连接"))
           resume()
         }, 10_000)
       }

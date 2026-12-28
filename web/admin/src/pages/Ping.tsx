@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useEffect, useRef, useState } from "react"
 import { Pencil, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -54,16 +55,16 @@ function PingForm({ task, nodes, onClose, onSaved }: {
     })
 
   async function save() {
-    if (!form.name?.trim() || !form.target?.trim()) return toast.error("请填写名称和目标")
+    if (!form.name?.trim() || !form.target?.trim()) return toast.error(tr("请填写名称和目标"))
     const interval = Number(every)
-    if (!Number.isInteger(interval) || interval < 5 || interval > 3600) return toast.error("间隔要填 5–3600 之间的整数秒")
+    if (!Number.isInteger(interval) || interval < 5 || interval > 3600) return toast.error(tr("间隔要填 5–3600 之间的整数秒"))
     setSaving(true)
     try {
       // `base` limits the save to what was ticked or unticked here; a node that
       // joined through auto_join while the dialog was open keeps its assignment.
       const body = { ...form, nodes: ticked, interval, ...(task.id ? { base: base.current } : {}) }
       await api("/ping-tasks", { method: "POST", body: JSON.stringify(body) })
-      toast.success("已保存，正在下发")
+      toast.success(tr("已保存，正在下发"))
       onClose()
       onSaved()
     } catch (e) {
@@ -77,39 +78,39 @@ function PingForm({ task, nodes, onClose, onSaved }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{task.id ? "编辑监控" : "添加监控"}</DialogTitle>
+          <DialogTitle>{task.id ? tr("编辑监控") : tr("添加监控")}</DialogTitle>
         </DialogHeader>
         <form noValidate className="contents" onSubmit={(e) => { e.preventDefault(); save() }}>
           <div className="space-y-6">
             {/* On a phone the name takes the first row and the target shares the
                 second with the interval, so the tab order matches the screen. */}
             <section className="grid grid-cols-[1fr_6rem] gap-4 sm:grid-cols-[1fr_1.4fr_6rem]">
-              <Field label="名称" className="col-span-full sm:col-span-1">
+              <Field label={tr("名称")} className="col-span-full sm:col-span-1">
                 {/* A new monitor starts empty, so the cursor belongs here;
                     editing an existing one starts with nothing selected. */}
                 <Input autoFocus={!task.id} maxLength={64} value={form.name ?? ""} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Cloudflare" />
               </Field>
-              <Field label="目标地址" hint="host:port，每个节点各自 TCP 连接">
+              <Field label={tr("目标地址")} hint={tr("host:port，每个节点各自 TCP 连接")}>
                 <Input maxLength={260} value={form.target ?? ""} onChange={(e) => setForm({ ...form, target: e.target.value })} placeholder="1.1.1.1:443" />
               </Field>
-              <Field label="间隔（秒）" hint="5–3600">
+              <Field label={tr("间隔（秒）")} hint="5–3600">
                 <Input type="number" min="5" max="3600" value={every} onChange={(e) => setEvery(e.target.value)} />
               </Field>
             </section>
             <section className="space-y-3 border-t pt-5">
               <div className="flex items-baseline justify-between gap-2">
-                <h3 className="text-sm font-medium">运行节点</h3>
-                <span className="tnum text-xs text-muted-foreground">已选 {ticked.length} / {nodes.length}</span>
+                <h3 className="text-sm font-medium">{tr("运行节点")}</h3>
+                <span className="tnum text-xs text-muted-foreground">{tr("已选")} {ticked.length} / {nodes.length}</span>
               </div>
               <NodePicker nodes={nodes} chosen={chosen} onPick={pick} />
-              <OptionRow title="新节点自动加入" hint="以后添加的节点自动运行此监控" toggle>
+              <OptionRow title={tr("新节点自动加入")} hint={tr("以后添加的节点自动运行此监控")} toggle>
                 <Switch checked={!!form.auto_join} onCheckedChange={(v) => setForm({ ...form, auto_join: v })} />
               </OptionRow>
             </section>
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={saving}>保存</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
+            <Button type="submit" disabled={saving}>{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -146,7 +147,7 @@ function NodeProbesForm({ node, tasks, onClose, onSaved }: {
     setSaving(true)
     try {
       await api(`/nodes/${node.id}/ping-tasks`, { method: "PUT", body: JSON.stringify({ tasks: ticked, base }) })
-      toast.success("已保存，正在下发")
+      toast.success(tr("已保存，正在下发"))
       onClose()
       onSaved()
     } catch (e) {
@@ -160,21 +161,21 @@ function NodeProbesForm({ node, tasks, onClose, onSaved }: {
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent onOpenAutoFocus={(e) => e.preventDefault()} className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>「{nameText(node.name)}」的延迟监控</DialogTitle>
+          <DialogTitle>{tr("「{0}」的延迟监控", nameText(node.name))}</DialogTitle>
         </DialogHeader>
         <form noValidate className="contents" onSubmit={(e) => { e.preventDefault(); save() }}>
           {/* min-w-0: as a grid item the list would otherwise grow to its
               widest target and push the dialog past a phone's edge. */}
           <section className="min-w-0 space-y-3">
             <div className="flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-medium">运行的监控</h3>
-              <span className="tnum text-xs text-muted-foreground">已选 {ticked.length} / {tasks.length}</span>
+              <h3 className="text-sm font-medium">{tr("运行的监控")}</h3>
+              <span className="tnum text-xs text-muted-foreground">{tr("已选")} {ticked.length} / {tasks.length}</span>
             </div>
             <ProbePicker tasks={tasks} chosen={chosen} onPick={pick} />
           </section>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onClose}>取消</Button>
-            <Button type="submit" disabled={saving}>保存</Button>
+            <Button type="button" variant="ghost" onClick={onClose}>{tr("取消")}</Button>
+            <Button type="submit" disabled={saving}>{tr("保存")}</Button>
           </DialogFooter>
         </form>
       </DialogContent>
@@ -202,16 +203,16 @@ function PingByNode({ nodes, tasks, reload }: { nodes: Node[]; tasks: PingTask[]
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[30%]">节点</TableHead>
-              <TableHead>监控</TableHead>
+              <TableHead className="w-[30%]">{tr("节点")}</TableHead>
+              <TableHead>{tr("监控")}</TableHead>
               {/* Sized for its one button, which an empty list would not hold. */}
-              <TableHead className="w-13 text-right">操作</TableHead>
+              <TableHead className="w-13 text-right">{tr("操作")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {visible.map((n) => {
               const mine = owned.get(n.id) ?? []
-              const names = mine.map((t) => t.name).join("、")
+              const names = mine.map((t) => t.name).join(tr("、"))
               return (
                 <TableRow key={n.id}>
                   <TableCell className="whitespace-normal">
@@ -223,15 +224,15 @@ function PingByNode({ nodes, tasks, reload }: { nodes: Node[]; tasks: PingTask[]
                   <TableCell className="max-w-0 text-sm">
                     {mine.length ? (
                       <div className="truncate" title={names}>
-                        <span className="tnum">{mine.length} 个</span>
+                        <span className="tnum">{tr("{0} 个", mine.length)}</span>
                         <span className="text-muted-foreground"> · {names}</span>
                       </div>
                     ) : (
-                      <span className="text-muted-foreground">未配置</span>
+                      <span className="text-muted-foreground">{tr("未配置")}</span>
                     )}
                   </TableCell>
                   <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" onClick={() => setEditing(n)} title="选择监控" aria-label="选择监控"><Pencil /></Button>
+                    <Button variant="ghost" size="icon" onClick={() => setEditing(n)} title={tr("选择监控")} aria-label={tr("选择监控")}><Pencil /></Button>
                   </TableCell>
                 </TableRow>
               )
@@ -239,7 +240,7 @@ function PingByNode({ nodes, tasks, reload }: { nodes: Node[]; tasks: PingTask[]
             {!visible.length && (
               <TableRow>
                 <TableCell colSpan={3} className="py-10 text-center text-sm text-muted-foreground">
-                  {nodes.length ? "没有匹配的节点" : "还没有节点"}
+                  {nodes.length ? tr("没有匹配的节点") : tr("还没有节点")}
                 </TableCell>
               </TableRow>
             )}
@@ -278,7 +279,7 @@ export function Ping({ nodes }: { nodes: Node[] }) {
     setRemoving(true)
     try {
       await api(`/ping-tasks/${deleting.id}`, { method: "DELETE" })
-      toast.success("监控已删除")
+      toast.success(tr("监控已删除"))
       setDeleting(null)
       load()
     } catch (e) {
@@ -293,13 +294,13 @@ export function Ping({ nodes }: { nodes: Node[] }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
         <Segments
-          label="视图"
+          label={tr("视图")}
           value={view}
           onPick={setView}
-          options={[{ key: "task", label: "按监控" }, { key: "node", label: "按节点" }]}
+          options={[{ key: "task", label: tr("按监控") }, { key: "node", label: tr("按节点") }]}
         />
         <Button onClick={() => setEditing({ name: "", target: "", interval: 60, nodes: nodes.map((n) => n.id), auto_join: true })}>
-          <Plus /> 添加监控
+          <Plus /> {tr("添加监控")}
         </Button>
       </div>
 
@@ -307,11 +308,11 @@ export function Ping({ nodes }: { nodes: Node[] }) {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[22%]">名称</TableHead>
-              <TableHead className="w-[34%]">目标</TableHead>
-              <TableHead className="w-[10%]">间隔</TableHead>
-              <TableHead className="w-[22%]">节点</TableHead>
-              <TableHead className="text-right">操作</TableHead>
+              <TableHead className="w-[22%]">{tr("名称")}</TableHead>
+              <TableHead className="w-[34%]">{tr("目标")}</TableHead>
+              <TableHead className="w-[10%]">{tr("间隔")}</TableHead>
+              <TableHead className="w-[22%]">{tr("节点")}</TableHead>
+              <TableHead className="text-right">{tr("操作")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -326,12 +327,12 @@ export function Ping({ nodes }: { nodes: Node[] }) {
                 <TableCell className="tnum text-sm">{t.target}</TableCell>
                 <TableCell className="tnum text-sm">{t.interval}s</TableCell>
                 <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
-                  {t.nodes.length > 0 && t.nodes.length === nodes.length ? "全部" : `${t.nodes.length} 个`}
-                  {t.auto_join && <Badge variant="outline" className="ml-2 font-normal">自动加入</Badge>}
+                  {t.nodes.length > 0 && t.nodes.length === nodes.length ? tr("全部") : tr("{0} 个", t.nodes.length)}
+                  {t.auto_join && <Badge variant="outline" className="ml-2 font-normal">{tr("自动加入")}</Badge>}
                 </TableCell>
                 <TableCell className="text-right whitespace-nowrap">
-                  <Button variant="ghost" size="icon" onClick={() => setEditing(t)} title="编辑监控" aria-label="编辑监控"><Pencil /></Button>
-                  <Button variant="ghost" size="icon" onClick={() => setDeleting(t)} title="删除监控" aria-label="删除监控">
+                  <Button variant="ghost" size="icon" onClick={() => setEditing(t)} title={tr("编辑监控")} aria-label={tr("编辑监控")}><Pencil /></Button>
+                  <Button variant="ghost" size="icon" onClick={() => setDeleting(t)} title={tr("删除监控")} aria-label={tr("删除监控")}>
                     <Trash2 className="text-destructive" />
                   </Button>
                 </TableCell>
@@ -340,7 +341,7 @@ export function Ping({ nodes }: { nodes: Node[] }) {
             {tasks.length === 0 && (
               <TableRow>
                 <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                  还没有延迟监控。每个节点独立 TCP 连接目标端口并上报耗时。
+                  {tr("还没有延迟监控。每个节点独立 TCP 连接目标端口并上报耗时。")}
                 </TableCell>
               </TableRow>
             )}
@@ -351,9 +352,9 @@ export function Ping({ nodes }: { nodes: Node[] }) {
       {editing && <PingForm task={editing} nodes={nodes} onClose={() => setEditing(null)} onSaved={load} />}
       {deleting && (
         <ConfirmDialog
-          title={`删除监控「${deleting.name}」？`}
-          description="该监控及其历史延迟记录一并删除，不可恢复。"
-          confirmLabel="删除监控"
+          title={tr("删除监控「{0}」？", deleting.name)}
+          description={tr("该监控及其历史延迟记录一并删除，不可恢复。")}
+          confirmLabel={tr("删除监控")}
           busy={removing}
           onClose={() => setDeleting(null)}
           onConfirm={remove}

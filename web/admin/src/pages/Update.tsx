@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useCallback, useEffect, useState } from "react"
 import { ChevronRight, Copy } from "lucide-react"
 import { toast } from "sonner"
@@ -26,7 +27,7 @@ const releaseUrl = (version: string) => `https://github.com/eachroot/monitor/rel
 /** `v1.2.0 → v1.3.0` when something is published, the running version alone otherwise. */
 function VersionPair({ current, latest }: { current: string; latest: string }) {
   if (!behind(current, latest)) {
-    return <span className="text-xs text-muted-foreground">{latest ? `已是最新 v${current}` : `当前 v${current}`}</span>
+    return <span className="text-xs text-muted-foreground">{latest ? tr("已是最新 v{0}", current) : tr("当前 v{0}", current)}</span>
   }
   return (
     <span className="text-xs text-muted-foreground">
@@ -83,7 +84,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
       {unreachable && (
         <Card className="p-5">
           <p className="text-sm text-muted-foreground">
-            暂时无法获取 Hub 的最新版本。Rattle Agent 仍可从本站安装。
+            {tr("暂时无法获取 Hub 的最新版本。Rattle Agent 仍可从本站安装。")}
           </p>
         </Card>
       )}
@@ -99,7 +100,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
             {behind(versions.hub, versions.hub_latest) && (
               <Button size="sm" variant="ghost" asChild>
                 <a href={releaseUrl(versions.hub_latest)} target="_blank" rel="noreferrer">
-                  发布说明
+                  {tr("发布说明")}
                 </a>
               </Button>
             )}
@@ -107,7 +108,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
         </div>
         {versions.protocol === "eachroot-monitor/1" && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            本站默认使用 EachRoot Monitor v1 协议，兼容 0.1.x Agent。升级时先更新 Hub，确认原有节点在线，再分批更新 Agent。
+            {tr("本站默认使用 EachRoot Monitor v1 协议，兼容 0.1.x Agent。升级时先更新 Hub，确认原有节点在线，再分批更新 Agent。")}
           </p>
         )}
       </Card>
@@ -116,18 +117,18 @@ export function Update({ versions, reload, nodes, site, refusal }: {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-medium">Rattle Agent</h3>
           <span className="text-xs text-muted-foreground">
-            本站版本 v{rattleVersion} · {outdated.length} 台待升级
+            {tr("本站版本 v")}{rattleVersion} · {outdated.length} {tr("台待升级")}
           </span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          仅升级已安装的 Rattle Agent。以 root 执行，自动识别 AMD64 和 ARM64，保留凭证、网卡和上报间隔。
+          {tr("仅升级已安装的 Rattle Agent。以 root 执行，自动识别 AMD64 和 ARM64，保留凭证、网卡和上报间隔。")}
         </p>
         {upgrade ? (
           <>
             <Command>{upgrade}</Command>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" onClick={() => copy(upgrade)}>
-                <Copy className="size-4" /> 复制命令
+                <Copy className="size-4" /> {tr("复制命令")}
               </Button>
             </div>
           </>
@@ -141,21 +142,21 @@ export function Update({ versions, reload, nodes, site, refusal }: {
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
               <span className="flex items-center gap-1.5">
                 <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
-                待升级的节点
+                {tr("待升级的节点")}
               </span>
-              {offline > 0 && <span>其中 {offline} 台离线</span>}
+              {offline > 0 && <span>{tr("其中")} {offline} {tr("台离线")}</span>}
             </summary>
             <div className="mt-3 max-h-60 space-y-3 overflow-auto">
               {byVersion(outdated).map(([version, group]) => (
                 <div key={version} className="space-y-1.5">
-                  <div className="text-xs text-muted-foreground">{agentLabel(version)} · {group.length} 台</div>
+                  <div className="text-xs text-muted-foreground">{agentLabel(version)} · {tr("{0} 台", group.length)}</div>
                   <div className="flex flex-wrap gap-1.5">
                     {group.map((n) => (
                       <Badge
                         key={n.id}
                         variant="secondary"
                         className={`font-normal ${n.online ? "" : "opacity-50"}`}
-                        title={n.online ? undefined : "离线"}
+                        title={n.online ? undefined : tr("离线")}
                       >
                         {n.name}
                       </Badge>
@@ -169,8 +170,8 @@ export function Update({ versions, reload, nodes, site, refusal }: {
       </Card>
 
       <OptionRow
-        title="更新提醒"
-        hint="有节点低于本站 Rattle Agent 版本时，在导航中提醒"
+        title={tr("更新提醒")}
+        hint={tr("有节点低于本站 Rattle Agent 版本时，在导航中提醒")}
         toggle
       >
         <Switch checked={versions.notice} disabled={saving} onCheckedChange={setNotice} />

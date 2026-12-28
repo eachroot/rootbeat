@@ -1,3 +1,4 @@
+import { tr, locale as currentLocale } from '@/i18n'
 import type { NodeData } from '@/stores/nodes'
 import { safeStorage } from '@/utils/storage'
 
@@ -179,7 +180,7 @@ export function calculateTotalRemainingValueCNY(
   now = new Date(),
 ): number {
   return nodes.reduce((sum, node) => {
-    if (excludeFreeTags && node.tags?.includes('白嫖中'))
+    if (excludeFreeTags && node.tags?.includes(tr('白嫖中')))
       return sum
 
     return sum + calculateRemainingValueCNY(node, exchangeRates, now)
@@ -192,7 +193,7 @@ export function calculateTotalValueCNY(
   excludeFreeTags = true,
 ): number {
   return nodes.reduce((sum, node) => {
-    if (excludeFreeTags && node.tags?.includes('白嫖中'))
+    if (excludeFreeTags && node.tags?.includes(tr('白嫖中')))
       return sum
 
     return sum + getPriceCNY(node, exchangeRates)
@@ -212,7 +213,7 @@ export function calculateTotalMonthlyAverageCostCNY(
   excludeFreeTags = true,
 ): number {
   return nodes.reduce((sum, node) => {
-    if (excludeFreeTags && node.tags?.includes('白嫖中'))
+    if (excludeFreeTags && node.tags?.includes(tr('白嫖中')))
       return sum
 
     return sum + calculateMonthlyAverageCostCNY(node, exchangeRates)
@@ -317,7 +318,7 @@ export function formatFinanceAmount(amount: number, currency: CurrencyCode): {
   value: string
 } {
   const safeAmount = Number.isFinite(amount) ? amount : 0
-  const value = new Intl.NumberFormat('zh-CN', {
+  const value = new Intl.NumberFormat(currentLocale(), {
     maximumFractionDigits: 2,
     minimumFractionDigits: Math.abs(safeAmount) < 100000 ? 2 : 0,
     notation: Math.abs(safeAmount) >= 100000 ? 'compact' : 'standard',
@@ -336,7 +337,7 @@ export function formatFinanceAmount(amount: number, currency: CurrencyCode): {
 export function formatCurrencyWithIntl(
   amount: number,
   currency: string = 'CNY',
-  locale = 'zh-CN',
+  locale = currentLocale(),
 ): string {
   const safeAmount = Number.isFinite(amount) ? amount : 0
   const raw = (currency || 'CNY').trim()
@@ -426,7 +427,7 @@ async function fetchExchangeRates(): Promise<ExchangeRates | null> {
         return rates
     }
     catch (error) {
-      console.warn(`获取汇率失败: ${api.url}`, error)
+      console.warn(tr('获取汇率失败: {0}', api.url), error)
     }
   }
 

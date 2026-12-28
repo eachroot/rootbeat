@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { tr, language } from '@/i18n'
+import { setLanguage } from '../../../shared/locale.ts'
+import '../../../shared/language.css'
 import { Icon } from '@iconify/vue'
 import { computed, inject, ref, watchEffect } from 'vue'
 import { useRouter } from 'vue-router'
@@ -43,7 +46,7 @@ watchEffect(() => {
 const actionButtons = computed(() => {
   const buttons = [
     {
-      title: appStore.themeMode === 'auto' ? '自动主题' : appStore.themeMode === 'light' ? '浅色主题' : '深色主题',
+      title: appStore.themeMode === 'auto' ? tr('自动主题') : appStore.themeMode === 'light' ? tr('浅色主题') : tr('深色主题'),
       icon: appStore.themeMode === 'auto' ? 'icon-park-outline:dark-mode' : appStore.themeMode === 'light' ? 'icon-park-outline:sun-one' : 'icon-park-outline:moon',
       action: 'toggleTheme',
     },
@@ -51,7 +54,7 @@ const actionButtons = computed(() => {
 
   if (appStore.isLoggedIn || !appStore.hideAdminEntryWhenLoggedOut) {
     buttons.push({
-      title: '后台管理',
+      title: tr('后台管理'),
       icon: 'icon-park-outline:setting',
       action: 'jumpToSetting',
     })
@@ -79,7 +82,7 @@ const sitename = computed(() => appStore.publicSettings?.sitename || 'Monitor')
     :class="isScrolled ? 'backdrop-blur-xl' : 'bg-transparent'"
   >
     <div class="px-4 flex-between h-14 max-w-[1280px] mx-auto">
-      <div class="flex items-center gap-3 cursor-pointer" @click="router.push('/')">
+      <div class="flex min-w-0 items-center gap-3 cursor-pointer" @click="router.push('/')">
         <div v-if="!siteFavicon" class="size-8 flex items-center justify-center">
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -98,13 +101,26 @@ const sitename = computed(() => appStore.publicSettings?.sitename || 'Monitor')
           />
           <AvatarFallback>{{ sitename.slice(0, 1) }}</AvatarFallback>
         </Avatar>
-        <h3 class="m-0 text-lg font-semibold">
+        <h3 class="m-0 truncate text-lg font-semibold">
           {{ sitename }}
         </h3>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex shrink-0 items-center gap-1 sm:gap-2">
+        <label class="language-picker" :title="tr('语言')">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.5" />
+            <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+            <path d="M2.5 12h19" />
+          </svg>
+          <span aria-hidden="true">{{ language.locale === 'zh-CN' ? '中' : 'EN' }}</span>
+          <select :aria-label="tr('语言')" :value="language.preference" @change="setLanguage(($event.target as HTMLSelectElement).value)">
+            <option value="auto">{{ tr('跟随浏览器') }}</option>
+            <option value="zh">简体中文</option>
+            <option value="en">English</option>
+          </select>
+        </label>
         <DataTooltip v-for="button in actionButtons" :key="button.action" :content="button.title" placement="left" content-class="whitespace-nowrap text-[11px] px-2">
-          <Button variant="ghost" size="icon-sm" @click="handleButtonClick(button.action)">
+          <Button variant="ghost" size="icon-sm" :aria-label="button.title" @click="handleButtonClick(button.action)">
             <Icon :icon="button.icon" :width="18" :height="18" />
           </Button>
         </DataTooltip>

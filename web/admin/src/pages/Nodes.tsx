@@ -1,3 +1,4 @@
+import { tr, useLanguage } from "@/i18n"
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowDownAZ, Copy, Download, Layers, Pencil, Plus, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -35,6 +36,7 @@ const SOURCES: Record<Source, string> = {
 // time at a hundred nodes from 66 to 128 ms a second.
 const Addresses = memo(
   function Addresses({ list }: { list: NonNullable<Node["addresses"]> }) {
+    useLanguage()
     if (!list.length) return <span className="text-sm text-muted-foreground">—</span>
     return (
       // As wide as the longer address, so both tooltips open from one right
@@ -49,8 +51,8 @@ const Addresses = memo(
                 type="button"
                 // The toast names what was copied: a tap shows no tooltip, and
                 // the cell may show the address shortened.
-                onClick={() => copy(address, `已复制 ${address}`)}
-                aria-label={`复制 ${address}`}
+                onClick={() => copy(address, tr("已复制 {0}", address))}
+                aria-label={tr("复制 {0}", address)}
                 className="tnum group inline-flex items-center gap-1 text-sm hover:text-foreground"
               >
                 {shortAddress(address)}
@@ -59,7 +61,7 @@ const Addresses = memo(
             </TooltipTrigger>
             <TooltipContent side="right" sideOffset={6} className="max-w-xs">
               <div className="tnum">{address}</div>
-              <div className="opacity-70">{SOURCES[source]}，点击复制</div>
+              <div className="opacity-70">{tr(SOURCES[source])}{tr("，点击复制")}</div>
             </TooltipContent>
           </Tooltip>
         ))}
@@ -125,6 +127,7 @@ type RowProps = {
 // run, so a row left as it was holds no stale ones.
 const NodeRow = memo(
   function NodeRow(p: RowProps) {
+    useLanguage()
     return (
       <TableRow data-id={p.id} data-dragging={p.dragged} className={p.rowClass}>
         {/* Wraps: under the cell's default nowrap, one long name would
@@ -135,7 +138,7 @@ const NodeRow = memo(
               {...p.events.handle(p.id)}
               name={p.name}
               disabled={p.searching}
-              title={p.searching ? "清空搜索和筛选后可拖动排序" : undefined}
+              title={p.searching ? tr("清空搜索和筛选后可拖动排序") : undefined}
             />
             <div className="min-w-24">
               {/* Lines are balanced, so none ends on a character or two. */}
@@ -151,7 +154,7 @@ const NodeRow = memo(
                 {p.country && (
                   <Badge
                     variant="outline"
-                    title={p.countryPin ? "手动指定" : undefined}
+                    title={p.countryPin ? tr("手动指定") : undefined}
                     className="align-middle font-normal text-muted-foreground"
                   >
                     {p.country}
@@ -172,9 +175,9 @@ const NodeRow = memo(
               would above that one and every row lines up. */}
           <div className="flex w-fit min-w-14 flex-col items-center gap-1">
             <Badge variant={p.online ? "default" : "secondary"} className="font-normal">
-              {p.online ? "在线" : "离线"}
+              {p.online ? tr("在线") : tr("离线")}
             </Badge>
-            {!p.isPublic && <Badge variant="outline" className="font-normal">不公开</Badge>}
+            {!p.isPublic && <Badge variant="outline" className="font-normal">{tr("不公开")}</Badge>}
             {/* Under the badge, not inside it: the column is a tenth of
                 the table and the three do not share one line. A slot of
                 the pills' width that the text spills out of evenly, so a
@@ -206,13 +209,13 @@ const NodeRow = memo(
         </TableCell>
         <TableCell className="hidden text-sm xl:table-cell">{p.expires}</TableCell>
         <TableCell className="text-right whitespace-nowrap">
-          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title="安装 Rattle Agent" aria-label="安装 Rattle Agent">
+          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title={tr("安装 Rattle Agent")} aria-label={tr("安装 Rattle Agent")}>
             <Download />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => p.events.open("edit", p.id)} title="编辑节点" aria-label="编辑节点">
+          <Button variant="ghost" size="icon" onClick={() => p.events.open("edit", p.id)} title={tr("编辑节点")} aria-label={tr("编辑节点")}>
             <Pencil />
           </Button>
-          <Button variant="ghost" size="icon" onClick={() => p.events.open("delete", p.id)} title="删除节点" aria-label="删除节点">
+          <Button variant="ghost" size="icon" onClick={() => p.events.open("delete", p.id)} title={tr("删除节点")} aria-label={tr("删除节点")}>
             <Trash2 className="text-destructive" />
           </Button>
         </TableCell>
@@ -253,7 +256,7 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
   // Counted within the search and the group, so each count is what its filter
   // would then show.
   const found = inGroup(searchNodes(drag.order, query), group)
-  const attention = ATTENTION.map(([key, label, test]) => ({ key, label, rows: found.filter((n) => test(n, warnAt, expiryDays)) }))
+  const attention = ATTENTION.map(([key, label, test]) => ({ key, label: tr(label), rows: found.filter((n) => test(n, warnAt, expiryDays)) }))
   const picked = attention.find((a) => a.key === status)
   const showChips = status !== "all" || ATTENTION.some(([, , test]) => nodes.some((n) => test(n, warnAt, expiryDays)))
   const chips = attention
@@ -333,9 +336,9 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
     }
   })
   function hintLocked() {
-    toast("筛选时不能拖动排序", {
+    toast(tr("筛选时不能拖动排序"), {
       id: "drag-locked",
-      action: { label: "清除筛选", onClick: () => { scrollTo(0, 0); setQuery(""); setGroup("all"); setStatus("all") } },
+      action: { label: tr("清除筛选"), onClick: () => { scrollTo(0, 0); setQuery(""); setGroup("all"); setStatus("all") } },
     })
   }
 
@@ -354,7 +357,7 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
     // Against the list as it is by then, which the hub requires in full: a node
     // added since keeps the place the hub gave it.
     const undo = () => drag.arrange(keepOrder(before, latest.current).map((n) => n.id), rows)
-    toast.success("已按名称排序", { duration: 15_000, action: { label: "撤销", onClick: undo } })
+    toast.success(tr("已按名称排序"), { duration: 15_000, action: { label: tr("撤销"), onClick: undo } })
   }
 
   async function remove() {
@@ -362,7 +365,7 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
     setRemoving(true)
     try {
       await api(`/nodes/${deleting.id}`, { method: "DELETE" })
-      toast.success("已删除")
+      toast.success(tr("已删除"))
       setDeleting(null)
       refresh()
     } catch (e) {
@@ -388,19 +391,19 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
             or switching group does not move the toolbar or the table. */}
         {showChips && (
           <div className="order-last min-h-8 w-full xl:order-none xl:mr-auto xl:w-auto">
-            {chips.length > 0 && <Segments label="按状态筛选" value={status} onPick={(key) => narrow(setStatus)(status === key ? "all" : key)} options={chips} />}
+            {chips.length > 0 && <Segments label={tr("按状态筛选")} value={status} onPick={(key) => narrow(setStatus)(status === key ? "all" : key)} options={chips} />}
           </div>
         )}
         <Button variant="outline" disabled={!nodes.length} onClick={() => setGrouping(true)}>
-          <Layers /> 分组
+          <Layers /> {tr("分组")}
         </Button>
         {/* An open window is visible from the list itself, so nobody has to
             remember they left one open. */}
         <Button variant="outline" disabled={!!refusal} onClick={() => { reg.sync(); setRegistering(true) }}>
-          <Server /> 批量添加{reg.left > 0 && ` · ${Math.ceil(reg.left / 60)} 分`}
+          <Server /> {tr("批量添加")}{reg.left > 0 && tr(" · {0} 分", Math.ceil(reg.left / 60))}
         </Button>
         <Button disabled={!!refusal} onClick={() => setCreating(true)}>
-          <Plus /> 添加节点
+          <Plus /> {tr("添加节点")}
         </Button>
       </div>
 
@@ -415,27 +418,27 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
                   <button
                     type="button"
                     className="-mx-1 inline-flex items-center gap-1 rounded px-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    title={groupsOf(nodes).length ? "按分组名、再按名称排序" : "按名称排序"}
+                    title={groupsOf(nodes).length ? tr("按分组名、再按名称排序") : tr("按名称排序")}
                     onClick={() => {
                       const ids = drag.order.map((n) => n.id).join()
-                      if (byName(drag.order).map((n) => n.id).join() === ids) toast("已经是按名称排的顺序")
+                      if (byName(drag.order).map((n) => n.id).join() === ids) toast(tr("已经是按名称排的顺序"))
                       else setSorting(true)
                     }}
                   >
-                    名称 <ArrowDownAZ className="size-3.5" />
+                    {tr("名称")} <ArrowDownAZ className="size-3.5" />
                   </button>
                 ) : (
-                  "名称"
+                  tr("名称")
                 )}
               </TableHead>
               <TableHead className="w-[18%]" style={col(1)}>IP</TableHead>
-              <TableHead className="w-[12%]" style={col(2)}>状态</TableHead>
-              <TableHead className="w-[16%]" style={col(3)}>流量</TableHead>
+              <TableHead className="w-[12%]" style={col(2)}>{tr("状态")}</TableHead>
+              <TableHead className="w-[16%]" style={col(3)}>{tr("流量")}</TableHead>
               {/* Below xl the expiry date moves under the price: seven
                   columns leave a 1024px window no room for names. */}
-              <TableHead className="w-[10%]" style={col(4)}>价格<span className="xl:hidden"> / 到期</span></TableHead>
-              <TableHead className="hidden w-[12%] xl:table-cell" style={col(5)}>到期</TableHead>
-              <TableHead className="text-right" style={col(6)}>操作</TableHead>
+              <TableHead className="w-[10%]" style={col(4)}>{tr("价格")}<span className="xl:hidden"> {tr("/ 到期")}</span></TableHead>
+              <TableHead className="hidden w-[12%] xl:table-cell" style={col(5)}>{tr("到期")}</TableHead>
+              <TableHead className="text-right" style={col(6)}>{tr("操作")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -456,7 +459,7 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
                   used={bytes(n.month_used, undefined, n.traffic_base)}
                   tone={trafficTone(n, warnAt)}
                   limit={n.traffic_limit > 0 ? bytes(n.traffic_limit, undefined, n.traffic_base) : FOREVER}
-                  price={n.price > 0 ? money(n.price, n.currency) : "免费"}
+                  price={n.price > 0 ? money(n.price, n.currency) : tr("免费")}
                   expires={n.expires_at || FOREVER}
                   rowClass={row.className}
                   dragged={row["data-dragging"]}
@@ -472,7 +475,7 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
             would count the hidden expiry column and add a column of its own. */}
         {!visible.length && (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            {!nodes.length ? "还没有节点，右上角添加" : picked && found.length ? `当前没有${picked.label}的节点` : "没有匹配的节点"}
+            {!nodes.length ? tr("还没有节点，右上角添加") : picked && found.length ? tr("当前没有{0}的节点", picked.label) : tr("没有匹配的节点")}
           </p>
         )}
       </Card>
@@ -493,9 +496,9 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
       )}
       {sorting && (
         <ConfirmDialog
-          title="按名称重新排序？"
-          description={`全部 ${nodes.length} 台节点将${groupsOf(nodes).length ? "先按分组名、组内再按名称" : "按名称"}重排${groupsOf(nodes).length ? "，未分组的排在最后" : ""}。当前的顺序会被替换，公开页同步变化；排序后 15 秒内可在提示里撤销。`}
-          confirmLabel="排序"
+          title={tr("按名称重新排序？")}
+          description={tr("全部 {0} 台节点将{1}重排{2}。当前的顺序会被替换，公开页同步变化；排序后 15 秒内可在提示里撤销。", nodes.length, groupsOf(nodes).length ? tr("先按分组名、组内再按名称") : tr("按名称"), groupsOf(nodes).length ? tr("，未分组的排在最后") : "")}
+          confirmLabel={tr("排序")}
           onClose={() => setSorting(false)}
           onConfirm={sortByName}
         />
@@ -513,9 +516,9 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
       )}
       {deleting && (
         <ConfirmDialog
-          title={`删除节点「${deleting.name}」？`}
-          description="历史指标、流量记录和凭证一并删除，不可恢复。"
-          confirmLabel="删除节点"
+          title={tr("删除节点「{0}」？", deleting.name)}
+          description={tr("历史指标、流量记录和凭证一并删除，不可恢复。")}
+          confirmLabel={tr("删除节点")}
           busy={removing}
           onClose={() => setDeleting(null)}
           onConfirm={remove}
@@ -525,14 +528,14 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
           {uninstall && (!deleting.agent_version || deleting.agent_version.startsWith("monitor-r/")) && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-sm font-medium">卸载 Rattle Agent</Label>
+                <Label className="text-sm font-medium">{tr("卸载 Rattle Agent")}</Label>
                 <Button variant="ghost" size="sm" onClick={() => copy(uninstall)}>
-                  <Copy className="size-4" /> 复制
+                  <Copy className="size-4" /> {tr("复制")}
                 </Button>
               </div>
               <Command>{uninstall}</Command>
               <p className="text-xs text-muted-foreground">
-                在目标机器上以 root 执行，仅移除 monitor-r 服务、程序和配置。
+                {tr("在目标机器上以 root 执行，仅移除 monitor-r 服务、程序和配置。")}
               </p>
             </div>
           )}

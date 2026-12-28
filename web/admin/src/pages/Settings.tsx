@@ -1,3 +1,4 @@
+import { tr } from "@/i18n"
 import { useRef } from "react"
 import { Upload } from "lucide-react"
 import { toast } from "sonner"
@@ -44,7 +45,7 @@ async function siteIcons(file: File) {
     const img = new Image()
     img.src = url
     await img.decode().catch(() => {
-      throw new Error("这张图片打不开，换一张 PNG、SVG 或 ICO 试试")
+      throw new Error(tr("这张图片打不开，换一张 PNG、SVG 或 ICO 试试"))
     })
     const favicon = drawIcon(img, 64, null, "image/png")
     let touch = drawIcon(img, 180, "#fff", "image/png")
@@ -81,20 +82,20 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
     <div className="space-y-4">
       <Card className="gap-4 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="站点名称">
+          <Field label={tr("站点名称")}>
             <Input value={String(s.site_name ?? "")} onChange={(e) => set("site_name", e.target.value)} placeholder="Monitor" />
           </Field>
           <Field
-            label="历史数据保留天数"
-            hint="1–365 天，超出的自动清理，累计流量不受影响"
+            label={tr("历史数据保留天数")}
+            hint={tr("1–365 天，超出的自动清理，累计流量不受影响")}
             helpWidth="max-w-66 min-[408px]:max-w-94"
             help={
               <>
                 <p>
-                  默认 <span className="whitespace-nowrap">30 天</span>，能看约一个月的历史。
+                  {tr("默认")} <span className="whitespace-nowrap">{tr("30 天")}</span>{tr("，能看约一个月的历史。")}
                 </p>
                 <p>
-                  上限 <span className="whitespace-nowrap">365 天</span>。
+                  {tr("上限")} <span className="whitespace-nowrap">{tr("365 天")}</span>{tr("。")}
                 </p>
               </>
             }
@@ -106,22 +107,22 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
               placeholder="30"
             />
           </Field>
-          <Field label="站点图标" hint="标签页、书签和手机主屏幕上的图标，选好即生效，换主题也保留">
+          <Field label={tr("站点图标")} hint={tr("标签页、书签和手机主屏幕上的图标，选好即生效，换主题也保留")}>
             <div className="flex items-center gap-2">
-              {!s.favicon && <span className="text-sm text-muted-foreground">默认</span>}
+              {!s.favicon && <span className="text-sm text-muted-foreground">{tr("默认")}</span>}
               <div className="flex size-9 shrink-0 items-center justify-center rounded-md border">
-                <img src={String(s.favicon || "/favicon.svg?theme")} alt="站点图标" className="size-6 object-contain" />
+                <img src={String(s.favicon || "/favicon.svg?theme")} alt={tr("站点图标")} className="size-6 object-contain" />
               </div>
               <Button size="sm" variant="outline" onClick={() => iconPicker.current?.click()}>
-                <Upload /> 选择图标
+                <Upload /> {tr("选择图标")}
               </Button>
               {s.favicon && (
                 <Button
                   size="sm"
                   variant="ghost"
-                  onClick={() => saveIcons({ favicon: "", touch_icon: "" }, "已换回主题自带的图标")}
+                  onClick={() => saveIcons({ favicon: "", touch_icon: "" }, tr("已换回主题自带的图标"))}
                 >
-                  用主题自带的
+                  {tr("用主题自带的")}
                 </Button>
               )}
               <input
@@ -134,7 +135,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
                   e.target.value = ""
                   if (!file) return
                   siteIcons(file).then(
-                    (icons) => saveIcons(icons, "站点图标已更新"),
+                    (icons) => saveIcons(icons, tr("站点图标已更新")),
                     (e: Error) => toast.error(e.message),
                   )
                 }}
@@ -142,28 +143,28 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
             </div>
           </Field>
           <Field
-            label="时区"
-            hint={`今日流量、到期汇总和通知时间按它算，当前 ${utcOffset(hubOffset)}`}
+            label={tr("时区")}
+            hint={tr("今日流量、到期汇总和通知时间按它算，当前 {0}", utcOffset(hubOffset))}
           >
             <ZoneInput
               zones={zonesOf(s)}
-              empty={`跟随系统（${String(s.timezone_system || "名称未知")}）`}
+              empty={tr("跟随系统（{0}）", String(s.timezone_system || tr("名称未知")))}
               value={String(s.timezone ?? "")}
               onChange={(v) => set("timezone", v)}
             />
             {unresolvedOf(s).includes(String(s.timezone ?? "")) && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                {String(s.timezone)} 在 hub 所在机器上找不到，现按系统时区计算；装上 tzdata 即恢复
+                {String(s.timezone)} {tr("在 hub 所在机器上找不到，现按系统时区计算；装上 tzdata 即恢复")}
               </p>
             )}
             {offZone && (
               <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-600 dark:text-amber-400">
                 <span>
-                  hub 按 {utcOffset(hubOffset)} 计日期，这台浏览器是 {utcOffset(browserOffset())}
+                  {tr("hub 按")} {utcOffset(hubOffset)} {tr("计日期，这台浏览器是")} {utcOffset(browserOffset())}
                 </span>
                 {here && s.timezone !== here && (
                   <Button size="xs" variant="outline" onClick={() => set("timezone", here)}>
-                    改用 {here}
+                    {tr("改用")} {here}
                   </Button>
                 )}
               </p>
@@ -172,8 +173,8 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
         </div>
         <div className="space-y-4">
           <SwitchRow
-            label="开放公开状态页"
-            hint="关闭后所有页面需登录"
+            label={tr("开放公开状态页")}
+            hint={tr("关闭后所有页面需登录")}
             checked={s.public_page !== "off"}
             onChange={(v) => set("public_page", v ? "on" : "off")}
           />
@@ -194,7 +195,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
               }).then((ok) => ok && onSaved())
             }
           >
-            保存站点设置
+            {tr("保存站点设置")}
           </Button>
         </div>
       </Card>

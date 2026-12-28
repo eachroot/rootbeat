@@ -1,3 +1,4 @@
+import { locale } from '@/i18n'
 const REGION_FLAG_REGEX = /[\u{1F1E0}-\u{1F1FF}]{2}/gu
 
 // 地区emoji到名称的映射
@@ -1595,7 +1596,7 @@ export function isRegionMatch(regionEmoji: string, searchTerm: string): boolean 
  * @param language 语言 ('en' | 'zh')
  * @returns 地区名称
  */
-export function getRegionDisplayName(regionEmoji: string, language: 'en' | 'zh' = 'zh'): string {
+export function getRegionDisplayName(regionEmoji: string, language: 'en' | 'zh' = locale() === 'en-US' ? 'en' : 'zh'): string {
   const regionInfo = emojiToRegionMap[regionEmoji]
   if (!regionInfo) {
     return regionEmoji

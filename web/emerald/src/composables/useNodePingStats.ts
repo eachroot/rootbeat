@@ -1,3 +1,4 @@
+import { tr } from '@/i18n'
 import type { MaybeRefOrGetter } from 'vue'
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch } from 'vue'
 import { getNodeMetrics } from '@/utils/api'
@@ -217,7 +218,7 @@ function buildStats(records: PingRecord[], tasks: PingTaskInfo[]): NodePingStats
       const lost = recordsByTask.length - valid.length
       return {
         taskId,
-        name: taskNameMap.get(taskId) || `探针 #${taskId}`,
+        name: taskNameMap.get(taskId) || tr('探针 #{0}', taskId),
         avgLatency: valid.length ? Math.round(average(valid)) : 0,
         loss: recordsByTask.length ? Math.round((lost / recordsByTask.length) * 100) : 0,
       }
@@ -274,7 +275,7 @@ async function loadNodePingRecords(entry: NodePingEntry, uuid: string, hours: nu
       const taskIds = [...new Set(pingList.map(p => p.task_id))]
       const tasks: PingTaskInfo[] = taskIds.map(id => ({
         id,
-        name: probeNames[String(id)] || `探针 #${id}`,
+        name: probeNames[String(id)] || tr('探针 #{0}', id),
       }))
       const records: PingRecord[] = pingList.map(p => ({
         client: uuid,
@@ -286,7 +287,7 @@ async function loadNodePingRecords(entry: NodePingEntry, uuid: string, hours: nu
       entry.data.value = { records, tasks }
     }
     catch (err) {
-      entry.error.value = err instanceof Error ? err.message : '获取 Ping 历史失败'
+      entry.error.value = err instanceof Error ? err.message : tr('获取 Ping 历史失败')
     }
     finally {
       entry.loading.value = false

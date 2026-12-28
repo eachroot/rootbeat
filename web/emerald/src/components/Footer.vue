@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import { computed } from 'vue'
 import { DataTooltip } from '@/components/ui/data-tooltip'
 import VisitorInfoCard from '@/components/VisitorInfoCard.vue'
@@ -19,7 +20,7 @@ const showFiling = computed(() => showIcp.value || showPolice.value)
   <footer class="w-full sm:flex-row sm:gap-4 max-w-[1280px] mx-auto p-4">
     <div class="flex flex-row items-center justify-between text-xs text-muted-foreground">
       <div class="flex gap-1 items-center">
-        本站作者
+        {{ tr('本站作者') }}
         <a
           data-site-author href="https://github.com/eachroot/monitor" target="_blank" rel="noopener noreferrer"
           class="transition-opacity hover:opacity-80"
@@ -28,7 +29,7 @@ const showFiling = computed(() => showIcp.value || showPolice.value)
         </a>
       </div>
       <div class="flex flex-wrap gap-1 items-center">
-        Theme by
+        {{ tr('主题作者') }}
         <DataTooltip
           as="span"
           placement="top"

@@ -1,3 +1,4 @@
+import { tr, useLanguage } from "@/i18n"
 import { memo, useEffect, useRef, useState, type CSSProperties, type Ref } from "react"
 import { ArrowDown, ArrowUp, ServerOff } from "lucide-react"
 import {
@@ -64,10 +65,10 @@ function monthUsage(node: Node): number {
 export function Status({ node }: { node: Node }) {
   const down = sinceSeen(node)
   const label = node.online
-    ? `在线 ${node.metrics ? uptime(node.metrics.uptime) : ""}`
+    ? tr("在线 {0}", node.metrics ? uptime(node.metrics.uptime) : "")
     : deployed(node)
-      ? `离线 ${down >= 60 ? uptime(down) : ""}`
-      : "未接入"
+      ? tr("离线 {0}", down >= 60 ? uptime(down) : "")
+      : tr("未接入")
   return (
     // Muted once it stops reporting: the figures on the page are genuine, merely
     // no longer current.
@@ -142,11 +143,11 @@ function trafficFoot(node: Node) {
 // count to the browser.
 function Expiry({ node }: { node: Node }) {
   const days = node.expires_in !== undefined ? node.expires_in : daysUntil(node.expires_at)
-  if (days === null) return <span className="text-xs text-muted-foreground" title="永不到期">{FOREVER}</span>
+  if (days === null) return <span className="text-xs text-muted-foreground" title={tr("永不到期")}>{FOREVER}</span>
   const tone = days < 0 ? "text-destructive" : days <= 7 ? "text-warn" : "text-muted-foreground"
   return (
     <span className={cn("tnum text-xs", tone)}>
-      {days < 0 ? `已过期 ${-days} 天` : `${days} 天后到期`}
+      {days < 0 ? tr("已过期 {0} 天", -days) : tr("{0} 天后到期", days)}
     </span>
   )
 }
@@ -186,6 +187,7 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
   onOpen: (id: number) => void
   ref: Ref<HTMLDivElement>
 }) {
+  useLanguage()
   const m = node.metrics
   // A machine that reported and then stopped. One never connected has its own
   // short card below and is not an outage.
@@ -218,7 +220,7 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
             <span className="truncate">
               {node.os
                 ? [node.virt !== "none" && node.virt, node.arch].filter(Boolean).join(" · ")
-                : "等待首次上报"}
+                : tr("等待首次上报")}
             </span>
           </p>
         </div>
@@ -243,22 +245,22 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
               {/* The core count belongs beside the word CPU: it is what the
                   percentage and the load averages are both measured against. */}
               <Meter
-                label={`CPU ${node.cpu_cores} 核`}
+                label={tr("CPU {0} 核", node.cpu_cores)}
                 pct={m ? m.cpu : null}
                 foot={m ? m.load.map((n) => n.toFixed(2)).join(" ") : "—"}
               />
               <Meter
-                label="内存"
+                label={tr("内存")}
                 pct={m ? percent(m.mem_used, m.mem_total) : null}
                 foot={m ? pair(m.mem_used, m.mem_total) : bytes(node.mem_total)}
               />
               <Meter
-                label="硬盘"
+                label={tr("硬盘")}
                 pct={m ? percent(m.disk_used, m.disk_total) : null}
                 foot={m ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
               />
               <Meter
-                label="流量"
+                label={tr("流量")}
                 pct={node.traffic_limit > 0 ? percent(monthUsage(node), node.traffic_limit) : null}
                 empty={FOREVER}
                 foot={trafficFoot(node)}
@@ -295,7 +297,7 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
                   cuts the blurred figures along a straight line. */}
               <div className="flex flex-col items-center gap-1.5 bg-[radial-gradient(closest-side,var(--color-down-frost)_60%,transparent)] px-10 py-8 text-down">
                 <ServerOff className="size-5" strokeWidth={1.75} />
-                <span className="text-sm font-medium tracking-wide">离线</span>
+                <span className="text-sm font-medium tracking-wide">{tr("离线")}</span>
               </div>
             </div>
           )}
@@ -304,7 +306,7 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
         /* Never connected: nothing to plot, so the card stays short rather than
            padding out to match its neighbours. */
         <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          还没有接入。在后台生成安装命令并执行一次。
+          {tr("还没有接入。在后台生成安装命令并执行一次。")}
         </p>
       )}
     </Card>

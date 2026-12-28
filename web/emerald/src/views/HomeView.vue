@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { tr } from '@/i18n'
 import type { NodeData } from '@/stores/nodes'
 import { Icon } from '@iconify/vue'
 import { useDebounceFn } from '@vueuse/core'
@@ -57,7 +58,7 @@ watch(searchText, (value) => {
 })
 
 const groups = computed(() => [
-  { tab: '全部节点', name: 'all' },
+  { tab: tr('全部节点'), name: 'all' },
   ...nodesStore.groups.map(g => ({ tab: g, name: g })),
 ])
 
@@ -152,8 +153,8 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
         variant="destructive"
         :class="pickSurfaceClass('border-none bg-red-400/10 rounded-md', 'border-none bg-red-400/10 backdrop-blur-xs rounded-md')"
       >
-        <AlertTitle>RPC 服务错误</AlertTitle>
-        <AlertDescription>连接服务器失败，请检查网络设置或刷新页面后再试。</AlertDescription>
+        <AlertTitle>{{ tr('RPC 服务错误') }}</AlertTitle>
+        <AlertDescription>{{ tr('连接服务器失败，请检查网络设置或刷新页面后再试。') }}</AlertDescription>
       </Alert>
     </div>
 
@@ -191,7 +192,7 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
             </div>
             <div class="ml-auto search flex gap-2 items-center pointer-events-auto">
               <Button
-                variant="outline" size="icon" aria-label="卡片视图"
+                variant="outline" size="icon" :aria-label="tr('卡片视图')"
                 class="h-8 w-8 border-none shadow-none rounded-md"
                 :class="[pickSurfaceClass('bg-background hover:bg-background/95', 'bg-background/50 hover:bg-background/60 backdrop-blur-xs'), appStore.nodeViewMode === 'card' ? '!text-emerald-600 !bg-background' : '']"
                 @click="appStore.nodeViewMode = 'card'"
@@ -199,7 +200,7 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
                 <Icon icon="tabler:layout-grid" :width="14" :height="14" />
               </Button>
               <Button
-                variant="outline" size="icon" aria-label="列表视图"
+                variant="outline" size="icon" :aria-label="tr('列表视图')"
                 class="h-8 w-8 border-none shadow-none rounded-md"
                 :class="[pickSurfaceClass('bg-background hover:bg-background/95', 'bg-background/50 hover:bg-background/60 backdrop-blur-xs'), appStore.nodeViewMode === 'list' ? '!text-emerald-600 !bg-background' : '']"
                 @click="appStore.nodeViewMode = 'list'"
@@ -209,7 +210,7 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
               <div class="relative z-1 w-8 h-8">
                 <div class="absolute top-0 right-0 ">
                   <Input
-                    v-model="searchText" placeholder="搜索节点名称、地区、系统"
+                    v-model="searchText" :placeholder="tr('搜索节点名称、地区、系统')"
                     class="h-8 w-8 rounded-md border-none shadow-none transition-all placeholder:text-transparent focus:!w-60 focus:!pl-7.5 focus:placeholder:!text-muted-foreground focus:!ring-emerald-500/10"
                     :class="pickSurfaceClass('bg-background hover:!bg-background/95 focus:!bg-background', 'bg-background/50 hover:!bg-background/60 focus:!bg-background/80 backdrop-blur-xs')"
                   />
@@ -247,7 +248,7 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
               @ping-click="handlePingClick"
             />
             <div v-else class="text-muted-foreground text-center py-8">
-              <Empty description="暂无节点" />
+              <Empty :description="tr('暂无节点')" />
             </div>
           </TabsContent>
         </Tabs>
@@ -262,7 +263,7 @@ function getNodeItemTransitionStyle(index: number): Record<string, string> {
       >
         <DialogHeader class="flex h-13 flex-row items-center px-4">
           <DialogTitle class="truncate">
-            {{ selectedPingNode.name }} 延迟 / 丢包
+            {{ selectedPingNode.name }} {{ tr('延迟 / 丢包') }}
           </DialogTitle>
           <div class="absolute inset-0 mx-0 max-w-none overflow-hidden bg-slate-50 dark:bg-slate-900/50 -z-9 zoom-90">
             <div class="absolute top-0 left-1/2 -ml-152 h-100 w-325 dark:mask-[linear-gradient(white,transparent)]">
