@@ -1,0 +1,70 @@
+#![dialect(Rust)]
+// Share the musl heap already linked by hosted.c and Mbed TLS. Keeping the
+// standalone Rattle heap too retains a separate set of pages for small blocks.
+use std::alloc::program::{layout, ok_unless_null};
+use std::alloc::{AllocError, Allocator, GlobalAlloc, Layout};
+
+unsafe extern "C" {
+    fn malloc(size: usize) -> *mut u8;
+    fn free(block: *mut u8);
+    fn realloc(block: *mut u8, size: usize) -> *mut u8;
+    fn posix_memalign(out: *mut *mut u8, align: usize, size: usize) -> i32;
+}
+struct Musl;
+#[global_allocator]
+static HEAP: Musl = Musl;
+unsafe impl Allocator for Musl {
+    fn allocate(&self, n: usize, a: usize) -> Result<*mut u8, AllocError> {
+        ok_unless_null(unsafe { self.alloc(layout(n, a)) })
+    }
+    unsafe fn deallocate(&self, p: *mut u8, n: usize, a: usize) {
+        unsafe {
+            self.dealloc(p, layout(n, a));
+        }
+    }
+    fn allocate_zeroed(&self, n: usize, a: usize) -> Result<*mut u8, AllocError> {
+        ok_unless_null(unsafe { self.alloc_zeroed(layout(n, a)) })
+    }
+    unsafe fn reallocate(
+        &self,
+        p: *mut u8,
+        n: usize,
+        m: usize,
+        a: usize,
+    ) -> Result<*mut u8, AllocError> {
+        ok_unless_null(unsafe { self.realloc(p, layout(n, a), m) })
+    }
+}
+// musl provides fundamental alignment for ordinary blocks. Use the
+// dedicated aligned allocator for alignments greater than pointer width.
+unsafe impl GlobalAlloc for Musl {
+    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
+        if l.align() <= 8 {
+            return unsafe { malloc(l.size()) };
+        }
+        let mut p = std::ptr::null_mut();
+        if unsafe { posix_memalign(&mut p, l.align(), l.size()) } != 0 {
+            return std::ptr::null_mut();
+        }
+        p
+    }
+    unsafe fn dealloc(&self, p: *mut u8, _l: Layout) {
+        unsafe {
+            free(p);
+        }
+    }
+    unsafe fn realloc(&self, p: *mut u8, l: Layout, n: usize) -> *mut u8 {
+        if l.align() <= 8 {
+            return unsafe { realloc(p, n) };
+        }
+        let next = unsafe { Layout::from_size_align_unchecked(n, l.align()) };
+        let q = unsafe { self.alloc(next) };
+        if !q.is_null() {
+            unsafe {
+                std::ptr::copy_nonoverlapping(p, q, l.size().min(n));
+                free(p);
+            }
+        }
+        q
+    }
+}

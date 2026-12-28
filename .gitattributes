@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.rt text eol=lf
+*.sh text eol=lf
+# Context markers and whitespace in upstream patch input must remain intact.
+*.patch text eol=lf -whitespace

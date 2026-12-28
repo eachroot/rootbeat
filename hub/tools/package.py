@@ -1,0 +1,94 @@
+"""Build a private, dual-architecture runtime archive using an explicit file list."""
+
+import gzip
+import hashlib
+import io
+from pathlib import Path, PurePosixPath
+import tarfile
+import re
+
+here = Path(__file__).resolve().parents[1]
+out = here / "dist"
+root = here.parent
+files = {}
+prefix = "monitor-r-hub-0.1.0"
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def put(name, data):
+    assert (
+        not PurePosixPath(name).is_absolute() and ".." not in PurePosixPath(name).parts
+    )
+    assert name not in files and "\\" not in name
+    files[name] = data
+
+
+bins = []
+for arch, machine in (("amd64", 62), ("arm64", 183)):
+    name = "monitor-r-hub-linux-" + arch
+    content = (out / name).read_bytes()
+    assert (
+        content[:6] == b"\x7fELF\x02\x01"
+        and int.from_bytes(content[18:20], "little") == machine
+    )
+    put(name, content)
+    bins.append(name)
+with tarfile.open(out / "web.tar.gz") as archive:
+    for member in archive:
+        name = member.name
+        assert member.isfile() and re.fullmatch(
+            r"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rattle/assets/[\w.-]+|rattle/(?:install\.sh|v0\.1\.1/(?:monitor-r-linux-(?:amd64|arm64)|LICENSES\.txt)))",
+            name,
+        )
+        put(name, archive.extractfile(member).read())
+for arch in ("amd64", "arm64"):
+    filename = "monitor-r-linux-" + arch
+    assert (
+        files["web/rattle/v0.1.1/" + filename]
+        == (root / "dist" / filename).read_bytes()
+    )
+for fname, source, label in (
+    ("mongoose-7.24.tar.gz", "mongoose-7.24/LICENSE", "mongoose-LICENSE"),
+    ("argon2.tar.gz", "phc-winner-argon2-20190702/LICENSE", "argon2-LICENSE"),
+):
+    with tarfile.open(root / ".tools" / fname) as archive:
+        put("licenses/" + label, archive.extractfile(source).read())
+put("licenses/monitor-MIT.txt", (root / "licenses/monitor-MIT.txt").read_bytes())
+put(
+    "licenses/emerald-LICENSE.txt", (root / "licenses/emerald-LICENSE.txt").read_bytes()
+)
+put("licenses/shared-runtime-notices.txt", files["web/rattle/v0.1.1/LICENSES.txt"])
+put("start.sh", (here / "tools/start.sh").read_bytes())
+put("nginx/monitor.example.conf", (here / "deploy/nginx.conf").read_bytes())
+for name in ("auth.inc", "locations.inc", "nocache.inc", "card.js", "card.css"):
+    put("nginx/monitor-r-ui/" + name, (here / "ui/monitor-ssh" / name).read_bytes())
+put("README.md", (here / "README.md").read_bytes())
+put(
+    "SHA256SUMS", "".join(f"{sha(v)}  {k}\n" for k, v in sorted(files.items())).encode()
+)
+package = out / (prefix + "-linux.tar.gz")
+with (
+    gzip.GzipFile(filename=package, mode="wb", mtime=0) as gz,
+    tarfile.open(fileobj=gz, mode="w") as ar,
+):
+    for key, value in sorted(files.items()):
+        item = tarfile.TarInfo(prefix + "/" + key)
+        item.size = len(value)
+        item.mode = 0o755 if key in bins + ["start.sh"] else 0o644
+        ar.addfile(item, io.BytesIO(value))
+with tarfile.open(package) as archive:
+    assert len(archive.getmembers()) == len(files)
+    for entry in archive:
+        assert archive.extractfile(entry).read() == files[entry.name.split("/", 1)[1]]
+(out / "SHA256SUMS").write_text(
+    "".join(
+        f"{sha((out / name).read_bytes())}  {name}\n"
+        for name in bins + ["web.tar.gz", package.name]
+    ),
+    encoding="utf8",
+    newline="\n",
+)
+print(package.name, len(files), "files verified,", package.stat().st_size, "bytes")

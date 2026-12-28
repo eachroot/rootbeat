@@ -1,0 +1,118 @@
+-- Tables from monitor-probe/monitor v1.6.1 (MIT, see licenses/monitor-MIT.txt).
+CREATE TABLE IF NOT EXISTS setting (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS node (
+  id            INTEGER PRIMARY KEY,
+  name          TEXT    NOT NULL,
+  token         TEXT    NOT NULL UNIQUE,
+  sort          INTEGER NOT NULL DEFAULT 0,
+  public        INTEGER NOT NULL DEFAULT 1,
+  price         REAL    NOT NULL DEFAULT 0,
+  currency      TEXT    NOT NULL DEFAULT 'USD',
+  billing_cycle TEXT    NOT NULL DEFAULT 'monthly',
+  expires_at    TEXT,
+  remark        TEXT    NOT NULL DEFAULT '',
+  traffic_limit INTEGER NOT NULL DEFAULT 0,
+  traffic_base  INTEGER NOT NULL DEFAULT 1024,
+  traffic_mode  TEXT    NOT NULL DEFAULT 'sum',
+  traffic_reset_day INTEGER NOT NULL DEFAULT 1,
+  traffic_reset_time INTEGER NOT NULL DEFAULT 0,
+  billing_timezone TEXT NOT NULL DEFAULT '',
+  hostname TEXT NOT NULL DEFAULT '', os TEXT NOT NULL DEFAULT '',
+  kernel   TEXT NOT NULL DEFAULT '', arch TEXT NOT NULL DEFAULT '',
+  virt     TEXT NOT NULL DEFAULT '', cpu_name TEXT NOT NULL DEFAULT '',
+  cpu_cores INTEGER NOT NULL DEFAULT 0, mem_total INTEGER NOT NULL DEFAULT 0,
+  swap_total INTEGER NOT NULL DEFAULT 0, disk_total INTEGER NOT NULL DEFAULT 0,
+  agent_version TEXT NOT NULL DEFAULT '', ip TEXT NOT NULL DEFAULT '',
+  ipv4 TEXT NOT NULL DEFAULT '', ipv6 TEXT NOT NULL DEFAULT '',
+  ip_other TEXT NOT NULL DEFAULT '',
+  country TEXT NOT NULL DEFAULT '',
+  country_ip TEXT NOT NULL DEFAULT '',
+  country_prev_ip TEXT NOT NULL DEFAULT '',
+  country_prev TEXT NOT NULL DEFAULT '',
+  country_pin TEXT NOT NULL DEFAULT '',
+  group_name TEXT NOT NULL DEFAULT '',
+  public_remark TEXT NOT NULL DEFAULT '',
+  ipv4_pin TEXT NOT NULL DEFAULT '', ipv6_pin TEXT NOT NULL DEFAULT '',
+  last_seen INTEGER NOT NULL DEFAULT 0,
+  notify INTEGER NOT NULL DEFAULT 0,
+  down_since INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS traffic (
+  node_id  INTEGER PRIMARY KEY REFERENCES node(id) ON DELETE CASCADE,
+  boot_id  TEXT    NOT NULL DEFAULT '',
+  last_rx  INTEGER NOT NULL DEFAULT 0,
+  last_tx  INTEGER NOT NULL DEFAULT 0,
+  total_rx INTEGER NOT NULL DEFAULT 0,
+  total_tx INTEGER NOT NULL DEFAULT 0,
+  month_rx INTEGER NOT NULL DEFAULT 0,
+  month_tx INTEGER NOT NULL DEFAULT 0,
+  month_start TEXT NOT NULL DEFAULT '',
+  day_rx INTEGER NOT NULL DEFAULT 0,
+  day_tx INTEGER NOT NULL DEFAULT 0,
+  day_start TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS metric (
+  node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+  ts      INTEGER NOT NULL,
+  cpu REAL NOT NULL,
+  mem_used INTEGER NOT NULL, swap_used INTEGER NOT NULL, disk_used INTEGER NOT NULL,
+  net_rx INTEGER NOT NULL, net_tx INTEGER NOT NULL,
+  tcp INTEGER NOT NULL, udp INTEGER NOT NULL, procs INTEGER NOT NULL,
+  net_rx_max INTEGER NOT NULL DEFAULT 0, net_tx_max INTEGER NOT NULL DEFAULT 0,
+  cpu_max REAL NOT NULL DEFAULT 0,
+  PRIMARY KEY (node_id, ts)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS ping_task (
+  id       INTEGER PRIMARY KEY,
+  name     TEXT    NOT NULL,
+  target   TEXT    NOT NULL,
+  interval INTEGER NOT NULL DEFAULT 60,
+  auto_join INTEGER NOT NULL DEFAULT 0,
+  sort     INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS ping_node (
+  task_id INTEGER NOT NULL REFERENCES ping_task(id) ON DELETE CASCADE,
+  node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+  PRIMARY KEY (task_id, node_id)
+);
+
+CREATE TABLE IF NOT EXISTS ping_record (
+  node_id INTEGER NOT NULL, task_id INTEGER NOT NULL,
+  ts INTEGER NOT NULL, latency INTEGER NOT NULL,
+  PRIMARY KEY (node_id, ts, task_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS metric_hour (
+  node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+  ts      INTEGER NOT NULL,
+  minutes INTEGER NOT NULL,
+  cpu REAL NOT NULL, cpu_max REAL NOT NULL,
+  mem_used INTEGER NOT NULL, swap_used INTEGER NOT NULL, disk_used INTEGER NOT NULL,
+  net_rx INTEGER NOT NULL, net_tx INTEGER NOT NULL,
+  net_rx_max INTEGER NOT NULL, net_tx_max INTEGER NOT NULL,
+  tcp INTEGER NOT NULL, udp INTEGER NOT NULL, procs INTEGER NOT NULL,
+  PRIMARY KEY (node_id, ts)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS ping_hour (
+  node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
+  task_id INTEGER NOT NULL REFERENCES ping_task(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL,
+  answered INTEGER NOT NULL, lost INTEGER NOT NULL,
+  latency INTEGER, lo INTEGER, hi INTEGER,
+  PRIMARY KEY (node_id, ts, task_id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS session (
+  token_hash TEXT    PRIMARY KEY,
+  expires_at INTEGER NOT NULL
+);

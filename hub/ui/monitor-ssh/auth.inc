@@ -1,0 +1,11 @@
+internal;
+proxy_method GET;
+proxy_pass_request_body off;
+proxy_pass_request_headers off;
+proxy_set_header Host $host;
+proxy_set_header Cookie $http_cookie;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header Content-Length "";
+proxy_connect_timeout 3s;
+proxy_read_timeout 4s;
+proxy_cache off;

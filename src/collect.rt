@@ -1,0 +1,483 @@
+#![dialect(Rust)]
+use crate::os;
+use std::fmt::Write;
+use std::fs;
+
+fn read(name: &str) -> String {
+    fs::read_to_string(name).unwrap_or_default()
+}
+fn num(s: &str) -> u64 {
+    s.parse::<u64>().unwrap_or(0)
+}
+fn field<'a>(text: &'a str, key: &str) -> &'a str {
+    for row in text.lines() {
+        if let Some((k, v)) = row.split_once(':') {
+            if k.trim() == key {
+                return v.trim();
+            }
+        }
+    }
+    ""
+}
+pub fn quoted(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        if c == '"' || c == '\\' {
+            out.push('\\');
+        }
+        if (c as u32) < 32 {
+            out.push(' ');
+        } else {
+            out.push(c);
+        }
+    }
+    out.push('"');
+    out
+}
+fn skip(n: &str) -> bool {
+    for prefix in [
+        "lo",
+        "docker",
+        "veth",
+        "br-",
+        "virbr",
+        "tap",
+        "tun",
+        "wg",
+        "tailscale",
+        "cni",
+        "flannel",
+        "podman",
+        "fwbr",
+        "fwpr",
+        "fwln",
+        "ifb",
+        "gretap",
+        "erspan",
+        "kube",
+        "cali",
+        "nerdctl",
+        "lxc",
+        "cilium",
+        "zt",
+    ] {
+        if n.starts_with(prefix) {
+            return true;
+        }
+    }
+    false
+}
+fn count_device(name: &str, spec: &str) -> bool {
+    let mut pos = false;
+    let mut found = false;
+    for item in spec.split(',') {
+        let key = item.trim();
+        if let Some(rem) = key.strip_prefix('-') {
+            if rem == name {
+                return false;
+            }
+        } else if !key.is_empty() {
+            pos = true;
+            if key == name {
+                found = true;
+            }
+        }
+    }
+    if pos {
+        return found;
+    }
+    if skip(name)
+        || name.contains('.')
+        || ["bond", "br", "vlan", "vmbr", "pppoe-"]
+            .iter()
+            .any(|p| name.starts_with(*p))
+    {
+        return false;
+    }
+    let dir = format!("/sys/class/net/{}", name);
+    let ev = read(&format!("{}/uevent", dir));
+    for tag in ["DEVTYPE=bridge", "DEVTYPE=bond"] {
+        if ev.contains(tag) {
+            return false;
+        }
+    }
+    if let Ok(items) = fs::read_dir(&dir) {
+        for item in items {
+            if let Ok(ent) = item {
+                if ent.file_name().to_string_lossy().starts_with("lower_") {
+                    return false;
+                }
+            }
+        }
+    }
+    if fs::metadata(format!("{}/device", dir)).is_ok() {
+        return true;
+    }
+    let t = read(&format!("{}/type", dir));
+    !matches!(t.trim(), "65534" | "768" | "769" | "776" | "778" | "823")
+        && !ev.contains("DEVTYPE=vxlan")
+        && !ev.contains("DEVTYPE=geneve")
+        && fs::metadata(format!("{}/brport", dir)).is_err()
+}
+fn ip_pair() -> (String, String) {
+    let mut buf = [0u8; 8192];
+    let n = unsafe { os::host_addrs(buf.as_mut_ptr(), buf.len()) };
+    let mut v4 = String::new();
+    let mut v6 = String::new();
+    let mut pub4 = false;
+    let mut pub6 = false;
+    for row in os::line(&buf, n).lines() {
+        if let Some((name, ip)) = row.split_once(' ') {
+            let global_v6 = ip.contains(':') && (ip.starts_with('2') || ip.starts_with('3'));
+            if (skip(name) && !(name.starts_with("wg") && global_v6))
+                || ip.starts_with("169.254.")
+                || ip.starts_with("127.")
+                || ip == "::1"
+                || ip.starts_with("fe80:")
+                || ip.starts_with("2606:4700:")
+            {
+                continue;
+            }
+            if ip.contains(':') {
+                let local = !global_v6;
+                if v6.is_empty() || (!pub6 && !local) {
+                    v6 = ip.to_string();
+                    pub6 = !local;
+                }
+            } else {
+                let oct = num(ip.split('.').nth(1).unwrap_or(""));
+                let local = ip.starts_with("10.")
+                    || ip.starts_with("192.168.")
+                    || ip.starts_with("0.")
+                    || ip.starts_with("192.0.0.")
+                    || ip.starts_with("198.18.")
+                    || ip.starts_with("198.19.")
+                    || (ip.starts_with("172.") && oct >= 16 && oct < 32)
+                    || (ip.starts_with("100.") && oct >= 64 && oct < 128);
+                if v4.is_empty() || (!pub4 && !local) {
+                    v4 = ip.to_string();
+                    pub4 = !local;
+                }
+            }
+        }
+    }
+    (v4, v6)
+}
+fn virt(cpu: &str) -> String {
+    if fs::metadata("/.dockerenv").is_ok() {
+        return "docker".to_string();
+    }
+    if read("/proc/sys/kernel/osrelease")
+        .to_ascii_lowercase()
+        .contains("microsoft")
+    {
+        return "wsl".to_string();
+    }
+    let hw = read("/sys/class/dmi/id/product_name").to_ascii_lowercase();
+    for (name, kind) in [
+        ("virtualbox", "virtualbox"),
+        ("vmware", "vmware"),
+        ("kvm", "kvm"),
+        ("virtual machine", "hyperv"),
+        ("qemu", "qemu"),
+        ("openstack", "kvm"),
+        ("virtualized", "kvm"),
+    ] {
+        if hw.contains(name) {
+            return kind.to_string();
+        }
+    }
+    if cpu.contains("hypervisor") {
+        return "vm".to_string();
+    }
+    String::new()
+}
+pub fn hello(s: &Sample) -> String {
+    let cpu = read("/proc/cpuinfo");
+    let mut model = field(&cpu, "model name");
+    if model.is_empty() {
+        model = field(&cpu, "Hardware");
+    }
+    if model.is_empty() {
+        model = field(&cpu, "Processor");
+    }
+    if model.is_empty() {
+        model = match field(&cpu, "CPU part") {
+            "0xd0c" => "Neoverse N1",
+            "0xd40" => "Neoverse V1",
+            "0xd49" => "Neoverse N2",
+            "0xd4f" => "Neoverse V2",
+            "0xd08" => "Cortex-A72",
+            "0xd0b" => "Cortex-A76",
+            _ => "ARM64",
+        };
+    }
+    let mut arch = [0u8; 96];
+    let len = unsafe { os::host_arch(arch.as_mut_ptr(), arch.len()) };
+    let dist = read("/etc/os-release");
+    let mut pretty = "Linux";
+    for row in dist.lines() {
+        if let Some(v) = row.strip_prefix("PRETTY_NAME=") {
+            pretty = v.trim_matches('"');
+        }
+    }
+    let (ip4, ip6) = ip_pair();
+    let cores = read("/proc/stat")
+        .lines()
+        .filter(|l| l.starts_with("cpu"))
+        .count()
+        .saturating_sub(1);
+    format!("{{\"method\":\"hello\",\"params\":{{\"hostname\":{},\"os\":{},\"kernel\":{},\"arch\":{},\"virt\":{},\"cpu_name\":{},\"cpu_cores\":{},\"agent_version\":\"monitor-r/0.1.1\",\"ipv4\":{},\"ipv6\":{},\"mem_total\":{},\"swap_total\":{},\"disk_total\":{}}}}}",
+        quoted(read("/proc/sys/kernel/hostname").trim()),quoted(pretty),quoted(read("/proc/sys/kernel/osrelease").trim()),quoted(os::line(&arch,len)),quoted(&virt(&cpu)),quoted(model),cores,quoted(&ip4),quoted(&ip6),s.mem,s.swap,s.disk)
+}
+
+fn volume(path: &str) -> (u64, u64) {
+    let path = os::z(path);
+    let mut out = [0u64; 2];
+    if unsafe { os::volume(path.as_ptr(), out.as_mut_ptr()) } != 0 {
+        return (0, 0);
+    }
+    (out[0], out[1])
+}
+fn disks() -> (u64, u64) {
+    let mounts = read("/proc/self/mounts");
+    let mut devs: Vec<&str> = Vec::new();
+    let mut total = 0;
+    let mut used = 0;
+    for line in mounts.lines() {
+        if !line.starts_with('/') && !line.contains(" zfs ") && !line.contains(" btrfs ") {
+            continue;
+        }
+        let mut fields = line.split_whitespace();
+        let dev = fields.next().unwrap_or("");
+        let mount = fields.next().unwrap_or("");
+        let kind = fields.next().unwrap_or("");
+        if !mount.starts_with('/')
+            || matches!(
+                kind.split('.').next().unwrap_or(""),
+                "squashfs"
+                    | "tmpfs"
+                    | "devtmpfs"
+                    | "autofs"
+                    | "ramfs"
+                    | "cifs"
+                    | "smb3"
+                    | "overlay"
+                    | "nfs"
+                    | "nfs4"
+                    | "ceph"
+                    | "9p"
+                    | "glusterfs"
+                    | "ecryptfs"
+                    | "fuse"
+            )
+        {
+            continue;
+        }
+        let key = if kind == "zfs" {
+            if dev.contains('@') {
+                continue;
+            }
+            dev.split('/').next().unwrap_or("")
+        } else {
+            dev
+        };
+        if devs.contains(&key) {
+            continue;
+        }
+        let (size, busy) = volume(&mount.replace("\\040", " "));
+        if size > 0 {
+            devs.push(key);
+            total += size;
+            used += busy;
+        }
+    }
+    if total == 0 {
+        return volume("/");
+    }
+    (total, used)
+}
+fn sockets(s: &str, proto: &str, key: &str) -> u64 {
+    let mut cols = field(s, proto).split_whitespace();
+    while let Some(k) = cols.next() {
+        let v = cols.next().unwrap_or("");
+        if k == key {
+            return num(v);
+        }
+    }
+    0
+}
+struct Net {
+    name: String,
+    rx: u64,
+    tx: u64,
+}
+pub struct Sample {
+    at: u64,
+    total: u64,
+    idle: u64,
+    mem: u64,
+    used: u64,
+    swap: u64,
+    swused: u64,
+    disk: u64,
+    busy: u64,
+    net: Vec<Net>,
+    epoch: String,
+    rx: u64,
+    tx: u64,
+    tcp: u64,
+    udp: u64,
+    procs: u64,
+    up: u64,
+    load: String,
+}
+pub fn sample(spec: &str) -> Sample {
+    let stat = read("/proc/stat");
+    let mut total = 0;
+    let mut idle = 0;
+    for (i, col) in stat
+        .lines()
+        .next()
+        .unwrap_or("")
+        .split_whitespace()
+        .skip(1)
+        .take(8)
+        .enumerate()
+    {
+        let ticks = num(col);
+        total += ticks;
+        if i == 3 || i == 4 {
+            idle += ticks;
+        }
+    }
+    let mut mem = 0;
+    let mut free = 0;
+    let mut alt = 0;
+    let mut avail = None;
+    let mut swap = 0;
+    let mut swfree = 0;
+    for l in read("/proc/meminfo").lines() {
+        let mut it = l.split_whitespace();
+        let k = it.next().unwrap_or("");
+        let b = num(it.next().unwrap_or("")) * 1024;
+        match k {
+            "MemTotal:" => mem = b,
+            "MemFree:" => free = b,
+            "MemAvailable:" => avail = Some(b),
+            "Cached:" | "Buffers:" => alt += b,
+            "SwapTotal:" => swap = b,
+            "SwapFree:" => swfree = b,
+            _ => {}
+        }
+    }
+    let mut remaining = avail.unwrap_or(free + alt);
+    if remaining > mem {
+        remaining = free;
+    }
+    let (disk, busy) = disks();
+    let mut net = Vec::new();
+    let mut rx = 0;
+    let mut tx = 0;
+    for row in read("/proc/net/dev").lines() {
+        if let Some((dev, stats)) = row.split_once(':') {
+            let name = dev.trim();
+            if !count_device(name, spec) {
+                continue;
+            }
+            let mut fields = stats.split_whitespace();
+            let r = num(fields.next().unwrap_or(""));
+            let t = num(fields.nth(7).unwrap_or(""));
+            rx += r;
+            tx += t;
+            net.push(Net {
+                name: name.to_string(),
+                rx: r,
+                tx: t,
+            });
+        }
+    }
+    net.sort_by(|a, b| a.name.cmp(&b.name));
+    let mut hash = 14695981039346656037u64;
+    for (idx, n) in net.iter().enumerate() {
+        if idx != 0 {
+            hash = (hash ^ 10).wrapping_mul(1099511628211);
+        }
+        for b in n.name.bytes() {
+            hash = (hash ^ b as u64).wrapping_mul(1099511628211);
+        }
+    }
+    let epoch = format!("{}/{:016x}", read("/proc/sys/kernel/random/boot_id").trim(), hash);
+    let s4 = read("/proc/net/sockstat");
+    let s6 = read("/proc/net/sockstat6");
+    let tcp = sockets(&s4, "TCP", "inuse") + sockets(&s4, "TCP", "tw") + sockets(&s6, "TCP6", "inuse");
+    let udp = sockets(&s4, "UDP", "inuse") + sockets(&s6, "UDP6", "inuse");
+    let up = num(read("/proc/uptime").split('.').next().unwrap_or(""));
+    let avg = read("/proc/loadavg");
+    let mut vals = avg.split_whitespace();
+    let load = format!(
+        "[{},{},{}]",
+        vals.next().unwrap_or("0"),
+        vals.next().unwrap_or("0"),
+        vals.next().unwrap_or("0")
+    );
+    Sample {
+        at: os::ms(),
+        total,
+        idle,
+        mem,
+        used: mem.saturating_sub(remaining),
+        swap,
+        swused: swap.saturating_sub(swfree),
+        disk,
+        busy,
+        net,
+        epoch,
+        rx,
+        tx,
+        tcp,
+        udp,
+        procs: unsafe { os::proc_count() },
+        up,
+        load,
+    }
+}
+impl Sample {
+    pub fn report(&self, prev: &Sample, spec: &str, sticky: bool) -> String {
+        let all = self.total.saturating_sub(prev.total);
+        let busy = all.saturating_sub(self.idle.saturating_sub(prev.idle));
+        let cpu = (busy * 10000 + all / 2) / all.max(1);
+        let mut dr = 0;
+        let mut dt = 0;
+        for n in &self.net {
+            for p in &prev.net {
+                if n.name == p.name {
+                    dr += n.rx.saturating_sub(p.rx);
+                    dt += n.tx.saturating_sub(p.tx);
+                    break;
+                }
+            }
+        }
+        let span = self.at.saturating_sub(prev.at).max(1);
+        let mut body=format!("{{\"method\":\"report\",\"params\":{{\"uptime\":{},\"cpu\":{}.{:02},\"load\":{},\"mem_used\":{},\"swap_used\":{},\"disk_used\":{},\"net_rx_total\":{},\"net_tx_total\":{},\"net_rx\":{},\"net_tx\":{},\"tcp\":{},\"udp\":{},\"procs\":{}",
+            self.up,cpu/100,cpu%100,self.load,self.used,self.swused,self.busy,self.rx,self.tx,dr*1000/span,dt*1000/span,self.tcp,self.udp,self.procs);
+        if !sticky || self.epoch != prev.epoch {
+            write!(&mut body, ",\"boot_id\":{}", quoted(&self.epoch)).unwrap();
+        }
+        if !sticky {
+            write!(&mut body, ",\"iface\":{}", quoted(spec)).unwrap();
+        }
+        if !sticky || self.mem != prev.mem {
+            write!(&mut body, ",\"mem_total\":{}", self.mem).unwrap();
+        }
+        if !sticky || self.swap != prev.swap {
+            write!(&mut body, ",\"swap_total\":{}", self.swap).unwrap();
+        }
+        if !sticky || self.disk != prev.disk {
+            write!(&mut body, ",\"disk_total\":{}", self.disk).unwrap();
+        }
+        body.push_str("}}");
+        body
+    }
+}

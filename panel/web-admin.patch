@@ -1,0 +1,335 @@
+diff --git a/web-admin/src/components/Admin.tsx b/web-admin/src/components/Admin.tsx
+index 62aa5f5..b2a63b7 100644
+--- a/web-admin/src/components/Admin.tsx
++++ b/web-admin/src/components/Admin.tsx
+@@ -1,7 +1,8 @@
+ import { ArrowUpCircle, Bell, Database, Palette, Radio, Server, Settings, Shield } from "lucide-react"
+ import { useEffect, useRef } from "react"
+ 
+-import { behind, type Node, outdatedAgents } from "@/lib/api"
++import { behind, type Node } from "@/lib/api"
++import { rattleUpdates } from "@/lib/commands"
+ import { Data } from "@/pages/Data"
+ import { Nodes } from "@/pages/Nodes"
+ import { Notify } from "@/pages/Notify"
+@@ -60,7 +61,7 @@ export function Admin({
+   // page, or when the lookup failed and the page has nothing to say.
+   const updates =
+     !!versions?.notice
+-    && (behind(versions.hub, versions.hub_latest) || outdatedAgents(nodes, versions.agent_latest).length > 0)
++    && (behind(versions.hub, versions.hub_latest) || rattleUpdates(nodes).length > 0)
+   return (
+     <div className="flex flex-col gap-6 md:flex-row">
+       <nav ref={navRef} className="flex gap-1 overflow-x-auto md:w-44 md:shrink-0 md:flex-col md:overflow-visible">
+diff --git a/web-admin/src/lib/commands.ts b/web-admin/src/lib/commands.ts
+index 5318d28..55658d2 100644
+--- a/web-admin/src/lib/commands.ts
++++ b/web-admin/src/lib/commands.ts
+@@ -1,11 +1,23 @@
+-import { provisioningSite } from "@/lib/api"
++import { behind, type Node, provisioningSite } from "@/lib/api"
++
++export const rattleVersion = import.meta.env.VITE_RATTLE_VERSION as string
++const prefix = "monitor-r/"
++
++export function rattleUpdates(nodes: Node[]) {
++  return nodes.filter(n => n.agent_version.startsWith(prefix) &&
++    behind(n.agent_version.slice(prefix.length), rattleVersion))
++}
++
++export function agentLabel(version: string) {
++  return version.startsWith(prefix) ? `Rattle Agent v${version.slice(prefix.length)}` : `Agent v${version}`
++}
+ 
+ // Each command runs the hub's own install.sh and is offered only on an https
+ // domain entry. `args` receives that entry, which the agent is also given as
+ // --server.
+ function scriptCommand(site: string, args: (site: string) => string[]) {
+   site = provisioningSite(site)
+-  return site && `curl -fsSL ${site}/install.sh | sh -s -- ${args(site).join(" ")}`
++  return site && `curl -qfsS --max-time 60 ${site}/rattle/install.sh | sh -s -- ${args(site).join(" ")}`
+ }
+ 
+ // Built here rather than fetched: the install dialog reads the token on its own,
+diff --git a/web-admin/src/pages/Install.tsx b/web-admin/src/pages/Install.tsx
+index dd8d32e..adf9499 100644
+--- a/web-admin/src/pages/Install.tsx
++++ b/web-admin/src/pages/Install.tsx
+@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch"
+ import { Command, ConfirmDialog, copy, Field, OptionRow } from "@/components/common"
+ import { nameText } from "@/components/pickers"
+ import { api, badIfaceName, currentIface, type IfaceChoice, ifaceChoice, ifaceSpec, type Node } from "@/lib/api"
+-import { installCommand, registerCommand } from "@/lib/commands"
++import { agentLabel, installCommand, rattleVersion, registerCommand } from "@/lib/commands"
+ import type { Settings } from "@/lib/settings"
+ 
+ // The window lives on the hub; this reads it back and counts down, which is also
+@@ -74,6 +74,17 @@ export function useRegisterWindow() {
+   }
+ }
+ 
++function RattleOptions() {
++  return (
++    <div className="space-y-1">
++      <h3 className="text-sm font-medium">Rattle Agent v{rattleVersion}</h3>
++      <p className="text-xs leading-relaxed text-muted-foreground">
++        以 root 在目标 Linux 服务器执行。脚本自动识别 AMD64 和 ARM64，使用 systemd 管理服务。
++      </p>
++    </div>
++  )
++}
++
+ export function RegisterDialog({ site, reg, onClose }: {
+   site: string
+   reg: ReturnType<typeof useRegisterWindow>
+@@ -97,7 +108,7 @@ export function RegisterDialog({ site, reg, onClose }: {
+               "名字默认是「节点 N」（N 是节点编号）。命令里没有任何一台机器的凭证，可以同时发给多台机器。"}
+           </p>
+           <section className="space-y-3">
+-            <h3 className="text-sm font-medium">安装选项</h3>
++            <RattleOptions />
+             <IntervalOption option={interval} batch />
+             <IfaceOption option={iface} batch />
+           </section>
+@@ -290,11 +301,11 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
+           <DialogTitle>{nameText(node.name)}</DialogTitle>
+           {/* The one place a single node's agent version is shown, and what an
+               issue report asks for. Empty until the node has reported once. */}
+-          {node.agent_version && <DialogDescription>当前 agent v{node.agent_version}</DialogDescription>}
++          {node.agent_version && <DialogDescription>当前运行 {agentLabel(node.agent_version)}</DialogDescription>}
+         </DialogHeader>
+         <div className="space-y-5">
+           <section className="space-y-3">
+-            <h3 className="text-sm font-medium">安装选项</h3>
++            <RattleOptions />
+             <IntervalOption option={interval} />
+             <IfaceOption option={iface} />
+           </section>
+@@ -303,6 +314,9 @@ export function InstallDialog({ node, site, onClose, onRotated }: {
+             <Command className={`max-h-40 min-h-24 ${command ? "" : "text-muted-foreground"}`}>
+               {command || placeholder}
+             </Command>
++            <p className="text-xs leading-relaxed text-muted-foreground">
++              命令含此节点的凭证，只在一台机器上使用。若旧 Agent 正在使用该凭证，请先停用旧服务。
++            </p>
+           </section>
+           <OptionRow title="换发凭证" hint="旧凭证立即作废，agent 掉线，需用新命令重装">
+             <Button variant="outline" size="sm" disabled={rotating} onClick={() => setConfirmRotate(true)}>
+diff --git a/web-admin/src/pages/Nodes.tsx b/web-admin/src/pages/Nodes.tsx
+index 34eb0de..13ced86 100644
+--- a/web-admin/src/pages/Nodes.tsx
++++ b/web-admin/src/pages/Nodes.tsx
+@@ -206,7 +206,7 @@ const NodeRow = memo(
+         </TableCell>
+         <TableCell className="hidden text-sm xl:table-cell">{p.expires}</TableCell>
+         <TableCell className="text-right whitespace-nowrap">
+-          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title="安装 Agent" aria-label="安装 Agent">
++          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title="安装 Rattle Agent" aria-label="安装 Rattle Agent">
+             <Download />
+           </Button>
+           <Button variant="ghost" size="icon" onClick={() => p.events.open("edit", p.id)} title="编辑节点" aria-label="编辑节点">
+@@ -522,17 +522,17 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
+         >
+           {/* Deleting the node leaves the agent running on the machine, retrying
+               with a token the hub no longer accepts. */}
+-          {uninstall && (
++          {uninstall && (!deleting.agent_version || deleting.agent_version.startsWith("monitor-r/")) && (
+             <div className="space-y-2">
+               <div className="flex items-center justify-between gap-2">
+-                <Label className="text-sm font-medium">卸载 agent</Label>
++                <Label className="text-sm font-medium">卸载 Rattle Agent</Label>
+                 <Button variant="ghost" size="sm" onClick={() => copy(uninstall)}>
+                   <Copy className="size-4" /> 复制
+                 </Button>
+               </div>
+               <Command>{uninstall}</Command>
+               <p className="text-xs text-muted-foreground">
+-                在这台机器上以 root 执行，停止 agent，删除二进制、env 文件和服务文件。
++                在目标机器上以 root 执行，仅移除 monitor-r 服务、程序和配置。
+               </p>
+             </div>
+           )}
+diff --git a/web-admin/src/pages/Settings.tsx b/web-admin/src/pages/Settings.tsx
+index 502fa14..6493174 100644
+--- a/web-admin/src/pages/Settings.tsx
++++ b/web-admin/src/pages/Settings.tsx
+@@ -186,7 +186,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
+             label="GitHub 代理"
+             hint="留空直连，只在 hub 拉不到 GitHub Release 时填"
+             helpWidth="max-w-58 min-[376px]:max-w-86"
+-            help={<p>agent 有签名校验，主题包没有，只填信得过的镜像。</p>}
++            help={<p>Rattle Agent 由本站直接分发。主题包没有签名校验，只填信得过的镜像。</p>}
+           >
+             <Input
+               value={String(s.github_proxy ?? "")}
+diff --git a/web-admin/src/pages/Update.tsx b/web-admin/src/pages/Update.tsx
+index 898160b..13ce96f 100644
+--- a/web-admin/src/pages/Update.tsx
++++ b/web-admin/src/pages/Update.tsx
+@@ -8,8 +8,8 @@ import { Card } from "@/components/ui/card"
+ import { Switch } from "@/components/ui/switch"
+ 
+ import { Command, copy, OptionRow } from "@/components/common"
+-import { api, behind, type Node, outdatedAgents } from "@/lib/api"
+-import { upgradeCommand } from "@/lib/commands"
++import { api, behind, type Node } from "@/lib/api"
++import { agentLabel, rattleUpdates, rattleVersion, upgradeCommand } from "@/lib/commands"
+ 
+ export type Versions = { hub: string; hub_latest: string; agent_latest: string; notice: boolean }
+ 
+@@ -67,10 +67,10 @@ export function Update({ versions, reload, nodes, site, refusal }: {
+ }) {
+   const [saving, setSaving] = useState(false)
+   if (!versions) return null
+-  const outdated = outdatedAgents(nodes, versions.agent_latest)
++  const outdated = rattleUpdates(nodes)
+   const offline = outdated.filter((n) => !n.online).length
+   const upgrade = refusal ? "" : upgradeCommand(site)
+-  const unreachable = !versions.hub_latest && !versions.agent_latest
++  const unreachable = !versions.hub_latest
+ 
+   // Applied on the spot: one switch, and the navigation changes with it.
+   async function setNotice(on: boolean) {
+@@ -90,14 +90,14 @@ export function Update({ versions, reload, nodes, site, refusal }: {
+       {unreachable && (
+         <Card className="p-5">
+           <p className="text-sm text-muted-foreground">
+-            查不到最新版本：这台 hub 连不上 api.github.com。GitHub 代理不作用于这一项。
++            暂时无法获取 Hub 的最新版本。Rattle Agent 仍可从本站安装。
+           </p>
+         </Card>
+       )}
+ 
+       <Card className="gap-4 p-5">
+         <div className="flex flex-wrap items-center justify-between gap-2">
+-          <h3 className="text-sm font-medium">hub</h3>
++          <h3 className="text-sm font-medium">Monitor Hub</h3>
+           <div className="flex items-center gap-3">
+             <VersionPair current={versions.hub} latest={versions.hub_latest} />
+             {behind(versions.hub, versions.hub_latest) && (
+@@ -113,79 +113,57 @@ export function Update({ versions, reload, nodes, site, refusal }: {
+ 
+       <Card className="gap-4 p-5">
+         <div className="flex flex-wrap items-center justify-between gap-2">
+-          <h3 className="text-sm font-medium">agent</h3>
++          <h3 className="text-sm font-medium">Rattle Agent</h3>
+           <span className="text-xs text-muted-foreground">
+-            {versions.agent_latest
+-              ? outdated.length
+-                ? <>最新 v{versions.agent_latest} · <span className="font-medium text-foreground">{outdated.length} 台待升级</span></>
+-                : `全部已是最新 v${versions.agent_latest}`
+-              : "查不到版本"}
++            本站版本 v{rattleVersion} · {outdated.length} 台待升级
+           </span>
+         </div>
+-        {/* Also where the lookup failed: the command does not depend on it, and a
+-            hub that fetches agents through the GitHub proxy cannot read tags. */}
+-        {(outdated.length > 0 || !versions.agent_latest) && (
++        <p className="text-xs leading-relaxed text-muted-foreground">
++          仅升级已安装的 Rattle Agent。以 root 执行，自动识别 AMD64 和 ARM64，保留凭证、网卡和上报间隔。
++        </p>
++        {upgrade ? (
+           <>
+-            <p className="text-xs leading-relaxed text-muted-foreground">
+-              以 root 在每台机器上执行一次。不含凭证，沿用机器上已有的设置，不会新建节点。
+-            </p>
+-            {upgrade ? (
+-              <>
+-                <Command>{upgrade}</Command>
+-                <div className="flex flex-wrap gap-2">
+-                  <Button size="sm" variant="secondary" onClick={() => copy(upgrade)}>
+-                    <Copy className="size-4" /> 复制命令
+-                  </Button>
+-                  {versions.agent_latest && (
+-                    <Button size="sm" variant="ghost" asChild>
+-                      <a href={releaseUrl("agent", versions.agent_latest)} target="_blank" rel="noreferrer">
+-                        发布说明
+-                      </a>
+-                    </Button>
+-                  )}
+-                  <Button size="sm" variant="ghost" asChild>
+-                    <a href="https://monitor-document.pages.dev/install/batch" target="_blank" rel="noreferrer">
+-                      批量升级的做法
+-                    </a>
+-                  </Button>
+-                </div>
+-              </>
+-            ) : (
+-              <p className="text-xs text-muted-foreground">{refusal}</p>
+-            )}
+-            {/* Collapsed until asked for, grouped by version, and bounded in height
+-                once open, so any number of nodes stays one line on the page. */}
+-            {outdated.length > 0 && (
+-              <details className="group border-t pt-3">
+-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+-                  <span className="flex items-center gap-1.5">
+-                    <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
+-                    待升级的节点
+-                  </span>
+-                  {offline > 0 && <span>其中 {offline} 台离线</span>}
+-                </summary>
+-                <div className="mt-3 max-h-60 space-y-3 overflow-auto">
+-                  {byVersion(outdated).map(([version, group]) => (
+-                    <div key={version} className="space-y-1.5">
+-                      <div className="text-xs text-muted-foreground">v{version} · {group.length} 台</div>
+-                      <div className="flex flex-wrap gap-1.5">
+-                        {group.map((n) => (
+-                          <Badge
+-                            key={n.id}
+-                            variant="secondary"
+-                            className={`font-normal ${n.online ? "" : "opacity-50"}`}
+-                            title={n.online ? undefined : "离线"}
+-                          >
+-                            {n.name}
+-                          </Badge>
+-                        ))}
+-                      </div>
+-                    </div>
+-                  ))}
+-                </div>
+-              </details>
+-            )}
++            <Command>{upgrade}</Command>
++            <div className="flex flex-wrap gap-2">
++              <Button size="sm" variant="secondary" onClick={() => copy(upgrade)}>
++                <Copy className="size-4" /> 复制命令
++              </Button>
++            </div>
+           </>
++        ) : (
++          <p className="text-xs text-muted-foreground">{refusal}</p>
++        )}
++        {/* Collapsed until asked for, grouped by version, and bounded in height
++            once open, so any number of nodes stays one line on the page. */}
++        {outdated.length > 0 && (
++          <details className="group border-t pt-3">
++            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-md text-xs text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
++              <span className="flex items-center gap-1.5">
++                <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
++                待升级的节点
++              </span>
++              {offline > 0 && <span>其中 {offline} 台离线</span>}
++            </summary>
++            <div className="mt-3 max-h-60 space-y-3 overflow-auto">
++              {byVersion(outdated).map(([version, group]) => (
++                <div key={version} className="space-y-1.5">
++                  <div className="text-xs text-muted-foreground">{agentLabel(version)} · {group.length} 台</div>
++                  <div className="flex flex-wrap gap-1.5">
++                    {group.map((n) => (
++                      <Badge
++                        key={n.id}
++                        variant="secondary"
++                        className={`font-normal ${n.online ? "" : "opacity-50"}`}
++                        title={n.online ? undefined : "离线"}
++                      >
++                        {n.name}
++                      </Badge>
++                    ))}
++                  </div>
++                </div>
++              ))}
++            </div>
++          </details>
+         )}
+       </Card>
+ 

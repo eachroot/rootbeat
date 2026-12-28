@@ -1,0 +1,137 @@
+#![dialect(Rust)]
+mod collect;
+mod memory;
+mod os;
+mod probes;
+mod ws;
+
+use std::env;
+use std::thread;
+use std::time::Duration;
+
+fn watch(ep: &ws::Endpoint, token: &str, cafile: &str, iface: &str, period: u64) -> Option<()> {
+    let mut sock = ws::Socket::open(ep, token, cafile)?;
+    let mut previous = collect::sample(iface);
+    let mut hello = collect::hello(&previous);
+    if !sock.text(&hello) {
+        return None;
+    }
+    eprintln!("monitor-r: connected");
+    let mut first = true;
+    let mut due = os::ms() + 1000;
+    let mut refresh = os::ms() + 60000;
+    let mut tasks = probes::Tasks::new();
+    loop {
+        let now = os::ms();
+        if now >= sock.last + 90000 {
+            return None;
+        }
+        if now >= due {
+            let current = collect::sample(iface);
+            if !sock.text(&current.report(&previous, iface, tasks.sticky && !first)) {
+                return None;
+            }
+            previous = current;
+            first = false;
+            due = if now - due > period / 2 {
+                now + period
+            } else {
+                due + period
+            };
+        }
+        if now >= refresh {
+            let facts = collect::hello(&previous);
+            if facts != hello {
+                if !sock.text(&facts) {
+                    return None;
+                }
+                hello = facts;
+            }
+            refresh = now + 60000;
+        }
+        let next = tasks.tick(&sock, now, due.min(refresh).min(sock.last + 90000))?;
+        let timeout = next.saturating_sub(os::ms()).min(30000) as i32;
+        let msg = sock.next(timeout)?;
+        if !msg.is_empty() {
+            let _ = tasks.update(&msg);
+        }
+    }
+}
+
+fn usage() -> ! {
+    eprintln!("monitor-r 0.1.1\n--server URL --token TOKEN [--interval 1..3600] [--iface eth0,-eth1] [--ca-file PATH]\nOr set MONITOR_SERVER, MONITOR_TOKEN, MONITOR_INTERVAL, MONITOR_IFACE, MONITOR_CA_FILE.\n--sample prints local metrics only. Plain HTTP is limited to loopback.");
+    std::process::exit(2)
+}
+fn main() {
+    let mut server = env::var("MONITOR_SERVER").unwrap_or_default();
+    let mut token = env::var("MONITOR_TOKEN").unwrap_or_default();
+    let mut iface = env::var("MONITOR_IFACE").unwrap_or_default();
+    let mut interval = env::var("MONITOR_INTERVAL").unwrap_or_else(|_| "1".to_string());
+    let mut ca =
+        env::var("MONITOR_CA_FILE").unwrap_or_else(|_| "/etc/ssl/certs/ca-certificates.crt".to_string());
+    let mut sample = false;
+    let mut args = env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--server" => server = args.next().unwrap_or_else(|| usage()),
+            "--token" => token = args.next().unwrap_or_else(|| usage()),
+            "--interval" => interval = args.next().unwrap_or_else(|| usage()),
+            "--iface" => iface = args.next().unwrap_or_else(|| usage()),
+            "--ca-file" => ca = args.next().unwrap_or_else(|| usage()),
+            "--sample" => sample = true,
+            "--version" => {
+                println!("monitor-r 0.1.1");
+                return;
+            }
+            _ => usage(),
+        }
+    }
+    let period = interval.parse::<u64>().unwrap_or(0);
+    if period == 0 || period > 3600 || iface.len() > 1024 {
+        usage();
+    }
+    let mut names = Vec::new();
+    for entry in iface.split(',') {
+        let item = entry.trim();
+        if item.is_empty() {
+            continue;
+        }
+        let key = item.strip_prefix('-').unwrap_or(item);
+        if key.is_empty()
+            || key.starts_with('-')
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+        {
+            usage();
+        }
+        names.push(item);
+    }
+    let iface = names.join(",");
+    if sample {
+        let a = collect::sample(&iface);
+        println!("{}", collect::hello(&a));
+        thread::sleep(Duration::from_secs(1));
+        let b = collect::sample(&iface);
+        println!("{}", b.report(&a, &iface, false));
+        return;
+    }
+    let ep = ws::endpoint(&server).unwrap_or_else(|| usage());
+    if token.is_empty() || token.len() > 1024 || !token.bytes().all(|b| b >= 33 && b <= 126) {
+        usage();
+    }
+    let mut delay = 1;
+    loop {
+        let start = os::ms();
+        let _ = watch(&ep, &token, &ca, &iface, period * 1000);
+        unsafe {
+            os::stream_close();
+        }
+        if os::ms() - start > 30000 {
+            delay = 1;
+        }
+        eprintln!("monitor-r: disconnected, retry in {}s", delay);
+        thread::sleep(Duration::from_secs(delay));
+        delay = (delay * 2).min(60);
+    }
+}

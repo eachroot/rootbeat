@@ -1,0 +1,292 @@
+#![dialect(Rust)]
+use crate::os;
+
+pub struct Endpoint {
+    host: String,
+    port: String,
+    tls: bool,
+    authority: String,
+    path: String,
+}
+// Only numeric ports, DNS names and IP literals are passed to getaddrinfo.
+pub fn host_port(s: &str, default: u16) -> Option<(String, String)> {
+    if s.is_empty() || s.len() > 261 {
+        return None;
+    }
+    let (host, port) = if s.starts_with('[') {
+        let end = s.find(']')?;
+        let ip = &s[1..end];
+        if !ip.contains(':')
+            || !ip
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() || b == b':' || b == b'.')
+        {
+            return None;
+        }
+        let tail = &s[end + 1..];
+        (
+            ip,
+            if tail.is_empty() {
+                default
+            } else {
+                tail.strip_prefix(':')?.parse::<u16>().ok()?
+            },
+        )
+    } else {
+        let (h, p) = match s.split_once(':') {
+            Some((a, b)) => (a, b.parse::<u16>().ok()?),
+            None => (s, default),
+        };
+        if !h
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-' || b == b'_')
+        {
+            return None;
+        }
+        (h, p)
+    };
+    if port == 0 || host.is_empty() || host.len() > 254 {
+        return None;
+    }
+    Some((host.to_string(), port.to_string()))
+}
+pub fn endpoint(url: &str) -> Option<Endpoint> {
+    if url.len() > 2048
+        || !url.bytes().all(|b| b >= 33 && b < 127)
+        || url.contains('@')
+        || url.contains('?')
+        || url.contains('#')
+        || url.contains('\\')
+    {
+        return None;
+    }
+    let base = url.trim_end_matches('/');
+    let (scheme, rest) = base.split_once("://").unwrap_or(("https", base));
+    let tls = match scheme.to_ascii_lowercase().as_str() {
+        "https" | "wss" => true,
+        "http" | "ws" => false,
+        _ => return None,
+    };
+    let auth = rest.split('/').next()?;
+    let (host, port) = host_port(auth, if tls { 443 } else { 80 })?;
+    if !tls && host != "127.0.0.1" && host != "::1" && host != "localhost" {
+        return None;
+    }
+    let host = if !tls && host == "localhost" {
+        "127.0.0.1".to_string()
+    } else {
+        host
+    };
+    let path = format!("{}/api/agent/ws", &rest[auth.len()..]);
+    Some(Endpoint {
+        host,
+        port,
+        tls,
+        authority: auth.to_string(),
+        path,
+    })
+}
+fn send(data: &[u8]) -> bool {
+    unsafe { os::stream_write(data.as_ptr(), data.len()) == 0 }
+}
+const LIMIT: usize = 65536;
+pub struct Socket {
+    // Grow only for large probe lists. Keep unread bytes across the HTTP upgrade and frames.
+    buf: Vec<u8>,
+    fragments: Vec<u8>,
+    continuing: bool,
+    start: u64,
+    pub last: u64,
+}
+impl Socket {
+    pub fn open(ep: &Endpoint, token: &str, cafile: &str) -> Option<Socket> {
+        let host = os::z(&ep.host);
+        let port = os::z(&ep.port);
+        let ca = os::z(cafile);
+        let rc = unsafe { os::stream_open(host.as_ptr(), port.as_ptr(), ep.tls as i32, ca.as_ptr()) };
+        if rc != 0 {
+            eprintln!("connection/TLS failed ({})", rc);
+            return None;
+        }
+        let mut key = [0u8; 25];
+        let mut expected = [0u8; 29];
+        if unsafe { os::upgrade_keys(key.as_mut_ptr(), expected.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        let req=format!("GET {} HTTP/1.1\r\nHost: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {}\r\nUser-Agent: monitor-r/0.1.1\r\n\r\n",ep.path,ep.authority,os::line(&key,24),token);
+        if !send(req.as_bytes()) {
+            return None;
+        }
+        let mut ws = Socket {
+            buf: Vec::with_capacity(4096),
+            fragments: Vec::new(),
+            continuing: false,
+            start: 0,
+            last: os::ms(),
+        };
+        while ws.buf.len() <= 16384 && os::ms() - ws.last < 15000 {
+            if ws.read(12000) <= 0 {
+                return None;
+            }
+            if let Some(i) = ws.buf.windows(4).position(|q| q == b"\r\n\r\n") {
+                let s = std::str::from_utf8(&ws.buf[..i]).ok()?;
+                let mut lines = s.lines();
+                if lines.next()?.split_whitespace().nth(1) != Some("101") {
+                    eprintln!("hub refused WebSocket upgrade");
+                    return None;
+                }
+                let mut accept = false;
+                let mut up = false;
+                let mut connection = false;
+                for line in lines {
+                    let (k, v) = line.split_once(':')?;
+                    match k.to_ascii_lowercase().as_str() {
+                        "sec-websocket-accept" => accept = v.trim() == os::line(&expected, 28),
+                        "upgrade" => up = v.trim().eq_ignore_ascii_case("websocket"),
+                        "connection" => {
+                            connection = v.split(',').any(|w| w.trim().eq_ignore_ascii_case("upgrade"))
+                        }
+                        "sec-websocket-extensions" | "sec-websocket-protocol" => return None,
+                        _ => {}
+                    }
+                }
+                if !accept || !up || !connection {
+                    return None;
+                }
+                ws.shift(i + 4);
+                ws.last = os::ms();
+                return Some(ws);
+            }
+        }
+        None
+    }
+    fn shift(&mut self, len: usize) {
+        let left = self.buf.len() - len;
+        self.buf.copy_within(len.., 0);
+        self.buf.truncate(left);
+    }
+    fn read(&mut self, timeout: i32) -> i32 {
+        let mut block = [0u8; 2048];
+        let n = unsafe { os::stream_read(block.as_mut_ptr(), block.len(), timeout) };
+        if n > 0 {
+            self.buf.extend_from_slice(&block[..n as usize]);
+        }
+        n
+    }
+    pub fn write(&self, kind: u8, body: &[u8]) -> bool {
+        if body.len() > 65535 || (kind >= 8 && body.len() > 125) {
+            return false;
+        }
+        let mut key = [0u8; 4];
+        if unsafe { os::entropy_bytes(key.as_mut_ptr(), 4) } != 0 {
+            return false;
+        }
+        let mut b = Vec::with_capacity(body.len() + 8);
+        b.push(128 | kind);
+        if body.len() < 126 {
+            b.push(128 | body.len() as u8);
+        } else {
+            b.push(254);
+            b.push((body.len() >> 8) as u8);
+            b.push(body.len() as u8);
+        }
+        b.extend_from_slice(&key);
+        for (i, x) in body.iter().enumerate() {
+            b.push(*x ^ key[i & 3]);
+        }
+        send(&b)
+    }
+    pub fn text(&self, msg: &str) -> bool {
+        self.write(1, msg.as_bytes())
+    }
+    // None closes the session. An empty string is a timeout or a handled control frame.
+    pub fn next(&mut self, timeout: i32) -> Option<String> {
+        let mut waited = false;
+        loop {
+            if self.buf.len() >= 2 {
+                if self.start == 0 {
+                    self.start = os::ms();
+                }
+                if os::ms() - self.start > 15000 {
+                    return None;
+                }
+                let f = self.buf[0];
+                let b = self.buf[1];
+                if f & 112 != 0 || b & 128 != 0 {
+                    return None;
+                }
+                let kind = f & 15;
+                let fin = f & 128 != 0;
+                let offset = if b == 127 {
+                    10
+                } else if b == 126 {
+                    4
+                } else {
+                    2
+                };
+                if self.buf.len() >= offset {
+                    let len = if b < 126 {
+                        b as usize
+                    } else {
+                        let mut n = 0usize;
+                        for v in &self.buf[2..offset] {
+                            n = n * 256 + *v as usize;
+                        }
+                        if n < 126 || (b == 127 && n < 65536) {
+                            return None;
+                        }
+                        n
+                    };
+                    if len > LIMIT || (kind >= 8 && (!fin || len > 125)) {
+                        return None;
+                    }
+                    if self.buf.len() >= offset + len {
+                        let payload = &self.buf[offset..offset + len];
+                        let mut result = String::new();
+                        match kind {
+                            8 => {
+                                self.write(8, payload);
+                                return None;
+                            }
+                            9 => {
+                                if !self.write(10, payload) {
+                                    return None;
+                                }
+                            }
+                            10 => {}
+                            0 | 1 => {
+                                if (kind == 0) != self.continuing || self.fragments.len() + len > LIMIT {
+                                    return None;
+                                }
+                                self.fragments.extend_from_slice(payload);
+                                self.continuing = !fin;
+                                if fin {
+                                    result = std::str::from_utf8(&self.fragments).ok()?.to_string();
+                                    self.fragments.clear();
+                                }
+                            }
+                            _ => return None,
+                        }
+                        self.shift(offset + len);
+                        self.last = os::ms();
+                        if !self.continuing {
+                            self.start = 0;
+                        }
+                        return Some(result);
+                    }
+                }
+            }
+            if waited {
+                return Some(String::new());
+            }
+            let n = self.read(timeout);
+            if n == -2 {
+                return Some(String::new());
+            }
+            if n <= 0 {
+                return None;
+            }
+            waited = true;
+        }
+    }
+}

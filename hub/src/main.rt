@@ -1,0 +1,138 @@
+#![dialect(Rust)]
+mod admin;
+mod io;
+mod live;
+mod memory;
+mod sql;
+mod web;
+use io::*;
+use std::env;
+
+const VERSION: &str = "0.1.0";
+struct Peer {
+    id: u64,
+    node: String,
+    ip: String,
+    session: String,
+    received: u64,
+    report: u64,
+    ping: u64,
+}
+struct Hub {
+    site: String,
+    www: String,
+    peers: Vec<Peer>,
+    minute: i64,
+    flush: u64,
+    push: u64,
+    zones: String,
+}
+extern "C" fn event(ptr: *mut u8, id: u64, ev: i32) {
+    // All callbacks are synchronous on the thread running next_io.
+    let hub = unsafe { &mut *(ptr as *mut Hub) };
+    match ev {
+        1 => web::http(hub, id),
+        2 => live::incoming(hub, id),
+        3 => {
+            for p in &mut hub.peers {
+                if p.id == id {
+                    p.received = ms();
+                }
+            }
+        }
+        4 => live::closed(hub, id),
+        _ => {}
+    }
+}
+fn die(m: &str) -> ! {
+    eprintln!("monitor-r-hub: {}", m);
+    std::process::exit(2)
+}
+fn main() {
+    let mut bind = "127.0.0.1:28081".to_string();
+    let mut site = String::new();
+    let mut file = String::new();
+    let mut www = "./web".to_string();
+    let mut initial = String::new();
+    let mut args = env::args().skip(1);
+    while let Some(key) = args.next() {
+        if key == "--version" {
+            println!("monitor-r-hub {}", VERSION);
+            return;
+        }
+        let value = args.next().unwrap_or_else(|| die("missing argument"));
+        match key.as_str() {
+            "--db" => file = value,
+            "--site" => site = value,
+            "--listen" => bind = value,
+            "--www" => www = value,
+            "--init-password-file" => initial = value,
+            _ => die(
+                "expected --db FILE --site https://hostname [--listen IP:PORT] [--init-password-file FILE]",
+            ),
+        }
+    }
+    site = site.trim_end_matches('/').to_string();
+    if !site.starts_with("https://")
+        || site.len() < 10
+        || !site[8..]
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b':'))
+    {
+        die("--site must be an https origin");
+    }
+    if file.is_empty() || unsafe { db_open(z(&file).as_ptr()) } == 0 {
+        die("cannot open --db");
+    }
+    if !script(
+        "PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-1024; PRAGMA wal_autocheckpoint=128; PRAGMA journal_size_limit=1048576;",
+    ) || !script(sql::SCHEMA)
+        || !script(sql::RUNTIME)
+        || val("PRAGMA quick_check", &[]) != "ok"
+    {
+        die("database schema or integrity check failed");
+    }
+    if setting("admin_password_hash").is_empty() {
+        let s = std::fs::read_to_string(initial).unwrap_or_default();
+        let secret = s.trim_end_matches('\n').trim_end_matches('\r');
+        if secret.len() < 12
+            || !set(
+                "admin_password_hash",
+                &password(secret).unwrap_or_else(|| die("hash generation failed")),
+            )
+        {
+            die("new database needs --init-password-file with at least 12 characters");
+        }
+    }
+    let zones = admin::zones();
+    if val("SELECT 1 FROM hub_pending LIMIT 1", &[]) == "1" {
+        live::flush();
+    }
+    let mut hub = Hub {
+        site,
+        www,
+        peers: Vec::new(),
+        minute: now() / 60,
+        flush: ms(),
+        push: ms(),
+        zones,
+    };
+    let url = z(&format!("http://{}", bind));
+    if unsafe { start_io(url.as_ptr(), &mut hub as *mut Hub as *mut u8, event) } == 0 {
+        die("listen failed");
+    }
+    eprintln!("monitor-r-hub {} listening on {}", VERSION, bind);
+    while unsafe { next_io(500) } != 0 {
+        live::tick(&mut hub);
+    }
+    live::flush();
+    if !script(
+        "BEGIN IMMEDIATE; DELETE FROM hub_pending; INSERT INTO hub_pending SELECT * FROM reading; COMMIT;",
+    ) {
+        let _ = query("ROLLBACK", &[]);
+        eprintln!("monitor-r-hub: failed to preserve incomplete minute");
+    }
+    unsafe {
+        end_io();
+    }
+}

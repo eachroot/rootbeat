@@ -1,0 +1,471 @@
+"""Exercise the Rattle Hub with real clients, isolated credentials and no remote hosts."""
+
+import base64
+import contextlib
+import http.client
+import json
+import os
+import secrets
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(root / "tests"))
+from integration import qemu, stop  # noqa: E402
+from bench import snapshot  # noqa: E402
+
+site = "https://localhost.test"
+
+
+def frame(sock):
+    def read(n):
+        data = b""
+        while len(data) < n:
+            b = sock.recv(n - len(data))
+            if not b:
+                raise EOFError
+            data += b
+        return data
+
+    a, b = read(2)
+    assert a == 129 and b < 128
+    n = b if b < 126 else int.from_bytes(read(2 if b == 126 else 8), "big")
+    return json.loads(read(n))
+
+
+def run(arch, soak=False):
+    with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as guard:
+        d = Path(tmp)
+        key = secrets.token_hex(18)
+        (d / "seed").write_text(key)
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        listen = f"127.0.0.1:{port}"
+        cmd = ([qemu] if arch == "arm64" else []) + [
+            root / "hub/dist" / ("monitor-r-hub-linux-" + arch),
+            "--site",
+            site,
+            "--listen",
+            listen,
+            "--db",
+            "local.db",
+            "--init-password-file",
+            "seed",
+            "--www",
+            root / ".build/hub/web",
+        ]
+        cookie = ""
+
+        def call(
+            path, method="GET", body=None, code=200, admin=True, headers=None, raw=False
+        ):
+            nonlocal cookie
+            hdr = {
+                "Origin": site,
+                "Sec-Fetch-Site": "same-origin",
+                "Content-Type": "application/json",
+            }
+            if admin and cookie:
+                hdr["Cookie"] = cookie
+            if headers:
+                hdr.update(headers)
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=12)
+            c.request(
+                method,
+                path,
+                json.dumps(body) if body is not None and not raw else body,
+                hdr,
+            )
+            r = c.getresponse()
+            data = r.read()
+            c.close()
+            if code == 200 and (
+                "/monitor-r-linux-" in path or path == "/api/db/backup"
+            ):
+                assert r.getheader("Content-Type") == "application/octet-stream"
+            assert r.status == code, (
+                method,
+                path,
+                r.status,
+                len(data),
+                data[:110] if r.status >= 400 else "",
+            )
+            if r.getheader("Set-Cookie"):
+                assert "Secure" in r.getheader(
+                    "Set-Cookie"
+                ) and "HttpOnly" in r.getheader("Set-Cookie")
+                cookie = r.getheader("Set-Cookie").split(";")[0]
+            return data if raw or code >= 400 or not data else json.loads(data)
+
+        def start():
+            p = subprocess.Popen(cmd, cwd=d)
+            guard.callback(stop, p)
+            for _ in range(160):
+                assert p.poll() is None
+                try:
+                    if call("/healthz")["ok"]:
+                        return p
+                except OSError:
+                    time.sleep(0.1)
+            raise RuntimeError("startup timeout")
+
+        def client(name, exe):
+            nid = call(
+                "/api/nodes",
+                "POST",
+                {"name": name, "public": False, "remark": "secret-only"},
+            )["id"]
+            token = call(f"/api/nodes/{nid}/token")["token"]
+            p = subprocess.Popen(
+                [exe],
+                env=dict(
+                    os.environ, MONITOR_SERVER="http://" + listen, MONITOR_TOKEN=token
+                ),
+                cwd=d,
+                stderr=subprocess.DEVNULL,
+            )
+            guard.callback(stop, p)
+            return nid, token, p
+
+        def nodes(admin=True):
+            return call("/api/nodes", admin=admin)["nodes"]
+
+        def wait_for_metrics():
+            for _ in range(65):
+                time.sleep(0.25)
+                state = nodes()
+                if len(state) == 2 and all(
+                    n["online"] and n["metrics"] and n.get("interval") == 1
+                    for n in state
+                ):
+                    for n in state:
+                        m = n["metrics"]
+                        assert (
+                            m["mem_total"] > 0
+                            and m["disk_total"] > 0
+                            and len(m["load"]) == 3
+                            and m["uptime"] > 0
+                            and n["last_seen_ago"] <= 4
+                        )
+                        assert "token" not in n and "boot_id" not in m
+                    print(
+                        "PASS",
+                        arch,
+                        "two Agent types online",
+                        [(n["agent_version"], n["interval"]) for n in state],
+                    )
+                    return
+            raise AssertionError(
+                [
+                    (n["agent_version"], n["online"], n["interval"], bool(n["metrics"]))
+                    for n in nodes()
+                ]
+            )
+
+        hub = start()
+        webroot = root / ".build/hub/web"
+        for url, file in [
+            ("/", "index.html"),
+            ("/admin/nodes", "admin/index.html"),
+            ("/install.sh", "rattle/install.sh"),
+            ("/rattle/install.sh", "rattle/install.sh"),
+        ]:
+            assert call(url, raw=True) == (webroot / file).read_bytes(), url
+        for f in list((webroot / "admin/rattle/assets").glob("*.js")) + list(
+            (webroot / "rattle/v0.1.1").glob("monitor-r-linux-*")
+        ):
+            url = "/" + str(f.relative_to(webroot))
+            assert call(url, raw=True) == f.read_bytes(), url
+        call("/assets/../local.db", code=404)
+        print("PASS standalone admin, public frontend and agent downloads")
+        assert not call("/api/me")["authed"]
+        call("/api/settings", code=401)
+        call(
+            "/api/auth/login",
+            "POST",
+            {"password": key},
+            code=403,
+            headers={"Origin": "https://example.invalid"},
+        )
+        call("/api/auth/login", "POST", {"password": "wrong"}, code=401)
+        assert call("/api/auth/login", "POST", {"password": key})["ok"]
+        assert call("/api/me")["authed"]
+        assert call("/api/sessions")[0]["current"]
+        assert call("/api/events") == []
+        assert call("/api/version")["implementation"] == "Rattle"
+        assert call("/api/themes")["themes"][0]["selected"]
+        assert [t["short"] for t in call("/api/themes")["themes"]] == [
+            "default",
+            "emerald",
+        ]
+        call("/api/settings", "PUT", {"theme": "../data"}, code=400)
+        call("/api/settings", "PUT", {"theme": "emerald"}, code=401, admin=False)
+        call("/api/settings", "PUT", {"theme": "emerald"})
+        assert call("/api/settings")["theme"] == "emerald"
+        assert [t["selected"] for t in call("/api/themes")["themes"]] == [False, True]
+        assert call("/", raw=True) == (webroot / "emerald/index.html").read_bytes()
+        assert (
+            call("/admin/nodes", raw=True)
+            == (webroot / "admin/index.html").read_bytes()
+        )
+        for path in [
+            "/favicon.svg",
+            "/favicon.ico",
+            "/apple-touch-icon.png",
+            "/assets/index-DhCxQgrt.js",
+            "/assets/index-QARjubKr.css",
+        ]:
+            assert (
+                call(path, raw=True) == (webroot / "emerald" / path[1:]).read_bytes()
+            ), path
+        assert (
+            call("/rattle/install.sh", raw=True)
+            == (webroot / "rattle/install.sh").read_bytes()
+        )
+        call("/api/themes/emerald/config", "PUT", {"earthViewMode": "cards"})
+        assert call("/api/themes/emerald/config", admin=False) == {
+            "earthViewMode": "cards"
+        }
+        assert call("/api/themes/default/config", admin=False) == {}
+        call("/api/settings", "PUT", {"theme": "default"})
+        assert call("/", raw=True) == (webroot / "index.html").read_bytes()
+        print("PASS Emerald assets, settings, isolation and theme switching")
+        assert call("/api/settings")["retention_days"] == "30"
+        print("PASS", arch, "auth, sessions, origin, settings, theme")
+        r, t, p = client("rattle", root / "dist/monitor-r-linux-amd64")
+        a, other, old = client(
+            "official", root / ".tools/monitor-agent-x86_64-unknown-linux-musl"
+        )
+        assert nodes(False) == []
+        call(f"/api/nodes/{r}/metrics", code=401, admin=False)
+        call(f"/api/nodes/{r}/token", code=401, admin=False)
+        assert (
+            call(
+                "/api/agent/register",
+                "POST",
+                b"",
+                admin=False,
+                headers={"X-Node-Token": t},
+                raw=True,
+            ).decode()
+            == t
+        )
+        call("/api/agent/register", "POST", b"", admin=False, code=403, raw=True)
+        wait_for_metrics()
+        call(
+            f"/api/nodes/{r}", "PUT", {"public": True, "group": "servers", "price": 2.0}
+        )
+        public = nodes(False)
+        assert len(public) == 1 and public[0]["name"] == "rattle"
+        assert set(public[0]).isdisjoint(
+            {
+                "addresses",
+                "ip",
+                "hostname",
+                "remark",
+                "ipv4",
+                "ipv6",
+                "token",
+                "notify",
+                "interval",
+            }
+        )
+        assert "iface" not in public[0]["metrics"]
+        assert "secret-only" not in json.dumps(public)
+        call("/api/nodes/batch", "PUT", {"ids": [r, a], "patch": {"group": "test"}})
+        call("/api/nodes/order", "PUT", {"ids": [a, r]})
+        assert nodes()[0]["id"] == a and nodes()[1]["group"] == "test"
+        call("/api/nodes/order", "PUT", {"ids": [r, r]}, code=400)
+        call(f"/api/nodes/{r}", "PUT", {"traffic_base": 5}, code=400)
+        call(f"/api/nodes/{r}/traffic", "PUT", {"total_rx": 999})
+        assert nodes()[1]["total_rx"] >= 999
+        print("PASS privacy, editing, transaction rollback and sorting")
+        task = call(
+            "/api/ping-tasks",
+            "POST",
+            {"target": listen, "nodes": [r, a], "interval": 5, "name": "local"},
+        )["id"]
+        assert call("/api/ping-tasks")["tasks"][0]["id"] == task
+        sk = socket.create_connection(("127.0.0.1", port), timeout=6)
+        guard.callback(sk.close)
+        nonce = base64.b64encode(os.urandom(16)).decode()
+        sk.sendall(
+            f"GET /api/ws HTTP/1.1\r\nHost: {listen}\r\nOrigin: {site}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\nCookie: {cookie}\r\n\r\n".encode()
+        )
+        head = b""
+        while b"\r\n\r\n" not in head:
+            chunk = sk.recv(1)
+            assert chunk
+            head += chunk
+        assert b"101 " in head
+        first = frame(sk)
+        assert first["admin"] and len(first["nodes"]) == 2
+        assert frame(sk)["admin"]
+        third = frame(sk)
+        assert (
+            third["nodes"][0]["metrics"]["uptime"]
+            > first["nodes"][0]["metrics"]["uptime"]
+        )
+        sk.close()
+        print("PASS WebSocket browser push")
+        if soak:
+            print("Sampling native Hub for 65s")
+            before = snapshot(hub.pid)
+            time.sleep(65)
+            after = snapshot(hub.pid)
+            print(
+                "Native stats",
+                before["rss"],
+                after["rss"],
+                "KiB, CPU",
+                round((after["cpu_ns"] - before["cpu_ns"]) / 650000000, 4),
+                "%",
+            )
+        for node in (r, a):
+            hist = call(f"/api/nodes/{node}/metrics?hours=1&points=60")
+            assert (
+                hist["ping"]
+                and hist["probes"][str(task)] == "local"
+                and hist["ping"][0]["latency"] >= 0
+            )
+            if soak:
+                assert hist["metrics"] and hist["metrics"][0]["minutes"] >= 1
+        print("PASS real TCP latency history", "and minute history" if soak else "")
+        # Known samples in a local database exercise long-window folding without a week-long wait.
+        old = (int(time.time()) // 3600 - 192) * 3600
+        with sqlite3.connect(d / "local.db") as c:
+            for i, value in enumerate((2, 8)):
+                c.execute(
+                    "INSERT INTO metric VALUES(?,?,?,40,0,20,5,9,3,4,5,10,11,?)",
+                    (r, old + i * 60, value, value + 1),
+                )
+            for i, value in enumerate((-1, 6, 11)):
+                c.execute(
+                    "INSERT INTO ping_record VALUES(?,?,?,?)",
+                    (r, task, old + i * 60, value),
+                )
+        call("/api/db/vacuum", "POST", {})
+        counts = call("/api/db")["rows"]
+        assert counts["metric_hour"] == 1 and counts["ping_hour"] == 1
+        long = call(f"/api/nodes/{r}/metrics?hours=240&points=240")
+        hour = long["metrics"][0]
+        assert (
+            hour["ts"] == old
+            and hour["cpu"] == 5
+            and hour["cpu_max"] == 9
+            and hour["minutes"] == 2
+        )
+        probe = long["ping"][0]
+        assert (
+            probe["ts"] == old
+            and probe["latency"] == 8
+            and probe["band"] == [6, 11]
+            and probe["loss"] == 34
+        )
+        print("PASS hourly retention, means, peaks, latency median and loss")
+        call(f"/api/nodes/{a}/ping-tasks", "PUT", {"tasks": [], "base": [task]})
+        assert call("/api/ping-tasks")["tasks"][0]["nodes"] == [r]
+        call(f"/api/ping-tasks/{task}", "DELETE")
+        assert not call("/api/ping-tasks")["tasks"]
+        k = call("/api/register-window", "POST")["register_key"]
+        registration = {"Authorization": "Bearer " + k}
+        batch = call(
+            "/api/agent/register",
+            "POST",
+            b"machine",
+            admin=False,
+            headers=registration,
+            raw=True,
+        )
+        assert len(batch) == 64
+        call("/api/register-window", "DELETE")
+        assert (
+            call(
+                "/api/agent/register",
+                "POST",
+                b"",
+                admin=False,
+                headers={"X-Node-Token": batch.decode()},
+                raw=True,
+            )
+            == batch
+        )
+        assert len(nodes()) == 3 and len(nodes(False)) == 1
+        call(
+            "/api/nodes/"
+            + str(next(n["id"] for n in nodes() if n["name"] == "machine")),
+            "DELETE",
+        )
+        assert len(nodes()) == 2
+        assert call("/api/db")["rows"]["node"] == 2
+        data = call("/api/db/backup", raw=True)
+        assert data.startswith(b"SQLite format 3")
+        (d / "backup.db").write_bytes(data)
+        with sqlite3.connect(d / "backup.db") as c:
+            assert c.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+            assert c.execute("select count(*) from node").fetchone()[0] == 2
+        print("PASS probe reassignment, enrollment, deletion and SQLite backup")
+        call(
+            "/api/settings",
+            "PUT",
+            {
+                "retention_days": "10",
+                "public_page": "off",
+                "site_name": "example",
+                "timezone": "UTC",
+            },
+        )
+        call("/api/nodes", admin=False, code=401)
+        call("/api/themes/emerald/config", admin=False, code=401)
+        stop(hub)
+        with sqlite3.connect(d / "local.db") as c:
+            assert (
+                c.execute(
+                    "SELECT count(*) FROM (SELECT node_id FROM metric UNION SELECT id FROM hub_pending)"
+                ).fetchone()[0]
+                == 2
+            )
+            cut = int(time.time()) // 60 * 60 - 600
+            c.execute(
+                "INSERT INTO metric VALUES(?,?,12,4,0,20,5,9,3,4,5,10,11,12)", (r, cut)
+            )
+            c.execute(
+                "INSERT INTO hub_pending VALUES(?,?,18,4,0,20,5,9,3,4,5)", (r, cut + 31)
+            )
+        (d / "seed").unlink()
+        hub = start()
+        assert call("/api/me")["authed"] and call("/api/me")["history_days"] == 10
+        with sqlite3.connect(d / "local.db") as c:
+            rows = c.execute(
+                "SELECT ts,cpu FROM metric WHERE node_id=? AND ts BETWEEN ? AND ? ORDER BY ts",
+                (r, cut, cut + 60),
+            ).fetchall()
+            assert rows == [(cut, 12), (cut + 60, 18)]
+        print("PASS upstream minute boundary and recovery of incomplete samples")
+        wait_for_metrics()
+        token2 = call(f"/api/nodes/{r}/token", "POST")["token"]
+        assert token2 != t
+        call(
+            "/api/agent/register",
+            "POST",
+            b"",
+            admin=False,
+            headers={"X-Node-Token": t},
+            code=403,
+            raw=True,
+        )
+        time.sleep(0.5)
+        assert not next(n for n in nodes() if n["id"] == r)["online"]
+        call("/api/auth/logout", "POST", {})
+        assert not call("/api/me")["authed"]
+        print("PASS", arch, "restart, client reconnect, credential rotation and logout")
+
+
+if __name__ == "__main__":
+    run(sys.argv[1], "--soak" in sys.argv)

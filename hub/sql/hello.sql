@@ -1,0 +1,15 @@
+UPDATE node SET
+ hostname=substr(coalesce(?2->>'hostname',''),1,255),
+ os=substr(coalesce(?2->>'os',''),1,192),
+ kernel=substr(coalesce(?2->>'kernel',''),1,192),
+ arch=substr(coalesce(?2->>'arch',''),1,40),
+ virt=substr(coalesce(?2->>'virt',''),1,64),
+ cpu_name=substr(coalesce(?2->>'cpu_name',''),1,192),
+ cpu_cores=max(0,cast(coalesce(?2->>'cpu_cores',0) as integer)),
+ mem_total=max(0,cast(coalesce(?2->>'mem_total',0) as integer)),
+ swap_total=max(0,cast(coalesce(?2->>'swap_total',0) as integer)),
+ disk_total=max(0,cast(coalesce(?2->>'disk_total',0) as integer)),
+ agent_version=substr(coalesce(?2->>'agent_version',''),1,64),
+ ipv4=substr(coalesce(?2->>'ipv4',''),1,45),
+ ipv6=substr(coalesce(?2->>'ipv6',''),1,45),
+ ip=?3 WHERE id=?1

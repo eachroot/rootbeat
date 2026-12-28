@@ -1,0 +1,172 @@
+#![dialect(Rust)]
+use crate::{os, ws};
+use std::thread;
+
+// Extract one complete JSON value, without following object-like text inside strings.
+// Only literal method names, numerical ids, and plain ASCII host:port are actionable.
+fn take<'a>(s: &mut &'a str) -> Option<&'a str> {
+    let text = s.trim_start();
+    let mut depth = 0usize;
+    let mut string = false;
+    let mut escaped = false;
+    let mut end = 0;
+    for (i, b) in text.bytes().enumerate() {
+        if string {
+            if escaped {
+                escaped = false;
+            } else if b == b'\\' {
+                escaped = true;
+            } else if b == b'"' {
+                string = false;
+            }
+        } else {
+            match b {
+                b'"' => string = true,
+                b'{' | b'[' => {
+                    depth += 1;
+                    if depth > 8 {
+                        return None;
+                    }
+                }
+                b'}' | b']' => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                b',' | b':' if depth == 0 => break,
+                _ => {}
+            }
+        }
+        end = i + 1;
+    }
+    if string || depth != 0 || end == 0 {
+        return None;
+    }
+    *s = &text[end..];
+    Some(text[..end].trim_end())
+}
+fn value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
+    let mut s = text.trim().strip_prefix('{')?.strip_suffix('}')?.trim();
+    loop {
+        let k = take(&mut s)?.strip_prefix('"')?.strip_suffix('"')?;
+        s = s.strip_prefix(':')?;
+        let val = take(&mut s)?;
+        if k == key {
+            return Some(val);
+        }
+        s = s.strip_prefix(',')?;
+    }
+}
+struct Probe {
+    id: u64,
+    addr: String,
+    period: u64,
+    next: u64,
+    job: Option<thread::JoinHandle<i32>>,
+}
+pub struct Tasks {
+    items: Vec<Probe>,
+    pub sticky: bool,
+}
+impl Tasks {
+    pub fn new() -> Tasks {
+        Tasks {
+            items: Vec::new(),
+            sticky: false,
+        }
+    }
+    pub fn update(&mut self, text: &str) -> Option<()> {
+        let method = value(text, "method")?;
+        let params = value(text, "params")?;
+        if method == "\"capabilities\"" {
+            let allowed = value(params, "sticky")?;
+            self.sticky = [
+                "\"boot_id\"",
+                "\"iface\"",
+                "\"mem_total\"",
+                "\"swap_total\"",
+                "\"disk_total\"",
+            ]
+            .iter()
+            .all(|v| allowed.contains(*v));
+            return Some(());
+        }
+        if method != "\"ping.tasks\"" {
+            return None;
+        }
+        let mut s = params.strip_prefix('[')?.strip_suffix(']')?.trim();
+        let mut next: Vec<Probe> = Vec::new();
+        while !s.is_empty() {
+            if next.len() >= 64 {
+                return None;
+            }
+            let v = take(&mut s)?;
+            let id = value(v, "id")?.parse::<u64>().ok()?;
+            let addr = value(v, "target")?
+                .strip_prefix('"')?
+                .strip_suffix('"')?
+                .to_string();
+            let period = value(v, "interval")?.parse::<u64>().ok()?.max(5).min(3600) * 1000;
+            if id == 0
+                || id > i64::MAX as u64
+                || ws::host_port(&addr, 0).is_none()
+                || next.iter().any(|x| x.id == id)
+            {
+                return None;
+            }
+            next.push(Probe {
+                id,
+                addr,
+                period,
+                next: 0,
+                job: None,
+            });
+            if s.is_empty() {
+                break;
+            }
+            s = s.strip_prefix(',')?.trim_start();
+        }
+        for p in &mut next {
+            for old in &mut self.items {
+                if p.id == old.id && p.addr == old.addr && p.period == old.period {
+                    p.next = old.next;
+                    p.job = old.job.take();
+                    break;
+                }
+            }
+        }
+        self.items = next;
+        Some(())
+    }
+    // No polling or extra worker exists when the panel has assigned no probes.
+    pub fn tick(&mut self, sock: &ws::Socket, now: u64, mut until: u64) -> Option<u64> {
+        for p in &mut self.items {
+            if p.job.as_ref().is_some_and(|j| j.is_finished()) {
+                let ms = p.job.take()?.join().ok()?;
+                if ms >= -1
+                    && !sock.text(&format!(
+                        "{{\"method\":\"ping.result\",\"params\":{{\"task_id\":{},\"latency_ms\":{}}}}}",
+                        p.id, ms
+                    ))
+                {
+                    return None;
+                }
+            }
+            if p.next <= now && p.job.is_none() {
+                p.next = now + p.period;
+                let (host, port) = ws::host_port(&p.addr, 0)?;
+                p.job = thread::Builder::new()
+                    .stack_size(256 * 1024)
+                    .spawn(move || {
+                        let h = os::z(&host);
+                        let service = os::z(&port);
+                        unsafe { os::tcp_latency(h.as_ptr(), service.as_ptr()) }
+                    })
+                    .ok();
+            }
+            until = until.min(if p.job.is_some() { now + 50 } else { p.next });
+        }
+        Some(until)
+    }
+}

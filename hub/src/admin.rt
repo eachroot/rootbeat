@@ -1,0 +1,371 @@
+#![dialect(Rust)]
+use crate::{Hub, VERSION, io::*, live, sql, web};
+
+pub fn zones() -> String {
+    let mut v = "[\"UTC\"".to_string();
+    let tab = std::fs::read_to_string("/usr/share/zoneinfo/zone.tab").unwrap_or_default();
+    for row in tab.lines() {
+        if !row.starts_with('#') {
+            if let Some(name) = row.split('\t').nth(2) {
+                if name
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'/' | b'-' | b'_' | b'+'))
+                {
+                    v.push_str(&format!(",\"{}\"", name));
+                }
+            }
+        }
+    }
+    v.push(']');
+    v
+}
+fn exec(q: &str, a: &[&str]) -> bool {
+    query(q, a).is_some()
+}
+fn begin() -> bool {
+    exec("BEGIN IMMEDIATE", &[])
+}
+fn finish(good: bool) -> bool {
+    if good && exec("COMMIT", &[]) {
+        true
+    } else {
+        let _ = exec("ROLLBACK", &[]);
+        false
+    }
+}
+fn saved(good: bool) {
+    if good {
+        ok();
+    } else {
+        error(400, "无法保存，请检查输入或刷新后再试");
+    }
+}
+fn next_id(ping: bool) -> String {
+    let (table, key) = if ping {
+        ("ping_task", "ping_task_id_issued")
+    } else {
+        ("node", "node_id_issued")
+    };
+    let id = val(
+        &format!(
+            "SELECT max(coalesce(max(id),0),cast(coalesce((SELECT value FROM setting WHERE key=?1),0) AS integer))+1 FROM {}",
+            table
+        ),
+        &[key],
+    );
+    if !id.is_empty() && set(key, &id) {
+        id
+    } else {
+        String::new()
+    }
+}
+fn patch(ids: &str, b: &str) -> bool {
+    web::is_object(b) && exec(sql::UPDATE_NODE, &[ids, b]) && val(sql::CHECK_NODES, &[]) == "1"
+}
+pub fn create(b: &str) -> Option<(String, String)> {
+    if !web::is_object(b) {
+        return None;
+    }
+    let token = hex(None)?;
+    if !begin() {
+        return None;
+    }
+    let id = next_id(false);
+    let name = field(b, "name");
+    let title = if name.trim().is_empty() {
+        format!("节点 {}", id)
+    } else {
+        name.trim().to_string()
+    };
+    let mut good = !id.is_empty()
+        && exec(
+            "INSERT INTO node(id,name,token,sort,public,created_at) VALUES(?1,?2,?3,coalesce((SELECT max(sort)+1 FROM node),0),0,unixepoch())",
+            &[&id, &title, &token],
+        );
+    if good {
+        let request = val("SELECT json_set(?1,'$.name',?2)", &[b, &title]);
+        good = patch(&format!("[{}]", id), &request)
+            && exec("INSERT INTO traffic(node_id) VALUES(?1)", &[&id])
+            && exec(
+                "INSERT INTO tally SELECT * FROM traffic WHERE node_id=?1",
+                &[&id],
+            )
+            && exec(
+                "INSERT INTO ping_node SELECT id,?1 FROM ping_task WHERE auto_join=1",
+                &[&id],
+            )
+            && val(
+                "SELECT count(*)<=64 FROM ping_node WHERE node_id=?1",
+                &[&id],
+            ) == "1";
+    }
+    if !finish(good) {
+        return None;
+    }
+    Some((id, token))
+}
+fn order(table: &str, b: &str) -> bool {
+    let ids = field(b, "ids");
+    if !ids.starts_with('[') {
+        return false;
+    }
+    let check = format!(
+        "SELECT count(*)=json_array_length(?1) AND count(*)=(SELECT count(*) FROM {}) AND count(distinct id)=count(*) FROM {} JOIN json_each(?1) x ON x.value={}.id WHERE x.type='integer'",
+        table, table, table
+    );
+    let check = check.replace("distinct id", &format!("distinct {}.id", table));
+    val(&check, &[&ids]) == "1"
+        && exec(
+            &format!(
+                "UPDATE {} AS t SET sort=(SELECT key FROM json_each(?1) WHERE value=t.id)",
+                table
+            ),
+            &[&ids],
+        )
+}
+fn assign(id: &str, ids: &str, base: &str, by_task: bool) -> bool {
+    let (item, link) = if by_task {
+        ("task_id", "node_id")
+    } else {
+        ("node_id", "task_id")
+    };
+    if !ids.starts_with('[') || val("SELECT json_valid(?1)", &[ids]) != "1" {
+        return false;
+    }
+    let scope = if base.starts_with('[') {
+        "AND {LINK} IN (SELECT value FROM json_each(?3))"
+    } else {
+        "AND ?3 IS NOT NULL"
+    };
+    let sql = format!(
+        "DELETE FROM ping_node WHERE {}=?1 AND {} NOT IN (SELECT value FROM json_each(?2)) {}",
+        item,
+        link,
+        scope.replace("{LINK}", link)
+    );
+    exec(&sql, &[id, ids, base])
+        && exec(
+            &format!(
+                "INSERT OR IGNORE INTO ping_node({},{}) SELECT ?1,value FROM json_each(?2) WHERE type='integer'",
+                item, link
+            ),
+            &[id, ids],
+        )
+        && val(
+            "SELECT NOT EXISTS (SELECT 1 FROM ping_node GROUP BY node_id HAVING count(*)>64)",
+            &[],
+        ) == "1"
+}
+fn task(b: &str) -> Option<String> {
+    let name = field(b, "name");
+    let target = field(b, "target");
+    let name = name.trim();
+    let target = target.trim();
+    let (host, port) = target.rsplit_once(':')?;
+    let interval = field(b, "interval");
+    let gap = interval.parse::<u64>().ok()?;
+    if name.is_empty()
+        || name.chars().count() > 64
+        || target.len() > 260
+        || host.is_empty()
+        || !host.bytes().all(|c| {
+            c.is_ascii_alphanumeric() || matches!(c, b'.' | b'-' | b'_' | b':' | b'[' | b']')
+        })
+        || (host.contains(':') && !(host.starts_with('[') && host.ends_with(']')))
+        || port.parse::<u16>().unwrap_or(0) == 0
+        || gap < 5
+        || gap > 3600
+    {
+        return None;
+    }
+    let mut id = field(b, "id");
+    if !begin() {
+        return None;
+    }
+    let fresh = id.is_empty() || id == "0";
+    if fresh {
+        id = next_id(true);
+    }
+    let ready =
+        !id.is_empty() && (fresh || val("SELECT 1 FROM ping_task WHERE id=?1", &[&id]) == "1");
+    let good=ready && exec("INSERT INTO ping_task(id,name,target,interval,auto_join,sort)
+        VALUES(?1,?2,?3,?4,iif(?5->>'auto_join',1,0),coalesce((SELECT max(sort)+1 FROM ping_task),0))
+        ON CONFLICT(id) DO UPDATE SET name=excluded.name,target=excluded.target,interval=excluded.interval,auto_join=excluded.auto_join",
+        &[&id,name,target,&interval,b]) && assign(&id,&field(b,"nodes"),&field(b,"base"),true);
+    if finish(good) { Some(id) } else { None }
+}
+fn update_settings(b: &str, hash: &str) -> bool {
+    if !web::is_object(b)
+        || val(
+            "SELECT count(*) FROM json_each(?1) WHERE type!='text' OR key NOT IN ('site_name','retention_days','timezone','public_page','origin_cdn_only','github_proxy','update_notice','admin_password','theme','favicon','touch_icon')",
+            &[b],
+        ) != "0"
+    {
+        return false;
+    }
+    if val("SELECT count(*) FROM json_each(?1) WHERE (key='site_name' AND length(value)>100)
+        OR (key='timezone' AND zone_seconds(value,unixepoch()) IS NULL)
+        OR (key IN ('public_page','update_notice','origin_cdn_only') AND value NOT IN ('on','off'))
+        OR (key='theme' AND value NOT IN ('default','emerald')) OR (key='github_proxy' AND value!='')
+        OR (key='origin_cdn_only' AND value!='off')
+        OR (key IN ('favicon','touch_icon') AND value!='' AND (length(value)>29000 OR
+          (value NOT GLOB 'data:image/png;base64,*' AND value NOT GLOB 'data:image/jpeg;base64,*')))
+        OR (key='retention_days' AND (value GLOB '*[^0-9]*' OR cast(value as integer) NOT BETWEEN 1 AND 365))
+        OR (key='admin_password' AND length(value)<12)",&[b])!="0"{return false;}
+    let secret = field(b, "admin_password");
+    if !begin() {
+        return false;
+    }
+    let mut good = exec(
+        "INSERT OR REPLACE INTO setting(key,value) SELECT key,value FROM json_each(?1) WHERE key!='admin_password'",
+        &[b],
+    );
+    if good && !secret.is_empty() {
+        if let Some(encoded) = password(&secret) {
+            good = set("admin_password_hash", &encoded)
+                && exec("DELETE FROM session WHERE token_hash!=?1", &[hash]);
+        } else {
+            good = false;
+        }
+    }
+    finish(good)
+}
+pub fn prune() -> i64 {
+    if web::days() > 7 && !script(sql::HOURLY) {
+        let _ = query("ROLLBACK", &[]);
+        eprintln!("monitor-r-hub: hourly rollup failed");
+        return 0;
+    }
+    let until = (now() - web::days() * 86400).to_string();
+    let mut total = 0;
+    let _ = query("DELETE FROM hub_event WHERE at<?1", &[&until]);
+    for table in ["metric", "metric_hour", "ping_record", "ping_hour"] {
+        if exec(&format!("DELETE FROM {} WHERE ts<?1", table), &[&until]) {
+            total += val("SELECT changes()", &[]).parse::<i64>().unwrap_or(0);
+        }
+    }
+    total
+}
+fn stats() {
+    let path = val(
+        "SELECT file FROM pragma_database_list WHERE name='main'",
+        &[],
+    );
+    let bytes = |s: &str| {
+        std::fs::metadata(s)
+            .map(|m| m.len())
+            .unwrap_or(0)
+            .to_string()
+    };
+    json(&val("SELECT json_object('path',?1,'size',cast(?2 as integer),'wal',cast(?3 as integer),'retention',cast(?4 as integer),
+     'free',(SELECT page_size FROM pragma_page_size)*(SELECT freelist_count FROM pragma_freelist_count),
+     'oldest_ago',unixepoch()-(SELECT min(t) FROM (SELECT min(ts) t FROM metric UNION ALL SELECT min(ts) FROM ping_record UNION ALL SELECT min(ts) FROM metric_hour UNION ALL SELECT min(ts) FROM ping_hour)),
+     'rows',json_object('node',(SELECT count(*) FROM node),'metric',(SELECT count(*) FROM metric),
+       'traffic',(SELECT count(*) FROM traffic),'ping_record',(SELECT count(*) FROM ping_record),
+       'ping_node',(SELECT count(*) FROM ping_node),'ping_task',(SELECT count(*) FROM ping_task),
+       'metric_hour',(SELECT count(*) FROM metric_hour),'ping_hour',(SELECT count(*) FROM ping_hour),
+       'setting',(SELECT count(*) FROM setting),'session',(SELECT count(*) FROM session)))",
+       &[&path,&bytes(&path),&bytes(&format!("{}-wal",path)),&web::days().to_string()]));
+}
+fn node(h: &mut Hub, tail: &str, m: &str, b: &str) {
+    let (id, op) = tail.split_once('/').unwrap_or((tail, ""));
+    if id.parse::<u64>().unwrap_or(0).to_string() != id
+        || id == "0"
+        || val("SELECT 1 FROM node WHERE id=?1", &[id]) != "1"
+    {
+        return error(404, "节点不存在");
+    }
+    match (m, op) {
+        ("GET", "token") => json(&val(
+            "SELECT json_object('token',token) FROM node WHERE id=?1",
+            &[id],
+        )),
+        ("POST", "token") => {
+            let Some(key) = hex(None) else {
+                return error(500, "entropy unavailable");
+            };
+            if !exec("UPDATE node SET token=?1 WHERE id=?2", &[&key, id]) {
+                return error(500, "写入失败");
+            }
+            live::kick(h, id);
+            json(&format!("{{\"token\":\"{}\"}}", key));
+        }
+        ("PUT", "") => saved(begin() && finish(patch(&format!("[{}]", id), b))),
+        ("PUT", "ping-tasks") => {
+            let good = begin() && finish(assign(id, &field(b, "tasks"), &field(b, "base"), false));
+            if good {
+                live::refresh(h);
+            }
+            saved(good);
+        }
+        ("PUT", "traffic") => {
+            let good=begin() && finish(exec("UPDATE tally SET total_rx=coalesce(?2->>'total_rx',total_rx),total_tx=coalesce(?2->>'total_tx',total_tx),
+                month_rx=coalesce(?2->>'month_rx',month_rx),month_tx=coalesce(?2->>'month_tx',month_tx) WHERE node_id=?1",&[id,b]) &&
+                val("SELECT min(total_rx,total_tx,month_rx,month_tx)>=0 AND typeof(total_rx)='integer' AND typeof(total_tx)='integer' AND typeof(month_rx)='integer' AND typeof(month_tx)='integer' FROM tally WHERE node_id=?1",&[id])=="1" &&
+                exec("UPDATE traffic SET (total_rx,total_tx,month_rx,month_tx)=(SELECT total_rx,total_tx,month_rx,month_tx FROM tally WHERE node_id=?1) WHERE node_id=?1",&[id]));
+            saved(good);
+        }
+        ("DELETE", "") => {
+            let good = begin()
+                && finish(
+                    exec("DELETE FROM node WHERE id=?1", &[id])
+                        && exec("DELETE FROM ping_record WHERE node_id=?1", &[id])
+                        && exec("DELETE FROM reading WHERE id=?1", &[id])
+                        && exec("DELETE FROM tally WHERE node_id=?1", &[id]),
+                );
+            if good {
+                live::kick(h, id);
+            }
+            saved(good);
+        }
+        _ => error(404, "没有这个接口"),
+    }
+}
+pub fn route(h: &mut Hub, p: &str, m: &str, b: &str, hash: &str, ip: &str) {
+    match (m,p){
+        ("GET","/api/events")=>json(&val("SELECT json_group_array(json_object('id',e.seq,'node',n.name,'at',e.at,'kind',e.kind) ORDER BY e.seq DESC) FROM (SELECT * FROM hub_event ORDER BY seq DESC LIMIT 200) e JOIN node n ON n.id=e.node_id",&[])),
+        ("GET","/api/version")=>json(&format!("{{\"hub\":\"{}\",\"hub_latest\":\"{}\",\"agent_latest\":\"monitor-r/0.1.1\",\"implementation\":\"Rattle\",\"notice\":{}}}",VERSION,VERSION,setting("update_notice")!="off")),
+        ("GET","/api/settings")=>json(&val(sql::SETTINGS,&[&web::days().to_string(),&h.zones,ip])),
+        ("PUT","/api/settings")=>saved(update_settings(b,hash)),
+        ("GET","/api/sessions")=>json(&val("SELECT json_group_array(json_object('id',token_hash,'current',json(iif(token_hash=?1,'true','false')),'created_at',expires_at-1209600)) FROM session WHERE expires_at>unixepoch()",&[hash])),
+        ("DELETE",k) if k.starts_with("/api/sessions/")=>saved(exec("DELETE FROM session WHERE token_hash=?1",&[&k[14..]])),
+        ("POST","/api/register-window")=>{
+            let Some(key)=hex(None) else{return error(500,"entropy unavailable");};
+            if begin() && finish(set("register_key",&key) && set("register_until",&(now()+3600).to_string())){
+                json(&format!("{{\"register_key\":\"{}\",\"register_left\":3600}}",key));
+            }else{error(500,"写入失败");}
+        }
+        ("DELETE","/api/register-window")=>saved(exec("DELETE FROM setting WHERE key IN ('register_key','register_until')",&[])),
+        ("POST","/api/nodes")=>{
+            if let Some((id,_))=create(b){json(&format!("{{\"id\":{}}}",id));}else{error(400,"节点设置无效");}
+        }
+        ("PUT","/api/nodes/order")=>saved(order("node",b)),
+        ("PUT","/api/nodes/batch")=>saved(begin() && finish(patch(&field(b,"ids"),&field(b,"patch")))),
+        (_,k) if k.starts_with("/api/nodes/")=>node(h,&k[11..],m,b),
+        ("GET","/api/ping-tasks")=>json(&val("SELECT json_object('tasks',json_group_array(json_object('id',p.id,'name',p.name,'target',p.target,'interval',p.interval,
+             'nodes',json((SELECT json_group_array(node_id) FROM ping_node WHERE task_id=p.id)),'auto_join',json(iif(p.auto_join,'true','false')))))
+             FROM (SELECT * FROM ping_task ORDER BY sort,id) p",&[])),
+        ("POST","/api/ping-tasks")=>{
+            if let Some(id)=task(b){live::refresh(h);json(&format!("{{\"id\":{}}}",id));}else{error(400,"任务参数有误，请检查地址、端口和间隔");}
+        }
+        ("PUT","/api/ping-tasks/order")=>{saved(order("ping_task",b));live::refresh(h);}
+        ("DELETE",k) if k.starts_with("/api/ping-tasks/")=>{
+            let id=&k[16..];
+            let good=begin() && finish(exec("DELETE FROM ping_task WHERE id=?1",&[id]) && exec("DELETE FROM ping_record WHERE task_id=?1",&[id]));
+            if good{live::refresh(h);}saved(good);
+        }
+        ("GET","/api/db")=>stats(),
+        ("GET","/api/db/backup")=>{live::flush();if unsafe{backup_db()}==0 {error(500,"备份失败");}}
+        ("POST","/api/db/vacuum")=>{
+            let n=prune();
+            let size=val("SELECT page_size*freelist_count FROM pragma_page_size,pragma_freelist_count",&[]).parse::<i64>().unwrap_or(0);
+            if script("VACUUM;"){json(&format!("{{\"pruned\":{},\"freed\":{}}}",n,size));}else{error(500,"整理失败");}
+        }
+        ("GET","/api/themes")=>json(&val(
+            "SELECT json_set(?1,'$.themes[0].selected',json(iif(?2='emerald','false','true')),'$.themes[1].selected',json(iif(?2='emerald','true','false')))",
+            &[sql::THEMES,&setting("theme")])),
+        ("PUT","/api/themes/default/config")=>saved(web::is_object(b)&&set("theme_config:default",b)),
+        ("PUT","/api/themes/emerald/config")=>saved(web::is_object(b)&&set("theme_config:emerald",b)),
+        _=>error(404,"Rattle Hub 暂不提供此接口")
+    }
+}

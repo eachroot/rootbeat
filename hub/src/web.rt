@@ -1,0 +1,358 @@
+#![dialect(Rust)]
+use crate::{Hub, admin, io::*, live};
+
+pub fn is_object(s: &str) -> bool {
+    !s.is_empty()
+        && cached(
+            2,
+            "SELECT iif(json_valid(?1),json_type(?1)='object',0)",
+            &[s],
+        )
+        .unwrap_or_default()
+            == "1"
+}
+pub fn public_page() -> bool {
+    cached(
+        3,
+        "SELECT coalesce((SELECT value FROM setting WHERE key='public_page'),'on')!='off'",
+        &[],
+    )
+    .unwrap_or_default()
+        == "1"
+}
+pub fn days() -> i64 {
+    setting("retention_days")
+        .parse::<i64>()
+        .unwrap_or(30)
+        .max(1)
+        .min(365)
+}
+pub fn has_session(hash: &str) -> bool {
+    !hash.is_empty()
+        && val(
+            "SELECT 1 FROM session WHERE token_hash=?1 AND expires_at>unixepoch()",
+            &[hash],
+        ) == "1"
+}
+fn valid_key(s: &str) -> bool {
+    s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit())
+}
+fn session() -> String {
+    for item in get("Cookie").split(';') {
+        if let Some(v) = item.trim().strip_prefix("monitor_session=") {
+            if valid_key(v) {
+                let hash = hex(Some(v)).unwrap_or_default();
+                if has_session(&hash) {
+                    return hash;
+                }
+            }
+        }
+    }
+    String::new()
+}
+fn bearer() -> String {
+    get("Authorization")
+        .strip_prefix("Bearer ")
+        .unwrap_or("")
+        .to_string()
+}
+fn blocked(ip: &str, what: &str) -> bool {
+    val(
+        "SELECT 1 FROM throttle WHERE addr=?1 AND what=?2 AND first>unixepoch()-900 AND fails>=5",
+        &[ip, what],
+    ) == "1"
+}
+fn failure(ip: &str, what: &str) {
+    let _ = query(
+        "INSERT INTO throttle VALUES(?1,?2,unixepoch(),1) ON CONFLICT(addr,what) DO UPDATE SET fails=iif(first>unixepoch()-900,fails+1,1),first=iif(first>unixepoch()-900,first,unixepoch())",
+        &[ip, what],
+    );
+}
+fn cookie(token: &str, age: i32) {
+    let header = format!(
+        "Set-Cookie: monitor_session={}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={}\r\n",
+        token, age
+    );
+    reply(200, "{\"ok\":true}", "application/json", &header);
+}
+fn login(b: &str, ip: &str) {
+    if blocked(ip, "login") {
+        return error(429, "尝试过多，请稍后重试");
+    }
+    let s = field(b, "password");
+    if !check_password(&s, &setting("admin_password_hash")) {
+        failure(ip, "login");
+        return error(401, "密码错误");
+    }
+    let _ = query("DELETE FROM throttle WHERE addr=?1 AND what='login'", &[ip]);
+    let Some(key) = hex(None) else {
+        return error(500, "entropy unavailable");
+    };
+    let Some(hash) = hex(Some(&key)) else {
+        return error(500, "hash unavailable");
+    };
+    if query(
+        "INSERT INTO session VALUES(?1,unixepoch()+1209600)",
+        &[&hash],
+    )
+    .is_some()
+    {
+        cookie(&key, 1209600);
+    } else {
+        error(500, "session write failed");
+    }
+}
+fn register(b: &str, ip: &str) {
+    let held = get("X-Node-Token");
+    if valid_key(&held) && val("SELECT 1 FROM node WHERE token=?1", &[&held]) == "1" {
+        return error(200, &held);
+    }
+    if blocked(ip, "reg") {
+        return error(429, "too many attempts");
+    }
+    let key = bearer();
+    let until = setting("register_until").parse::<i64>().unwrap_or(0);
+    if now() >= until {
+        return error(403, "registration window closed");
+    }
+    if !valid_key(&key) || key != setting("register_key") {
+        failure(ip, "reg");
+        return error(403, "invalid registration key");
+    }
+    if val(
+        "SELECT count(*)>=100 FROM node WHERE created_at>=?1",
+        &[&(until - 3600).to_string()],
+    ) == "1"
+    {
+        return error(429, "registration window limit reached");
+    }
+    let name = b
+        .chars()
+        .filter(|c| !c.is_control() && *c != '<' && *c != '>')
+        .take(80)
+        .collect::<String>();
+    // Batch registrations stay private until the operator publishes them.
+    let request = format!("{{\"name\":{},\"public\":false}}", quote(name.trim()));
+    if let Some((_, token)) = admin::create(&request) {
+        error(200, &token);
+    } else {
+        error(500, "registration failed");
+    }
+}
+fn parameter<'a>(s: &'a str, name: &str) -> &'a str {
+    for item in s.split('&') {
+        if let Some((k, v)) = item.split_once('=') {
+            if k == name {
+                return v;
+            }
+        }
+    }
+    ""
+}
+fn history(id: &str, full: bool) {
+    if !full && (!public_page() || val("SELECT public FROM node WHERE id=?1", &[id]) != "1") {
+        return error(401, "需要登录后查看");
+    }
+    let s = get("@q");
+    let hours = parameter(&s, "hours")
+        .parse::<i64>()
+        .unwrap_or(6)
+        .max(1)
+        .min(days() * 24);
+    let points = parameter(&s, "points")
+        .parse::<i64>()
+        .unwrap_or(720)
+        .max(1)
+        .min(3000);
+    let step = ((hours * 60 + points - 1) / points).max(1) * 60;
+    let series = parameter(&s, "series");
+    let since = (now() - hours * 3600).to_string();
+    let result = val(
+        crate::sql::HISTORY,
+        &[id, &since, &step.to_string(), series],
+    );
+    if result.is_empty() {
+        error(500, "历史查询失败");
+    } else {
+        json(&result);
+    }
+}
+// A deliberately narrow static root. No user uploads or database paths can
+// be selected here, including by percent encoding or dot components.
+fn asset(h: &Hub, path: &str) {
+    let mut immutable = false;
+    let file = match path {
+        "/admin" | "/admin/" => return reply(303, "", "text/plain", "Location: /admin/nodes\r\n"),
+        "/install.sh" | "/rattle/install.sh" => "/rattle/install.sh",
+        "/admin/favicon.svg" | "/favicon.svg" => "/favicon.svg",
+        "/favicon.ico" => "/favicon.ico",
+        "/admin/apple-touch-icon.png" | "/apple-touch-icon.png" => "/apple-touch-icon.png",
+        "/rattle/v0.1.1/monitor-r-linux-amd64"
+        | "/rattle/v0.1.1/monitor-r-linux-arm64"
+        | "/rattle/v0.1.1/LICENSES.txt" => path,
+        p if p.starts_with("/assets/") || p.starts_with("/admin/rattle/assets/") => {
+            if p.len() > 225
+                || p.contains("..")
+                || !p
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'/' | b'.' | b'-' | b'_'))
+            {
+                return error(404, "not found");
+            }
+            immutable = true;
+            path
+        }
+        p if p.starts_with("/admin/") => "/admin/index.html",
+        p if p.starts_with("/rattle/") || p.starts_with("/agent/") => {
+            return error(404, "not found");
+        }
+        _ => "/index.html",
+    };
+    if (file == "/favicon.svg" || file == "/apple-touch-icon.png") && get("@q") != "theme" {
+        let data = setting(if file == "/favicon.svg" {
+            "favicon"
+        } else {
+            "touch_icon"
+        });
+        if let Some((kind, b64)) = data.split_once(',') {
+            if (kind == "data:image/png;base64" || kind == "data:image/jpeg;base64")
+                && unsafe {
+                    icon_http(
+                        b64.as_ptr(),
+                        b64.len(),
+                        if kind.contains("png") { 1 } else { 0 },
+                    )
+                } != 0
+            {
+                return;
+            }
+        }
+    }
+    // Only fixed theme directories can be selected. The admin and installers
+    // have one origin and remain available regardless of the theme.
+    let theme = if !file.starts_with("/admin/")
+        && !file.starts_with("/rattle/")
+        && setting("theme") == "emerald"
+    {
+        "/emerald"
+    } else {
+        ""
+    };
+    let name = z(&format!("{}{}{}", h.www, theme, file));
+    unsafe {
+        static_file(name.as_ptr(), if immutable { 1 } else { 0 });
+    }
+}
+pub fn http(h: &mut Hub, id: u64) {
+    let method = get("@m");
+    let url = get("@u");
+    let path = url.as_str();
+    let ip = get("X-Real-IP");
+    let body = get("@b");
+    if method == "GET" && path == "/healthz" {
+        return json("{\"ok\":true,\"service\":\"monitor-r-hub\"}");
+    }
+    if (method == "GET" || method == "HEAD") && !path.starts_with("/api/") {
+        return asset(h, path);
+    }
+    if method == "GET" && (path == "/api/agent/ws" || path == "/api/agent/echo") {
+        let token = bearer();
+        if !valid_key(&token) {
+            return error(401, "agent token required");
+        }
+        let node = val("SELECT id FROM node WHERE token=?1", &[&token]);
+        if node.is_empty() {
+            return error(401, "invalid agent token");
+        }
+        if path.ends_with("/echo") {
+            if get("Upgrade").eq_ignore_ascii_case("websocket") && unsafe { accept_ws() } != 0 {
+                let _ = query("UPDATE node SET ip_other=?1 WHERE id=?2", &[&ip, &node]);
+                send(id, 8, "");
+            } else {
+                error(400, "WebSocket required");
+            }
+            return;
+        }
+        return live::open(h, id, node, String::new(), ip);
+    }
+    if method == "POST" && path == "/api/agent/register" {
+        if !get("Origin").is_empty() && get("Origin") != h.site {
+            return error(403, "wrong origin");
+        }
+        return register(&body, &ip);
+    }
+    if method != "GET" || path == "/api/ws" {
+        if get("Origin") != h.site || get("Sec-Fetch-Site") == "cross-site" {
+            return error(403, "需要从本站发起请求");
+        }
+        if !body.is_empty()
+            && (!get("Content-Type").starts_with("application/json") || !is_object(&body))
+        {
+            return error(400, "需要 JSON 对象");
+        }
+    }
+    let hash = session();
+    let full = !hash.is_empty();
+    match (method.as_str(), path) {
+        ("GET", "/api/me") => {
+            let title = setting("site_name");
+            let name = if title.is_empty() {
+                "Monitor"
+            } else {
+                title.as_str()
+            };
+            json(&format!(
+                "{{\"authed\":{},\"site\":{},\"site_name\":{},\"public_page\":{},\"history_days\":{},\"github\":false}}",
+                full,
+                quote(&h.site),
+                quote(name),
+                public_page(),
+                days()
+            ));
+        }
+        ("POST", "/api/auth/login") => login(&body, &ip),
+        ("POST", "/api/auth/logout") => {
+            let _ = query("DELETE FROM session WHERE token_hash=?1", &[&hash]);
+            cookie("", 0);
+        }
+        ("GET", "/api/nodes") => {
+            if !full && !public_page() {
+                return error(401, "需要登录后查看");
+            }
+            let data = live::snapshot(full);
+            if data.is_empty() {
+                error(500, "节点读取失败");
+            } else {
+                json(&data);
+            }
+        }
+        ("GET", "/api/ws") => {
+            if !full && !public_page() {
+                return error(401, "需要登录后查看");
+            }
+            live::open(h, id, String::new(), hash, ip);
+        }
+        ("GET", "/api/themes/default/config" | "/api/themes/emerald/config") => {
+            if !full && !public_page() {
+                return error(401, "需要登录后查看");
+            }
+            let s = setting(if path == "/api/themes/emerald/config" {
+                "theme_config:emerald"
+            } else {
+                "theme_config:default"
+            });
+            json(if s.is_empty() { "{}" } else { &s });
+        }
+        ("GET", p) if p.starts_with("/api/nodes/") && p.ends_with("/metrics") => {
+            let key = p
+                .trim_start_matches("/api/nodes/")
+                .trim_end_matches("/metrics");
+            if key.parse::<u64>().is_err() {
+                return error(400, "invalid id");
+            }
+            history(key, full);
+        }
+        _ if !full => error(401, "需要登录"),
+        _ => admin::route(h, path, &method, &body, &hash, &ip),
+    }
+}

@@ -1,0 +1,234 @@
+#!/bin/sh
+# Monitor Rattle Agent @VERSION@, Linux with systemd. Rendered by tools/panel.py.
+# No keys in URLs. --check only downloads and checks the selected executable.
+set -eu
+umask 077
+PATH="$PATH:/usr/sbin:/sbin"
+export LC_ALL=C
+site=@SITE@
+version=@VERSION@
+dir=/opt/monitor-r
+conf=/etc/monitor-r
+unit=/etc/systemd/system/monitor-r.service
+bin=$dir/monitor-r
+envfile=$conf/agent.env
+stage=
+rollback=no
+existing=no
+enabled=no
+active=no
+
+die() { echo "monitor-r: $*" >&2; exit 1; }
+valid_key() {
+    [ "${#1}" -eq 64 ] || return 1
+    case $1 in *[!a-f0-9]*) return 1;; esac
+}
+read_setting() {
+    [ -f "$envfile" ] || return 0
+    sed -n "s/^$1=//p" "$envfile" | tail -n 1
+}
+clean_dirs() {
+    rmdir "$dir" "$conf" 2>/dev/null || :
+}
+finish() {
+    rc=$?
+    trap - 0 HUP INT TERM
+    set +e
+    if [ "$rollback" = yes ]; then
+        echo "monitor-r: install failed, restoring the previous service state" >&2
+        systemctl stop monitor-r.service >/dev/null 2>&1
+        [ "$enabled" = yes ] || systemctl disable monitor-r.service >/dev/null 2>&1
+        if [ "$existing" = yes ]; then
+            install -m 755 "$stage/old-bin" "$bin"
+            install -m 600 "$stage/old-env" "$envfile"
+            install -m 644 "$stage/old-unit" "$unit"
+        else
+            rm -f "$bin" "$envfile" "$unit"
+            clean_dirs
+        fi
+        systemctl daemon-reload
+        [ "$active" = no ] || systemctl start monitor-r.service
+        rc=1
+    fi
+    if [ -n "$stage" ]; then
+        rm -f "$stage/monitor-r" "$stage/unit" "$stage/env" "$stage/headers" \
+              "$stage/old-bin" "$stage/old-env" "$stage/old-unit"
+        rmdir "$stage"
+    fi
+    exit "$rc"
+}
+fetch() {
+    case "$(uname -m)" in
+        x86_64|amd64) arch=amd64; hash=@AMD64@ ;;
+        aarch64|arm64) arch=arm64; hash=@ARM64@ ;;
+        *) die "unsupported architecture (requires AMD64 or ARM64)" ;;
+    esac
+    echo "Rattle Agent v$version / linux-$arch"
+    curl -qfsS --proto '=https' --retry 2 --connect-timeout 12 --max-time 120 \
+        -o "$stage/monitor-r" "$site/rattle/v$version/monitor-r-linux-$arch"
+    (cd "$stage" && printf '%s  monitor-r\n' "$hash" | sha256sum -c -) ||
+        die "binary SHA-256 mismatch"
+}
+# v1.6.1 returns a valid held token even outside an open batch window.
+# With no registration key this request cannot create a node.
+authorize() {
+    if [ -n "$key" ]; then
+        printf 'Authorization: Bearer %s\n' "$key" >"$stage/headers"
+        held=$previous
+    else
+        : >"$stage/headers"
+        held=$token
+    fi
+    if [ -n "$held" ]; then
+        valid_key "$held" || die "invalid local node credential"
+        printf 'X-Node-Token: %s\n' "$held" >>"$stage/headers"
+    fi
+    answer=$(printf '%s' "$name" | curl -qfsS --proto '=https' --connect-timeout 12 \
+        --max-time 30 --header "@$stage/headers" --data-binary @- "$site/api/agent/register") ||
+        die "Hub refused the token or batch key, or is unreachable"
+    valid_key "$answer" || die "invalid Hub response"
+    [ -n "$key" ] || [ "$answer" = "$token" ] || die "node token mismatch"
+    token=$answer
+}
+inspect_existing() {
+    for p in "$dir" "$conf" "$unit" "$bin" "$envfile"; do
+        [ ! -L "$p" ] || die "refusing symlink at $p"
+    done
+    if [ -e "$dir" ] || [ -e "$conf" ] || [ -e "$unit" ]; then
+        [ -f "$bin" ] && [ -f "$envfile" ] && [ -f "$unit" ] &&
+            grep -Fxq "ExecStart=$bin" "$unit" &&
+            grep -Fxq "EnvironmentFile=$envfile" "$unit" ||
+            die "unrecognized monitor-r installation, refusing to overwrite"
+        cached=$(read_setting MONITOR_SERVER)
+        [ "${cached%/}" = "$site" ] || die "installed agent belongs to a different Hub"
+        existing=yes
+        if systemctl is-enabled --quiet monitor-r.service; then enabled=yes; fi
+        if systemctl is-active --quiet monitor-r.service; then active=yes; fi
+    elif systemctl cat monitor-r.service >/dev/null 2>&1; then
+        die "another monitor-r service already exists"
+    fi
+}
+install_agent() {
+    if [ "$existing" = yes ]; then
+        cp "$bin" "$stage/old-bin"
+        cp "$unit" "$stage/old-unit"
+        cp "$envfile" "$stage/old-env"
+    fi
+    cat >"$stage/unit" <<'UNIT'
+@UNIT@
+UNIT
+    {
+        if [ "$existing" = yes ]; then
+            sed -E '/^[[:space:]]*MONITOR_(SERVER|TOKEN|CA_FILE|IFACE|INTERVAL)[[:space:]]*=/d' "$envfile"
+        fi
+        printf 'MONITOR_SERVER=%s\nMONITOR_TOKEN=%s\nMONITOR_CA_FILE=%s\n' "$site" "$token" "$ca"
+        printf 'MONITOR_INTERVAL=%s\n' "$interval"
+        if [ -n "$iface" ]; then printf 'MONITOR_IFACE=%s\n' "$iface"; fi
+    } >"$stage/env"
+    rollback=yes
+    if [ "$existing" = no ]; then
+        install -d -m 755 "$dir"
+        install -d -m 700 "$conf"
+    fi
+    install -m 755 "$stage/monitor-r" "$bin"
+    install -m 600 "$stage/env" "$envfile"
+    install -m 644 "$stage/unit" "$unit"
+    systemctl daemon-reload
+    systemctl enable monitor-r.service
+    systemctl restart monitor-r.service
+    sleep 2
+    systemctl is-active --quiet monitor-r.service || die "service failed to start"
+    rollback=no
+    echo "Rattle Agent v$version installed. Check the node in $site/admin/nodes"
+    echo "Logs: journalctl -u monitor-r -n 20"
+}
+main() {
+    server= token= key= name= interval= iface= iface_set=no mode=install
+    while [ "$#" -gt 0 ]; do
+        case "$1" in
+            --upgrade|--uninstall|--check)
+                [ "$mode" = install ] || die "conflicting operations"
+                mode=${1#--}; shift; continue ;;
+            --token|--register|--server|--name|--interval|--iface)
+                [ "$#" -ge 2 ] || die "missing option value" ;;
+            *) die "unsupported option" ;;
+        esac
+        case "$1" in
+            --server) server=${2%/} ;;
+            --token) valid_key "$2" || die "invalid node token"; token=$2 ;;
+            --register) valid_key "$2" || die "invalid batch key"; key=$2 ;;
+            --name) name=$2 ;;
+            --interval) [ -n "$2" ] || die "empty interval"; interval=$2 ;;
+            --iface) iface_set=yes; iface=$2 ;;
+        esac
+        shift 2
+    done
+    [ "$(uname -s)" = Linux ] || die "requires Linux"
+    if [ "$mode" = install ]; then
+        [ "$server" = "$site" ] || die "use the HTTPS address in this panel's command"
+        [ -n "$token$key" ] && { [ -z "$token" ] || [ -z "$key" ]; } || die "provide one token or one batch key"
+        [ -z "$name" ] || [ -n "$key" ] || die "--name requires --register"
+    else
+        [ -z "$token$key$name$server" ] || die "invalid credentials for this operation"
+        if [ "$mode" != upgrade ]; then
+            [ -z "$interval" ] && [ "$iface_set" = no ] || die "invalid settings for this operation"
+        fi
+    fi
+    if [ "$mode" = check ]; then
+        stage=$(mktemp -d)
+        trap finish 0
+        trap 'exit 1' HUP INT TERM
+        fetch
+        return
+    fi
+    [ "$(id -u)" = 0 ] || die "run this command as root"
+    [ -d /run/systemd/system ] || die "systemd is required"
+    for cmd in systemctl install flock; do command -v "$cmd" >/dev/null || die "$cmd is required"; done
+    exec 9>/run/monitor-r.install.lock
+    flock -n 9 || die "another installation is in progress"
+    inspect_existing
+    case "$mode" in
+        uninstall)
+            [ "$existing" = yes ] || { echo "monitor-r is not installed"; return; }
+            systemctl disable --now monitor-r.service
+            rm -f "$bin" "$envfile" "$unit" "$dir/monitor-r.previous"
+            systemctl daemon-reload
+            clean_dirs
+            echo "Rattle Agent uninstalled"
+            return ;;
+        upgrade) [ "$existing" = yes ] || die "install Rattle Agent from the panel first" ;;
+    esac
+    previous=$(read_setting MONITOR_TOKEN)
+    if [ "$mode" = upgrade ]; then
+        valid_key "$previous" || die "missing or invalid installed token"
+        token=$previous
+    fi
+    if [ -z "$interval" ]; then interval=$(read_setting MONITOR_INTERVAL); interval=${interval:-1}; fi
+    case "$interval" in ''|*[!0-9]*|?????*) die "invalid interval" ;; esac
+    [ "$interval" -ge 1 ] && [ "$interval" -le 3600 ] || die "expected interval 1..3600"
+    if [ "$iface_set" = no ]; then iface=$(read_setting MONITOR_IFACE); fi
+    [ "${#iface}" -le 1024 ] || die "interface list too long"
+    if [ -n "$iface" ]; then
+        case ",$iface," in *[!A-Za-z0-9.,_-]*|*,,*|*,-,*|*,--*) die "invalid interface list" ;; esac
+    fi
+    ca=$(read_setting MONITOR_CA_FILE)
+    if [ -z "$ca" ]; then
+        for file in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+            if [ -s "$file" ]; then ca=$file; break; fi
+        done
+    fi
+    [ -s "$ca" ] || die "install ca-certificates or check MONITOR_CA_FILE"
+    stage=$(mktemp -d /run/monitor-r.XXXXXXXX)
+    trap finish 0
+    trap 'exit 1' HUP INT TERM
+    fetch
+    if [ "$mode" = install ]; then authorize; fi
+    if [ -f /opt/monitor/agent.env ] && systemctl is-active --quiet monitor-agent.service &&
+        [ "$(sed -n 's/^MONITOR_TOKEN=//p' /opt/monitor/agent.env | tail -n 1)" = "$token" ]; then
+        die "this token is in use by monitor-agent; stop it or use a separate node"
+    fi
+    install_agent
+}
+
+# Parse all function bodies before making changes when piped into sh.
+main "$@"

@@ -1,0 +1,35 @@
+# Build inputs, outputs and local tools
+.tools/
+.build/
+dist/
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.cache/
+*.log
+*.tar.gz
+*.zip
+
+# Host configuration and runtime state
+.secrets/
+.env
+.env.*
+*.env
+*.local.*
+*.key
+*.pem
+*.crt
+*.p12
+*.pfx
+*.db
+*.db-*
+*.sqlite*
+data/
+backup/
+state/
+ssh-state/
+initial-password*
+full.json
+preview.json
+*.local
