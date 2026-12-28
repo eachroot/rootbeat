@@ -8,14 +8,15 @@ import struct
 import time
 
 
-def send(sock, value):
-    payload = json.dumps(value, separators=(",", ":")).encode()
+def masked(op, payload):
     mask = secrets.token_bytes(4)
     n = len(payload)
     length = bytes([128 + n]) if n < 126 else b"\xfe" + struct.pack(">H", n)
-    sock.sendall(
-        b"\x81" + length + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
-    )
+    return bytes([op]) + length + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+
+
+def send(sock, value):
+    sock.sendall(masked(0x81, json.dumps(value, separators=(",", ":")).encode()))
 
 
 def connect(port, token):
@@ -90,7 +91,10 @@ def check_protocol(call, port):
         raise AssertionError("did not receive v1 sample")
 
     with connect(port, token) as s:
-        send(s, identify)
+        # A control frame can arrive between fragments of a text message.
+        payload = json.dumps(identify).encode()
+        s.sendall(masked(0x01, payload[:11]) + masked(0x89, b"ok") + masked(0x80, payload[11:]))
+        assert s.recv(4, socket.MSG_WAITALL) == b"\x8a\x02ok"
         send(s, initial)
         await_metrics(123, 4096)
         for seq in (2, 3):

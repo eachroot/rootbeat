@@ -1,136 +1,26 @@
-// Single-threaded FFI for system and bundled libraries. Routing and monitoring live in .rt.
-#include "mongoose.h"
+// Single-threaded SQLite and credential bridge. Routing lives in Rattle.
 #include "sqlite3.h"
 #include "argon2.h"
 #include "mbedtls/sha256.h"
-#include "mbedtls/base64.h"
-#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/random.h>
 #include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+
+int serve_backup(const char *path);
 
 static sqlite3 *db;
 // Fixed statements on the telemetry path. No user input is part of SQL.
 static sqlite3_stmt *cached[9];
 static int reuse;
-static struct mg_mgr mgr;
-static volatile sig_atomic_t stopping;
-static struct mg_connection *current;
-static struct mg_http_message *http;
-static int serving_file;
-static struct mg_ws_message *ws;
-static const char *out;
-static void (*dispatch)(void *, uint64_t, int);
-static void *ctx;
-static unsigned connections;
-static void stop(int sig) { (void)sig; stopping=1; }
 
-static void on_event(struct mg_connection *c, int event, void *arg) {
-    if(!c->is_accepted) return;
-    if(event==MG_EV_ACCEPT) {
-        uint64_t now=mg_millis();
-        memcpy(c->data,&now,sizeof now);
-        if (++connections>512) c->is_closing=1;
-    } else if(event==MG_EV_POLL && !c->is_websocket) {
-        uint64_t start;
-        memcpy(&start,c->data,sizeof start);
-        if (mg_millis()-start>30000) c->is_closing=1;
-    } else if(event==MG_EV_HTTP_MSG) {
-        if(c->is_closing||c->is_draining) return;
-        current=c;
-        serving_file=0;
-        http=arg;
-        if(http->body.len>65536 || http->head.len>16384) {
-            mg_http_reply(c,413,"","request too large");
-        } else {
-            dispatch(ctx,c->id,1);
-        }
-        if(!c->is_websocket && !serving_file) c->is_draining=1;
-        current=NULL;
-        http=NULL;
-    } else if(event==MG_EV_WS_MSG) {
-        ws=arg;
-        if ((ws->flags&15)!=WEBSOCKET_OP_TEXT || ws->data.len>65536) c->is_closing=1;
-        else dispatch(ctx,c->id,2);
-        ws=NULL;
-    } else if(event==MG_EV_WS_CTL) {
-        struct mg_ws_message *ctl=arg;
-        if((ctl->flags&15)==WEBSOCKET_OP_PONG) dispatch(ctx,c->id,3);
-    } else if(event==MG_EV_CLOSE) {
-        if(connections) --connections;
-        dispatch(ctx,c->id,4);
-    }
-}
-// Danger 0.1.29 lowers an extern fn item to a pointer to a one-cell
-// function descriptor (see the emitted LLVM constant), on both targets.
-typedef void (*event_fn)(void *,uint64_t,int);
-int start_io(const char *url,void *state,const event_fn *fn) {
-    signal(SIGTERM,stop); signal(SIGINT,stop); signal(SIGPIPE,SIG_IGN);
-    ctx=state; dispatch=*fn;
-    mg_mgr_init(&mgr);
-    return mg_http_listen(&mgr,url,on_event,NULL)!=NULL;
-}
-int next_io(int ms) { mg_mgr_poll(&mgr,ms); return stopping==0; }
-uint64_t milliseconds(void) { return mg_millis(); }
-int64_t seconds_now(void) { return (int64_t)time(NULL); }
-void end_io(void) {
-    mg_mgr_free(&mgr);
+void close_database(void) {
     for(size_t i=0;i<sizeof cached/sizeof *cached;i++) sqlite3_finalize(cached[i]);
     sqlite3_close(db);
-}
-
-const char *http_part(const char *name, size_t *len) {
-    struct mg_str *s=NULL;
-    if(*name=='w' && ws) s=&ws->data;
-    else if(http) {
-        if(*name=='@') {
-            switch(name[1]) {
-                case 'm': s=&http->method;break;
-                case 'u': s=&http->uri;break;
-                case 'b': s=&http->body;break;
-                case 'q': s=&http->query;break;
-            }
-        } else s=mg_http_get_header(http,name);
-    }
-    if(!s||!s->buf) { *len=0;return ""; }
-    *len=s->len;
-    return s->buf;
-}
-void answer_http(int status,const char *headers,const char *data,size_t n) {
-    mg_http_reply(current,status,headers,"%.*s",(int)n,data);
-}
-void static_file(const char *name,int immutable) {
-    const char *base=strrchr(name,'/');
-    const int binary=base && strncmp(base+1,"monitor-r-linux-",16)==0;
-    struct mg_http_serve_opts opts={
-        .mime_types=binary ? "*=application/octet-stream" :
-            "sh=text/plain,js=application/javascript,svg=image/svg+xml",
-        .extra_headers=immutable ?
-            "Cache-Control: public, max-age=31536000, immutable\r\nX-Content-Type-Options: nosniff\r\n" :
-            "Cache-Control: no-store, no-transform\r\nX-Content-Type-Options: nosniff\r\n"
-    };
-    serving_file=1;
-    mg_http_serve_file(current,http,name,&opts);
-}
-int icon_http(const char *b64, size_t n, int png) {
-    unsigned char bytes[22000]; size_t len=0;
-    if(mbedtls_base64_decode(bytes,sizeof bytes,&len,(const unsigned char *)b64,n) || len<8) return 0;
-    if(png ? memcmp(bytes,"\x89PNG\r\n\x1a\n",8) : memcmp(bytes,"\xff\xd8\xff",3)) return 0;
-    mg_printf(current,"HTTP/1.1 200 OK\r\nContent-Length: %lu\r\nContent-Type: image/%s\r\nCache-Control: no-store\r\nContent-Security-Policy: default-src 'none'; sandbox\r\nX-Content-Type-Options: nosniff\r\n\r\n",
-        (unsigned long)len,png?"png":"jpeg");
-    mg_send(current,bytes,len);
-    return 1;
-}
-int accept_ws(void) {
-    mg_ws_upgrade(current,http,NULL);
-    return current->is_websocket;
-}
-void transmit(uint64_t id,int op,const char *data,size_t n) {
-    for(struct mg_connection *p=mgr.conns;p;p=p->next) {
-        if(p->id!=id || !p->is_websocket) continue;
-        if(op==0 || p->send.len>1024*1024 || n>4*1024*1024) p->is_closing=1;
-        else if(!p->is_closing && !mg_ws_send(p,data,n,op)) p->is_closing=1;
-        return;
-    }
 }
 // SQLite calls on the single event-loop thread. Only use installed IANA zones.
 static void zone_seconds(sqlite3_context *c,int argc,sqlite3_value **args) {
@@ -190,7 +80,7 @@ const char *db_run(const char *sql,const char **args,int count,size_t *len,int s
     rc=sqlite3_step(stmt);
     if(rc==SQLITE_DONE) return "";
     if(rc==SQLITE_ROW) {
-        out=(const char *)sqlite3_column_text(stmt,0);
+        const char *out=(const char *)sqlite3_column_text(stmt,0);
         *len=(size_t)sqlite3_column_bytes(stmt,0);
         return out ? out:"";
     }
@@ -228,14 +118,9 @@ int backup_db(void) {
         } else rc=1;
     }
     sqlite3_close(dst);
-    if(!rc) {
-        struct mg_http_serve_opts opts={.mime_types="*=application/octet-stream",
-            .extra_headers="Content-Disposition: attachment; filename=\"monitor-r.db\"\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"};
-        serving_file=1;
-        mg_http_serve_file(current,http,path,&opts);
-    }
+    int sent=!rc && serve_backup(path);
     unlink(path);
-    return !rc;
+    return sent;
 }
 int rand_hex(const char *data,size_t len,char *hex) {
     unsigned char bytes[32];

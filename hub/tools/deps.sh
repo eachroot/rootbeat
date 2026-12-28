@@ -13,12 +13,17 @@ fetch() {
 }
 fetch sqlite-amalgamation.zip c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782 https://sqlite.org/2026/sqlite-amalgamation-3550000.zip
 fetch argon2.tar.gz daf972a89577f8772602bf2eb38b6a3dd3d922bf5724d45e7f9589b5e830442c https://codeload.github.com/P-H-C/phc-winner-argon2/tar.gz/refs/tags/20190702
-fetch mongoose-7.24.tar.gz 0b21cc2ac2a094600d58f2bd20d42aa21ce88375adefc32af481fe89997285fb https://codeload.github.com/cesanta/mongoose/tar.gz/refs/tags/7.24
+fetch picohttpparser.tar.gz 242e0de712cbaf326a507028101916ab8310b34fd4eef112339c71fcbb02a753 https://codeload.github.com/h2o/picohttpparser/tar.gz/dd573d8fa9264c646a400e96ce9f07dea6f156e4
+fetch wslay.tar.gz 1f52b66cb429b3d8c143c38464efe6cdd777b9a063113f2ec5926f79fd2ee3a9 https://codeload.github.com/tatsuhiro-t/wslay/tar.gz/c9a84aa6df8512584c77c8cd15be9536b89c35aa
 dir=$work/hub
 python3 -m zipfile -e .tools/sqlite-amalgamation.zip "$dir"
 tar xf .tools/argon2.tar.gz -C "$dir" --no-same-owner
-tar xf .tools/mongoose-7.24.tar.gz -C "$dir" --no-same-owner mongoose-7.24/{mongoose.c,mongoose.h,LICENSE}
+for lib in picohttpparser wslay; do
+  mkdir -p "$dir/$lib"
+  tar xf ".tools/$lib.tar.gz" -C "$dir/$lib" --strip-components=1 --no-same-owner
+done
 cd "$dir"
+sed 's/@PACKAGE_VERSION@/1.1.1/g' wslay/lib/includes/wslay/wslayver.h.in >wslay/lib/includes/wslay/wslayver.h
 argon=phc-winner-argon2-20190702
 zig=$work/ziglang/zig
 for arch in x86_64 aarch64; do
@@ -30,7 +35,10 @@ for arch in x86_64 aarch64; do
   ) >"$arch/sqlite.log" 2>&1 &
   s=$!
   (
-    "$zig" cc "${opts[@]}" -DMG_ENABLE_LOG=0 -DMG_IO_SIZE=2048 -DMG_MAX_RECV_SIZE=98304 -c mongoose-7.24/mongoose.c -o "$arch/mongoose.o"
+    "$zig" cc "${opts[@]}" -Os -c picohttpparser/picohttpparser.c -o "$arch/picohttpparser.o"
+    for part in event frame net queue; do
+      "$zig" cc "${opts[@]}" -Os -DHAVE_ARPA_INET_H -Iwslay/lib/includes -c "wslay/lib/wslay_$part.c" -o "$arch/wslay_$part.o"
+    done
     for lib in argon2 core encoding ref blake2/blake2b; do
       "$zig" cc "${opts[@]}" -DARGON2_NO_THREADS -I"$argon/include" -I"$argon/src" -c "$argon/src/$lib.c" -o "$arch/${lib##*/}.o"
     done

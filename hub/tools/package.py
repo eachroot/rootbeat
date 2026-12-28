@@ -50,12 +50,25 @@ for arch in ("amd64", "arm64"):
         files["web/rattle/v0.2.0/" + filename]
         == (root / "dist" / filename).read_bytes()
     )
-for fname, source, label in (
-    ("mongoose-7.24.tar.gz", "mongoose-7.24/LICENSE", "mongoose-LICENSE"),
-    ("argon2.tar.gz", "phc-winner-argon2-20190702/LICENSE", "argon2-LICENSE"),
+
+
+def dependency(name, member):
+    with tarfile.open(root / ".tools" / (name + ".tar.gz")) as archive:
+        [entry] = [f for f in archive if f.isfile() and f.name.partition("/")[2] == member]
+        return archive.extractfile(entry).read()
+
+
+put("licenses/argon2-LICENSE", dependency("argon2", "LICENSE"))
+put("licenses/wslay-LICENSE", dependency("wslay", "COPYING"))
+# Two notices are embedded in the dependency sources instead of standalone files.
+for label, source, start in (
+    ("picohttpparser", dependency("picohttpparser", "picohttpparser.h"), b"/*"),
+    ("utf8-dfa", dependency("wslay", "lib/wslay_event.c"), b"/* Copyright (c) 2008-2010"),
 ):
-    with tarfile.open(root / ".tools" / fname) as archive:
-        put("licenses/" + label, archive.extractfile(source).read())
+    begin = source.index(start)
+    notice = source[begin : source.index(b"*/", begin) + 2]
+    assert b"Permission is hereby granted" in notice and b"Copyright" in notice
+    put("licenses/" + label + "-LICENSE", notice + b"\n")
 put("licenses/monitor-MIT.txt", (root / "licenses/monitor-MIT.txt").read_bytes())
 put(
     "licenses/emerald-LICENSE.txt", (root / "licenses/emerald-LICENSE.txt").read_bytes()

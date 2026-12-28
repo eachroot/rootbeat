@@ -43,7 +43,11 @@ for target in x86_64 aarch64; do
   "$zig" cc "${opts[@]}" -Wno-override-module -Wno-pass-failed -c "$name.ll" -o "$name.o"
   "$zig" cc "${opts[@]}" -fno-stack-protector -c "$t/mir-llvm/runtime/hosted.c" -o "$name.host.o"
   lib=$work/mbed-lto-$target
-  "$zig" cc "${opts[@]}" -Wall -Wextra -Werror -DMG_ENABLE_LOG=0 -DMG_IO_SIZE=2048 -DMG_MAX_RECV_SIZE=98304 -I"$lib/include" -I"$out/mongoose-7.24" -I"$out/sqlite-amalgamation-3550000" -I"$out/phc-winner-argon2-20190702/include" -c hub/src/native.c -o "$name.native.o"
-  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.native.o" "$out/$target"/*.o -L"$lib/library" -lmbedcrypto -o "hub/dist/monitor-r-hub-linux-$label"
+  native=("${opts[@]}" -Wall -Wextra -Werror -I"$lib/include")
+  "$zig" cc "${native[@]}" -I"$out/sqlite-amalgamation-3550000" -I"$out/phc-winner-argon2-20190702/include" -c hub/src/native.c -o "$name.native.o"
+  "$zig" cc "${native[@]}" -I"$out/picohttpparser" -I"$out/wslay/lib/includes" -c hub/src/network.c -o "$name.network.o"
+  # A reused build directory may contain unrelated or retired object files.
+  objects=("$out/$target"/{sqlite3,argon2,core,encoding,ref,blake2b,picohttpparser,wslay_event,wslay_frame,wslay_net,wslay_queue}.o)
+  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.native.o" "$name.network.o" "${objects[@]}" -L"$lib/library" -lmbedcrypto -o "hub/dist/monitor-r-hub-linux-$label"
   file "hub/dist/monitor-r-hub-linux-$label"
 done

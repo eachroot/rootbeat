@@ -1,13 +1,22 @@
-# 第三方许可证
+# Licenses and notices
 
-离线包内的许可证和版权声明位于 `licenses/` 目录。
+**English** · [简体中文](NOTICE.zh-CN.md)
 
-| 组件 | 许可证与依赖清单 |
+The [MIT license](LICENSE) covers the original EachRoot Monitor Hub, Agent, web code and documentation. Third-party code keeps its own notices. Both offline archives include the project `LICENSE` and a `licenses/` directory. The dashboard serves the Agent notices at `/rattle/v0.2.0/LICENSES.txt`.
+
+## Hub networking
+
+The Linux listener, event loop and file responses live in [network.c](hub/src/network.c). [PicoHTTPParser](https://github.com/h2o/picohttpparser/blob/dd573d8fa9264c646a400e96ce9f07dea6f156e4/picohttpparser.h) parses HTTP under its MIT option. [wslay 1.1.1](https://github.com/tatsuhiro-t/wslay/blob/c9a84aa6df8512584c77c8cd15be9536b89c35aa/COPYING) handles WebSocket framing under MIT. The Hub archive includes the notices for both libraries and the UTF-8 decoder in wslay. [Build inputs and checksums](hub/tools/deps.sh) pin the source revisions.
+
+## Other components
+
+| Component | Attribution or build input |
 | --- | --- |
-| 数据库结构与管理面板 | [数据库 MIT 声明](licenses/monitor-MIT.txt) · [面板 MIT 声明](web/admin/LICENSE) |
-| Agent | [MIT 声明](licenses/monitor-agent-MIT.txt) |
-| 状态页 | [默认主题 MIT 声明](web/default/LICENSE) · [Emerald MIT 声明](licenses/emerald-LICENSE.txt) |
-| Danger / Rattle、Zig、musl、Mbed TLS | [工具链下载](tools/fetch.sh) · [构建依赖](tools/deps.sh) |
-| SQLite、Argon2、Mongoose | [依赖版本与校验值](hub/tools/deps.sh) |
+| Database schema and dashboard | [Schema MIT notice](licenses/monitor-MIT.txt) · [Dashboard MIT notice](web/admin/LICENSE) |
+| Agent | [MIT notice](licenses/monitor-agent-MIT.txt) |
+| Status pages | [Default theme](web/default/LICENSE) · [Emerald](licenses/emerald-LICENSE.txt) |
+| Danger / Rattle, Zig, musl and Mbed TLS | [Toolchain](tools/fetch.sh) · [Agent dependencies](tools/deps.sh) |
+| SQLite and Argon2 | [Hub dependencies](hub/tools/deps.sh) |
+| Frontend packages | [Admin](web/admin/package-lock.json) · [Default](web/default/package-lock.json) · [Emerald](web/emerald/package-lock.json) |
 
-Hub 构建会链接 Mongoose 7.24。该组件提供 GPLv2 或商业许可，详见 [Mongoose 许可文件](https://github.com/cesanta/mongoose/blob/7.24/LICENSE)。本仓库提供源码，不附预编译的 Hub 或 Agent。
+Keep the applicable notices with redistributed files. Use the notices and build inputs matching the exact revision you distribute. Earlier artifacts retain their original terms.

@@ -39,6 +39,42 @@ def frame(sock):
     return json.loads(read(n))
 
 
+def check_transport(port, webroot, call):
+    """Exercise the loopback HTTP listener with separate writes and a slow reader."""
+    body = json.dumps({"text": "x" * 16000}).encode()
+    for chunked in (False, True):
+        with socket.create_connection(("127.0.0.1", port), timeout=8) as s:
+            size = "Transfer-Encoding: chunked" if chunked else f"Content-Length: {len(body)}"
+            s.sendall((
+                f"POST /api/auth/logout HTTP/1.1\r\nHost: localhost\r\nOrigin: {site}\r\n"
+                f"Content-Type: application/json\r\n{size}\r\n\r\n"
+            ).encode())
+            for part in (body[:2800], body[2800:]):
+                time.sleep(0.03)
+                s.sendall(f"{len(part):x}\r\n".encode() + part + b"\r\n" if chunked else part)
+            if chunked:
+                s.sendall(b"0\r\n\r\n")
+            reply = http.client.HTTPResponse(s)
+            reply.begin()
+            assert reply.status == 200 and json.loads(reply.read())["ok"]
+    path = "/rattle/v0.2.0/monitor-r-linux-amd64"
+    binary = (webroot / path[1:]).read_bytes()
+    for method in ("HEAD", "GET"):
+        with socket.create_connection(("127.0.0.1", port), timeout=8) as s:
+            s.sendall(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
+            reply = http.client.HTTPResponse(s, method=method)
+            reply.begin()
+            assert reply.status == 200 and int(reply.getheader("Content-Length")) == len(binary)
+            assert call("/healthz")["ok"]
+            if method == "GET":
+                chunk = reply.read(1024)
+                assert call("/healthz")["ok"]
+                assert chunk + reply.read() == binary
+            else:
+                assert not s.recv(1)
+    print("PASS split bodies, chunked requests, HEAD and concurrent download")
+
+
 def run(arch, soak=False):
     with tempfile.TemporaryDirectory() as tmp, contextlib.ExitStack() as guard:
         d = Path(tmp)
@@ -174,6 +210,7 @@ def run(arch, soak=False):
 
         hub = start()
         webroot = root / ".build/hub/web"
+        check_transport(port, webroot, call)
         for url, file in [
             ("/", "index.html"),
             ("/admin/nodes", "admin/index.html"),
