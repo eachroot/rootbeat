@@ -35,7 +35,7 @@ WITH visible AS (
         UNION ALL SELECT coalesce(nullif(n.ipv6_pin,''),n.ipv6),iif(n.ipv6_pin!='','pin','interface')
     ) WHERE a!=''))
  ) END AS private, f.cadence
- FROM node n JOIN tally t ON t.node_id=n.id LEFT JOIN figures f ON f.id=n.id
+ FROM node n JOIN tally t ON t.node_id=n.id LEFT JOIN live f ON f.id=n.id
  WHERE ?1='1' OR n.public=1 ORDER BY n.sort,n.id
 )
 SELECT json_object('admin',json(iif(?1='1','true','false')),

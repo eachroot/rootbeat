@@ -6,6 +6,8 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <ifaddrs.h>
+#include <linux/netlink.h>
+#include <linux/rtnetlink.h>
 #include <netdb.h>
 #include <net/if.h>
 #include <poll.h>
@@ -158,6 +160,34 @@ int stream_write(const unsigned char *data,size_t len) {
         data+=n; len-=(size_t)n;
     }
     return 0;
+}
+// Called only by the sampling thread. Watch topology, not counters. If the
+// kernel denies either watch, rescan just that part on every sample.
+int topology_changes(void) {
+    static int mounts=-2, links=-2;
+    int changed=0;
+    if (mounts==-2) mounts=open("/proc/self/mounts",O_RDONLY|O_CLOEXEC);
+    struct pollfd p={.fd=mounts,.events=POLLPRI};
+    if (mounts<0 || poll(&p,1,0)!=0) changed|=1;
+    if (links==-2) {
+        links=socket(AF_NETLINK,SOCK_RAW|SOCK_CLOEXEC|SOCK_NONBLOCK,NETLINK_ROUTE);
+        struct sockaddr_nl addr={.nl_family=AF_NETLINK,.nl_groups=RTMGRP_LINK};
+        if (links>=0 && bind(links,(struct sockaddr *)&addr,sizeof addr)<0) {
+            close(links);
+            links=-1;
+        }
+    }
+    if (links<0) return changed|2;
+    // ENOBUFS or another read error also forces a refresh. Bound work on
+    // machines which continually create and destroy virtual interfaces.
+    for (int i=0;i<32;i++) {
+        char byte;
+        ssize_t n=recv(links,&byte,1,MSG_TRUNC|MSG_DONTWAIT);
+        if (n<0 && errno==EAGAIN) break;
+        changed|=2;
+        if (n<=0) break;
+    }
+    return changed;
 }
 int volume(const char *path, uint64_t *out) {
     struct statvfs v;

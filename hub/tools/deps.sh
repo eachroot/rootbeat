@@ -25,7 +25,8 @@ for arch in x86_64 aarch64; do
   mkdir -p "$arch"
   opts=(-target "$arch-linux-musl" -O2 -g0 -ffunction-sections -fdata-sections -fvisibility=hidden)
   (
-    "$zig" cc "${opts[@]}" -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=0 -DSQLITE_DQS=0 -DSQLITE_TEMP_STORE=2 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_FOREIGN_KEYS=1 -c sqlite-amalgamation-3550000/sqlite3.c -o "$arch/sqlite3.o"
+    # Keep SQLite's instruction footprint small on single-node instances.
+    "$zig" cc "${opts[@]}" -Os -DSQLITE_OMIT_LOAD_EXTENSION -DSQLITE_THREADSAFE=0 -DSQLITE_DQS=0 -DSQLITE_TEMP_STORE=2 -DSQLITE_DEFAULT_MEMSTATUS=0 -DSQLITE_DEFAULT_FOREIGN_KEYS=1 -c sqlite-amalgamation-3550000/sqlite3.c -o "$arch/sqlite3.o"
   ) >"$arch/sqlite.log" 2>&1 &
   s=$!
   (

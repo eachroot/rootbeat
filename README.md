@@ -2,13 +2,14 @@
 
 面向 Linux AMD64 和 ARM64 的自托管监控系统。Hub 提供管理面板、公开状态页和 SQLite 历史记录。Agent 主动连接 Hub，采集 CPU、内存、磁盘、网络和进程指标，执行 TCP 延迟探测。
 
-[协议 v1](docs/protocol.md) · [部署 Hub](hub/README.md) · [安装 Agent](USAGE.md) · [性能实验](docs/performance.md) · [组件声明](NOTICE.md)
+[协议 v1](docs/protocol.md) · [部署 Hub](hub/README.md) · [安装 Agent](USAGE.md) · [单节点实测](docs/single-node.md) · [SQL 性能实验](docs/performance.md) · [组件声明](NOTICE.md)
 
 ## 0.2.0
 
 - Hub 和 Agent 默认使用 EachRoot Monitor v1。一个连接只有一份采样基准，网卡或容量变化时再发送新的基准。Hub 按序号校验采样。
 - 管理面板、默认状态页和 Emerald 的可编辑源码都在 [web](web)。构建、运行、联调无需下载其他监控项目的源码、二进制或主题发布包。编译器、基础库和前端依赖仍需安装。
 - 已有 0.1.x 节点可继续接入。先更新 Hub，验证旧节点在线后再分批更新 Agent。升级前备份数据库和程序目录。新版 Agent 连接旧 Hub 需要显式设置 `MONITOR_PROTOCOL=legacy`。
+- Agent 按网卡和挂载变化刷新采集范围，使用可复用的 procfs 文件句柄。Hub 把实时指标存入临时表的独立列，流量结算和面板推送共用这些值。每秒采样一次的默认设置保持不变。
 
 ## 构建
 
@@ -50,7 +51,10 @@ python3 -B tests/installer.py
 python3 -B hub/tests/integration.py amd64 --soak
 python3 -B hub/tests/integration.py arm64
 bash hub/tests/archive.sh
+python3 -B hub/tests/telemetry.py
 python3 -B hub/tests/flush_bench.py --runs 7
+python3 -B tests/topology.py
+python3 -B tests/single_node.py --modes tls --seconds 65 --runs 3
 ```
 
 [采集器](src/collect.rt) 和 [Agent 连接](src/ws.rt) 负责上报。[Hub 连接处理](hub/src/live.rt)、[采样校验](hub/sql/sample.sql)、[定时写入](hub/sql/flush.sql) 及 [历史查询](hub/sql/history.sql) 处理数据。使用 [独立客户端测试](hub/tests/wire.py) 可了解协议的边界条件。

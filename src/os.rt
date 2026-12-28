@@ -11,6 +11,7 @@ unsafe extern "C" {
     pub fn tcp_latency(host: *const u8, port: *const u8) -> i32;
     pub fn volume(path: *const u8, values: *mut u64) -> i32;
     pub fn proc_count() -> u64;
+    pub fn topology_changes() -> i32;
     pub fn host_arch(s: *mut u8, len: usize) -> i32;
     pub fn host_addrs(s: *mut u8, len: usize) -> i32;
 }

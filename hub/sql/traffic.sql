@@ -1,11 +1,13 @@
-WITH source AS (
- SELECT u.*,n.traffic_reset_day AS day,n.traffic_reset_time AS cut,
+-- Both CTEs are restricted to one node. Compute the time zone and billing
+-- boundary once instead of inlining them into every counter assignment.
+WITH source AS MATERIALIZED (
+ SELECT u.*,
  date(u.seen+zone_seconds(u.zone,u.seen),'unixepoch') AS today,
- date(u.seen+zone_seconds(u.zone,u.seen)-n.traffic_reset_time,'unixepoch') as billing_date,
+ date(u.seen+zone_seconds(u.zone,u.seen)-u.cut,'unixepoch') as billing_date,
  CASE WHEN t.boot_id='' THEN 0 WHEN u.boot<>t.boot_id THEN u.rx ELSE max(0,u.rx-t.last_rx) END AS dx,
  CASE WHEN t.boot_id='' THEN 0 WHEN u.boot<>t.boot_id THEN u.tx ELSE max(0,u.tx-t.last_tx) END AS dy
- FROM usage_now u JOIN node n ON n.id=u.id JOIN tally t ON t.node_id=n.id WHERE u.id=?1
-), cycle AS (
+ FROM usage_now u JOIN tally t ON t.node_id=u.id WHERE u.id=?1
+), cycle AS MATERIALIZED (
  SELECT *,date(billing_date,'start of month',
   CASE WHEN cast(strftime('%d',date(billing_date,'+1 day')) as integer)=1 OR cast(strftime('%d',billing_date) as integer)>=day THEN '0 months' ELSE '-1 month' END) AS base FROM source
 ), diff AS (

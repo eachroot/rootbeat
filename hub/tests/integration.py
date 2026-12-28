@@ -302,28 +302,49 @@ def run(arch, soak=False):
             {"target": listen, "nodes": [r, a], "interval": 5, "name": "local"},
         )["id"]
         assert call("/api/ping-tasks")["tasks"][0]["id"] == task
-        sk = socket.create_connection(("127.0.0.1", port), timeout=6)
-        guard.callback(sk.close)
-        nonce = base64.b64encode(os.urandom(16)).decode()
-        sk.sendall(
-            f"GET /api/ws HTTP/1.1\r\nHost: {listen}\r\nOrigin: {site}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\nCookie: {cookie}\r\n\r\n".encode()
-        )
-        head = b""
-        while b"\r\n\r\n" not in head:
-            chunk = sk.recv(1)
-            assert chunk
-            head += chunk
-        assert b"101 " in head
-        first = frame(sk)
-        assert first["admin"] and len(first["nodes"]) == 2
-        assert frame(sk)["admin"]
-        third = frame(sk)
-        assert (
-            third["nodes"][0]["metrics"]["uptime"]
-            > first["nodes"][0]["metrics"]["uptime"]
-        )
-        sk.close()
-        print("PASS WebSocket browser push")
+
+        def browser(admin):
+            sk = socket.create_connection(("127.0.0.1", port), timeout=6)
+            guard.callback(sk.close)
+            nonce = base64.b64encode(os.urandom(16)).decode()
+            auth = f"Cookie: {cookie}\r\n" if admin else ""
+            sk.sendall(
+                f"GET /api/ws HTTP/1.1\r\nHost: {listen}\r\nOrigin: {site}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {nonce}\r\nSec-WebSocket-Version: 13\r\n{auth}\r\n".encode()
+            )
+            head = b""
+            while b"\r\n\r\n" not in head:
+                chunk = sk.recv(1)
+                assert chunk
+                head += chunk
+            assert b"101 " in head
+            return sk
+
+        def check_public(snapshot):
+            assert not snapshot["admin"] and [n["id"] for n in snapshot["nodes"]] == [r]
+            public = snapshot["nodes"][0]
+            assert "hostname" not in public and "addresses" not in public
+            assert "iface" not in public["metrics"] and "secret-only" not in json.dumps(
+                public
+            )
+
+        with browser(True) as sk, browser(False) as guest:
+            first = frame(sk)
+            assert first["admin"] and len(first["nodes"]) == 2
+            check_public(frame(guest))
+            for _ in range(2):
+                update = frame(sk)
+                assert update["admin"] and len(update["nodes"]) == 2
+                assert "iface" in update["nodes"][0]["metrics"]
+                check_public(frame(guest))
+            assert (
+                update["nodes"][0]["metrics"]["uptime"]
+                > first["nodes"][0]["metrics"]["uptime"]
+            )
+        # Allow the Hub to see both disconnects and release the push statement.
+        assert call("/api/me")["authed"]
+        with browser(False) as guest:
+            check_public(frame(guest))
+        print("PASS WebSocket push, concurrent visibility and resubscribe")
         if soak:
             print("Sampling native Hub for 65s")
             before = snapshot(hub.pid)

@@ -2,6 +2,7 @@
 use crate::os;
 use std::fmt::Write;
 use std::fs;
+use std::fs::logged::Logged;
 
 fn read(name: &str) -> String {
     fs::read_to_string(name).unwrap_or_default()
@@ -259,9 +260,27 @@ fn volume(path: &str) -> (u64, u64) {
     }
     (out[0], out[1])
 }
-fn disks() -> (u64, u64) {
+fn disks(paths: &mut Vec<String>) -> (u64, u64) {
+    if !paths.is_empty() {
+        let mut total = 0;
+        let mut used = 0;
+        for path in paths.iter() {
+            let (size, busy) = volume(path);
+            if size == 0 {
+                total = 0;
+                break;
+            }
+            total += size;
+            used += busy;
+        }
+        if total != 0 {
+            return (total, used);
+        }
+        paths.clear();
+    }
     let mounts = read("/proc/self/mounts");
     let mut devs: Vec<&str> = Vec::new();
+    let mut complete = true;
     let mut total = 0;
     let mut used = 0;
     for line in mounts.lines() {
@@ -305,12 +324,23 @@ fn disks() -> (u64, u64) {
         if devs.contains(&key) {
             continue;
         }
-        let (size, busy) = volume(&mount.replace("\\040", " "));
+        let path = mount.replace("\\040", " ");
+        let (size, busy) = volume(&path);
         if size > 0 {
+            if paths.len() < 64 {
+                paths.push(path);
+            } else {
+                complete = false;
+            }
             devs.push(key);
             total += size;
             used += busy;
+        } else {
+            complete = false;
         }
+    }
+    if !complete {
+        paths.clear();
     }
     if total == 0 {
         return volume("/");
@@ -352,8 +382,99 @@ pub struct Sample {
     up: u64,
     load: String,
 }
-pub fn sample(spec: &str) -> Sample {
-    let stat = read("/proc/stat");
+// A positional read at offset zero asks procfs for a fresh record. These are
+// single-record files except /proc/stat, where we only need the first line.
+// Reopen on errors and fall back to the full reader for oversized records.
+struct Counter {
+    name: &'static str,
+    file: Option<fs::File>,
+}
+impl Counter {
+    fn new(name: &'static str) -> Counter {
+        Counter { name, file: None }
+    }
+    fn read<'a>(&mut self, buf: &'a mut [u8], fallback: &'a mut String) -> &'a str {
+        if self.file.is_none() {
+            self.file = fs::File::open(self.name).ok();
+        }
+        if let Some(file) = &mut self.file {
+            if let Ok(n) = file.read_at(buf, 0) {
+                let bytes = &buf[..n];
+                if (n < buf.len() && bytes.ends_with(b"\n"))
+                    || (self.name == "/proc/stat" && bytes.contains(&10))
+                {
+                    if let Ok(s) = std::str::from_utf8(bytes) {
+                        return s;
+                    }
+                }
+            }
+        }
+        self.file = None;
+        *fallback = read(self.name);
+        fallback.as_str()
+    }
+}
+// Per connection: the interface filter is fixed until the next connection.
+// Never reuse usage, rates, counters or the set of devices present in /proc.
+pub struct Collector {
+    cpu: Counter,
+    memory: Counter,
+    sockets4: Counter,
+    sockets6: Counter,
+    uptime: Counter,
+    load: Counter,
+    paths: Vec<String>,
+    devices: Vec<(String, bool)>,
+    boot: String,
+    refresh: u64,
+}
+impl Collector {
+    pub fn new() -> Collector {
+        Collector {
+            cpu: Counter::new("/proc/stat"),
+            memory: Counter::new("/proc/meminfo"),
+            sockets4: Counter::new("/proc/net/sockstat"),
+            sockets6: Counter::new("/proc/net/sockstat6"),
+            uptime: Counter::new("/proc/uptime"),
+            load: Counter::new("/proc/loadavg"),
+            paths: Vec::new(),
+            devices: Vec::new(),
+            boot: String::new(),
+            refresh: 0,
+        }
+    }
+    fn update(&mut self) {
+        let now = os::ms();
+        let changed = unsafe { os::topology_changes() };
+        if now >= self.refresh || changed & 1 != 0 {
+            self.paths.clear();
+        }
+        if now >= self.refresh || changed & 2 != 0 {
+            self.devices.clear();
+        }
+        if now >= self.refresh || self.boot.is_empty() {
+            self.boot = read("/proc/sys/kernel/random/boot_id").trim().to_string();
+            self.refresh = now + 60000;
+        }
+    }
+    fn include(&mut self, name: &str, spec: &str) -> bool {
+        for (dev, selected) in &self.devices {
+            if dev == name {
+                return *selected;
+            }
+        }
+        let selected = count_device(name, spec);
+        if self.devices.len() < 64 {
+            self.devices.push((name.to_string(), selected));
+        }
+        selected
+    }
+}
+pub fn sample(spec: &str, cache: &mut Collector) -> Sample {
+    cache.update();
+    let mut buf = [0u8; 2048];
+    let mut fallback = String::new();
+    let stat = cache.cpu.read(&mut buf[..256], &mut fallback);
     let mut total = 0;
     let mut idle = 0;
     for (i, col) in stat
@@ -377,7 +498,7 @@ pub fn sample(spec: &str) -> Sample {
     let mut avail = None;
     let mut swap = 0;
     let mut swfree = 0;
-    for l in read("/proc/meminfo").lines() {
+    for l in cache.memory.read(&mut buf, &mut fallback).lines() {
         let mut it = l.split_whitespace();
         let k = it.next().unwrap_or("");
         let b = num(it.next().unwrap_or("")) * 1024;
@@ -395,14 +516,14 @@ pub fn sample(spec: &str) -> Sample {
     if remaining > mem {
         remaining = free;
     }
-    let (disk, busy) = disks();
+    let (disk, busy) = disks(&mut cache.paths);
     let mut net = Vec::new();
     let mut rx = 0;
     let mut tx = 0;
     for row in read("/proc/net/dev").lines() {
         if let Some((dev, stats)) = row.split_once(':') {
             let name = dev.trim();
-            if !count_device(name, spec) {
+            if !cache.include(name, spec) {
                 continue;
             }
             let mut fields = stats.split_whitespace();
@@ -427,18 +548,20 @@ pub fn sample(spec: &str) -> Sample {
             hash = (hash ^ b as u64).wrapping_mul(1099511628211);
         }
     }
-    let epoch = format!(
-        "{}/{:016x}",
-        read("/proc/sys/kernel/random/boot_id").trim(),
-        hash
-    );
-    let s4 = read("/proc/net/sockstat");
-    let s6 = read("/proc/net/sockstat6");
-    let tcp =
-        sockets(&s4, "TCP", "inuse") + sockets(&s4, "TCP", "tw") + sockets(&s6, "TCP6", "inuse");
-    let udp = sockets(&s4, "UDP", "inuse") + sockets(&s6, "UDP6", "inuse");
-    let up = num(read("/proc/uptime").split('.').next().unwrap_or(""));
-    let avg = read("/proc/loadavg");
+    let epoch = format!("{}/{:016x}", cache.boot, hash);
+    let s4 = cache.sockets4.read(&mut buf, &mut fallback);
+    let mut tcp = sockets(s4, "TCP", "inuse") + sockets(s4, "TCP", "tw");
+    let mut udp = sockets(s4, "UDP", "inuse");
+    let s6 = cache.sockets6.read(&mut buf, &mut fallback);
+    tcp += sockets(s6, "TCP6", "inuse");
+    udp += sockets(s6, "UDP6", "inuse");
+    let up = num(cache
+        .uptime
+        .read(&mut buf, &mut fallback)
+        .split('.')
+        .next()
+        .unwrap_or(""));
+    let avg = cache.load.read(&mut buf, &mut fallback);
     let mut vals = avg.split_whitespace();
     let load = format!(
         "[{},{},{}]",

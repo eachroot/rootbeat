@@ -18,7 +18,8 @@ fn watch(
     legacy: bool,
 ) -> Option<()> {
     let mut sock = ws::Socket::open(ep, token, cafile)?;
-    let mut previous = collect::sample(iface);
+    let mut cache = collect::Collector::new();
+    let mut previous = collect::sample(iface, &mut cache);
     let mut hello = collect::hello(&previous, legacy);
     if !sock.text(&hello) {
         return None;
@@ -34,7 +35,7 @@ fn watch(
             return None;
         }
         if now >= due {
-            let current = collect::sample(iface);
+            let current = collect::sample(iface, &mut cache);
             if !sock.text(&current.report(
                 &previous,
                 iface,
@@ -130,10 +131,11 @@ fn main() {
         _ => usage(),
     };
     if sample {
-        let a = collect::sample(&iface);
+        let mut cache = collect::Collector::new();
+        let a = collect::sample(&iface, &mut cache);
         println!("{}", collect::hello(&a, legacy));
         thread::sleep(Duration::from_secs(1));
-        let b = collect::sample(&iface);
+        let b = collect::sample(&iface, &mut cache);
         println!(
             "{}",
             b.report(&a, &iface, false, if legacy { 0 } else { 1 })

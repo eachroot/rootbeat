@@ -29,10 +29,13 @@ pub fn days() -> i64 {
 }
 pub fn has_session(hash: &str) -> bool {
     !hash.is_empty()
-        && val(
+        && cached(
+            9,
             "SELECT 1 FROM session WHERE token_hash=?1 AND expires_at>unixepoch()",
             &[hash],
-        ) == "1"
+        )
+        .unwrap_or_default()
+            == "1"
 }
 fn valid_key(s: &str) -> bool {
     s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit())

@@ -1,6 +1,8 @@
 #![dialect(Rust)]
 use crate::{Hub, Peer, io::*, sql, web};
 
+const PUSH_QUERY: i32 = 8;
+
 pub fn flush() {
     if !script(sql::FLUSH) {
         let _ = query("ROLLBACK", &[]);
@@ -9,6 +11,10 @@ pub fn flush() {
 }
 pub fn snapshot(full: bool) -> String {
     val(sql::SNAPSHOT, &[if full { "1" } else { "0" }])
+}
+fn push_snapshot(full: bool) -> String {
+    // Reuse only the prepared statement. Bind visibility on every execution.
+    cached(PUSH_QUERY, sql::SNAPSHOT, &[if full { "1" } else { "0" }]).unwrap_or_default()
 }
 fn tasks(p: &Peer) {
     let body = val(
@@ -67,7 +73,7 @@ pub fn open(h: &mut Hub, id: u64, node: String, session: String, ip: String) {
         ping: ms(),
     };
     if p.node.is_empty() {
-        send(id, 1, &snapshot(!p.session.is_empty()));
+        send(id, 1, &push_snapshot(!p.session.is_empty()));
     } else {
         kick(h, &p.node);
         if query(
@@ -96,6 +102,11 @@ pub fn closed(h: &mut Hub, id: u64) {
         if !p.node.is_empty() {
             flush();
             let _ = query("DELETE FROM live WHERE connection=?1", &[&id.to_string()]);
+        } else if !h.peers.iter().any(|peer| peer.node.is_empty()) {
+            // No subscribers: release the large statement until the next WebSocket.
+            unsafe {
+                db_uncache(PUSH_QUERY);
+            }
         }
     }
 }
@@ -145,7 +156,7 @@ pub fn incoming(h: &mut Hub, id: u64) {
         let _ = cached(5, sql::TRAFFIC, &[node]);
         let _ = cached(
             6,
-            "INSERT INTO reading SELECT id,seen,cpu,mem_used,swap_used,disk_used,net_rx,net_tx,tcp,udp,procs FROM figures WHERE id=?1",
+            "INSERT INTO reading SELECT id,seen,cpu,mem_used,swap_used,disk_used,net_rx,net_tx,tcp,udp,procs FROM live WHERE id=?1",
             &[node],
         );
         return;
@@ -204,7 +215,11 @@ pub fn tick(h: &mut Hub) {
     h.push = time;
     let mut admin = String::new();
     let mut public = String::new();
-    let visible = web::public_page();
+    let visible = h
+        .peers
+        .iter()
+        .any(|p| p.node.is_empty() && p.session.is_empty())
+        && web::public_page();
     for p in &mut h.peers {
         if time >= p.received + 90000 {
             send(p.id, 0, "");
@@ -221,12 +236,12 @@ pub fn tick(h: &mut Hub) {
                     continue;
                 }
                 if admin.is_empty() {
-                    admin = snapshot(true);
+                    admin = push_snapshot(true);
                 }
                 send(p.id, 1, &admin);
             } else if visible {
                 if public.is_empty() {
-                    public = snapshot(false);
+                    public = push_snapshot(false);
                 }
                 send(p.id, 1, &public);
             } else {

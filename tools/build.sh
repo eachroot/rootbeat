@@ -27,8 +27,8 @@ for target in x86_64 aarch64; do
   opts=(-target "$target-linux-musl" -Oz -g0 -ffunction-sections -fdata-sections)
   "$zig" cc "${opts[@]}" -Wno-override-module -c "$name.ll" -o "$name.o"
   "$zig" cc "${opts[@]}" -fno-stack-protector -c "$t/mir-llvm/runtime/hosted.c" -o "$name.host.o"
-  lib=$work/mbed-$target
+  lib=$work/mbed-lto-$target
   "$zig" cc "${opts[@]}" -Wall -Wextra -Werror -I"$lib/include" -c src/platform.c -o "$name.platform.o"
-  "$zig" cc "${opts[@]}" -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.platform.o" -L"$lib/library" -lmbedtls -lmbedx509 -lmbedcrypto -o "dist/monitor-r-linux-$label"
+  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.platform.o" -L"$lib/library" -lmbedtls -lmbedx509 -lmbedcrypto -o "dist/monitor-r-linux-$label"
   file "dist/monitor-r-linux-$label" || true
 done

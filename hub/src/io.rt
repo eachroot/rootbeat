@@ -21,6 +21,7 @@ unsafe extern "C" {
         slot: i32,
     ) -> *const u8;
     fn db_finish() -> i32;
+    pub fn db_uncache(slot: i32);
     pub fn backup_db() -> i32;
     pub fn static_file(path: *const u8, immutable: i32);
     pub fn icon_http(p: *const u8, n: usize, png: i32) -> i32;

@@ -74,7 +74,12 @@ instructions = (
     .replace("(../README.md)", "(https://github.com/eachroot/monitor)")
 )
 put("README.md", instructions.encode())
-for name in ("USAGE.md", "docs/protocol.md", "docs/performance.md"):
+for name in (
+    "USAGE.md",
+    "docs/protocol.md",
+    "docs/performance.md",
+    "docs/single-node.md",
+):
     put(name, (root / name).read_bytes())
 put(
     "SHA256SUMS", "".join(f"{sha(v)}  {k}\n" for k, v in sorted(files.items())).encode()

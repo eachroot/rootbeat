@@ -10,7 +10,7 @@
 
 static sqlite3 *db;
 // Fixed statements on the telemetry path. No user input is part of SQL.
-static sqlite3_stmt *cached[7];
+static sqlite3_stmt *cached[9];
 static int reuse;
 static struct mg_mgr mgr;
 static volatile sig_atomic_t stopping;
@@ -154,6 +154,9 @@ int db_open(const char *path) {
     umask(0077);
     if(sqlite3_open_v2(path,&db,SQLITE_OPEN_READWRITE|SQLITE_OPEN_CREATE|SQLITE_OPEN_NOFOLLOW,NULL)) return 0;
     sqlite3_db_config(db,SQLITE_DBCONFIG_DEFENSIVE,1,NULL);
+    // Smaller initial slab for short-lived statement allocations. SQLite can
+    // still allocate larger objects on its heap or grow the page cache.
+    sqlite3_db_config(db,SQLITE_DBCONFIG_LOOKASIDE,NULL,512,24);
     if(sqlite3_create_function(db,"zone_seconds",2,SQLITE_UTF8|SQLITE_INNOCUOUS,NULL,zone_seconds,NULL,NULL)) return 0;
     sqlite3_limit(db,SQLITE_LIMIT_LENGTH,8*1024*1024);
     sqlite3_busy_timeout(db,1000);
@@ -204,6 +207,11 @@ int db_finish(void) {
     } else rc=sqlite3_finalize(stmt);
     stmt=NULL;
     return rc==SQLITE_OK;
+}
+void db_uncache(int slot) {
+    if (slot<=0 || (size_t)slot>sizeof cached/sizeof *cached || stmt) return;
+    sqlite3_finalize(cached[slot-1]);
+    cached[slot-1]=NULL;
 }
 int backup_db(void) {
     char path[]="/tmp/monitor-r-XXXXXX";

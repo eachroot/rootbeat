@@ -2,10 +2,15 @@ CREATE TABLE IF NOT EXISTS hub_event (
  seq INTEGER PRIMARY KEY, node_id INTEGER NOT NULL REFERENCES node(id) ON DELETE CASCADE,
  at INTEGER NOT NULL, kind TEXT NOT NULL
 );
+-- Decode samples once. Both protocols populate the same connection-local
+-- columns, so reads, traffic accounting and history skip JSON extraction.
 CREATE TEMP TABLE live (
   id INTEGER PRIMARY KEY, connection INTEGER UNIQUE NOT NULL,
   seen INTEGER NOT NULL DEFAULT 0, cadence INTEGER, first INTEGER, samples INTEGER NOT NULL DEFAULT 0,
-  doc TEXT NOT NULL DEFAULT '{}'
+  boot_id TEXT, iface TEXT, mem_total INTEGER, swap_total INTEGER, disk_total INTEGER,
+  uptime INTEGER, cpu REAL, load TEXT, mem_used INTEGER, swap_used INTEGER, disk_used INTEGER,
+  net_rx_total INTEGER, net_tx_total INTEGER, net_rx INTEGER, net_tx INTEGER,
+  tcp INTEGER, udp INTEGER, procs INTEGER
 );
 CREATE TEMP TABLE tally AS SELECT * FROM main.traffic;
 CREATE UNIQUE INDEX temp.by_node ON tally(node_id);
@@ -31,20 +36,7 @@ INSERT INTO reading SELECT * FROM hub_pending;
 CREATE TEMP TABLE throttle (addr TEXT NOT NULL, what TEXT NOT NULL, first INTEGER NOT NULL,
     fails INTEGER NOT NULL, PRIMARY KEY(addr,what));
 CREATE TEMP VIEW usage_now AS
- SELECT l.id,l.connection,l.seen,l.cadence,l.doc,
-  coalesce(nullif(n.billing_timezone,''),(select value from setting where key='timezone'),'UTC') AS zone,
-  coalesce(json_extract(l.doc,'$.boot_id'),'') AS boot,
-  coalesce(json_extract(l.doc,'$.net_rx_total'),0) AS rx,
-  coalesce(json_extract(l.doc,'$.net_tx_total'),0) AS tx
+ SELECT l.id,l.seen,n.traffic_reset_day AS day,n.traffic_reset_time AS cut,
+  coalesce(nullif(n.billing_timezone,''),(select value FROM setting where key='timezone'),'UTC') AS zone,
+  coalesce(l.boot_id,'') AS boot,coalesce(l.net_rx_total,0) AS rx,coalesce(l.net_tx_total,0) AS tx
  FROM live l JOIN node n ON n.id=l.id;
-CREATE TEMP VIEW figures AS
- SELECT id,seen,cadence,
-  json_extract(doc,'$.cpu') AS cpu, json_extract(doc,'$.load') AS load,
-  json_extract(doc,'$.uptime') AS uptime, json_extract(doc,'$.mem_total') AS mem_total,
-  json_extract(doc,'$.mem_used') AS mem_used, json_extract(doc,'$.swap_total') AS swap_total,
-  json_extract(doc,'$.swap_used') AS swap_used, json_extract(doc,'$.disk_total') AS disk_total,
-  json_extract(doc,'$.disk_used') AS disk_used, json_extract(doc,'$.net_rx') AS net_rx,
-  json_extract(doc,'$.net_tx') AS net_tx, json_extract(doc,'$.tcp') AS tcp,
-  json_extract(doc,'$.udp') AS udp, json_extract(doc,'$.procs') AS procs,
-  json_extract(doc,'$.iface') AS iface
- FROM live;
