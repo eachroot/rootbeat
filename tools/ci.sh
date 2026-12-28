@@ -20,4 +20,6 @@ bash tests/archive.sh
 bash hub/tests/archive.sh
 python3 hub/tests/integration.py amd64
 python3 hub/tests/integration.py arm64
-python3 tests/installer.py
+# Hosted Ubuntu restricts unprivileged UID mapping. Keep the dedicated
+# mount, user and network namespaces and the installer's isolation checks.
+python3 tests/installer.py "$@"

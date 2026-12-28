@@ -322,17 +322,17 @@ if __name__ == "__main__":
         isolate()
         asyncio.run(main())
     else:
-        os.execvp(
+        prefix = ["sudo", "-n", "--"] if sys.argv[1:] == ["--sudo-unshare"] else []
+        cmd = [
+            *prefix,
             "unshare",
-            [
-                "unshare",
-                "-Urnm",
-                "--propagation",
-                "private",
-                sys.executable,
-                "-Bu",
-                __file__,
-                "--inner",
-                *namespaces(),
-            ],
-        )
+            "-Urnm",
+            "--propagation",
+            "private",
+            sys.executable,
+            "-Bu",
+            __file__,
+            "--inner",
+            *namespaces(),
+        ]
+        os.execvp(cmd[0], cmd)

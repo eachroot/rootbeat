@@ -56,7 +56,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends qemu-user-static iproute2
       - name: Build, test and package Hub and Agent
-        run: bash tools/ci.sh
+        run: bash tools/ci.sh --sudo-unshare
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - name: Test the container with a disposable database
         run: |
@@ -71,13 +71,11 @@ jobs:
           platforms: linux/amd64,linux/arm64
           outputs: type=oci,dest=${{ runner.temp }}/rootbeat.tar
       - name: Prepare verified Docker inputs
-        if: github.event_name == 'release' && github.repository == 'eachroot/rootbeat'
         run: |
           mkdir -p publish/hub/dist
           cp -r docker VERSION publish/
           cp hub/dist/SHA256SUMS hub/dist/rootbeat-hub-*-linux.tar.gz publish/hub/dist/
       - name: Transfer only the public package and Docker files
-        if: github.event_name == 'release' && github.repository == 'eachroot/rootbeat'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: rootbeat-publish
@@ -85,10 +83,31 @@ jobs:
           retention-days: 2
           if-no-files-found: error
 
+  arm64:
+    name: Run the Hub image on native ARM64
+    needs: verify
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: tests
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rootbeat-publish
+          path: publish
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - name: Check native startup, restart and both Agent downloads
+        run: |
+          test "$(uname -m)" = aarch64
+          docker buildx build --file publish/docker/Dockerfile --platform linux/arm64 --load -t rootbeat:test publish
+          bash tests/container.sh rootbeat:test
+
   publish:
     name: Publish to Docker Hub
     if: github.event_name == 'release' && github.repository == 'eachroot/rootbeat'
-    needs: verify
+    needs: [verify, arm64]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
