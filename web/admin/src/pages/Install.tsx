@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch"
 import { Command, ConfirmDialog, copy, Field, OptionRow } from "@/components/common"
 import { nameText } from "@/components/pickers"
 import { api, badIfaceName, currentIface, type IfaceChoice, ifaceChoice, ifaceSpec, type Node } from "@/lib/api"
-import { agentLabel, installCommand, rattleVersion, registerCommand } from "@/lib/commands"
+import { agentLabel, installCommand, rootbeatVersion, registerCommand } from "@/lib/commands"
 import type { Settings } from "@/lib/settings"
 
 // The window lives on the hub; this reads it back and counts down, which is also
@@ -78,7 +78,7 @@ export function useRegisterWindow() {
 function RattleOptions() {
   return (
     <div className="space-y-1">
-      <h3 className="text-sm font-medium">Rattle Agent v{rattleVersion}</h3>
+      <h3 className="text-sm font-medium">RootBeat Agent v{rootbeatVersion}</h3>
       <p className="text-xs leading-relaxed text-muted-foreground">
         {tr("以 root 在目标 Linux 服务器执行。脚本自动识别 AMD64 和 ARM64，使用 systemd 管理服务。")}
       </p>

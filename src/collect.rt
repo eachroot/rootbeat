@@ -235,7 +235,7 @@ pub fn hello(s: &Sample, legacy: bool) -> String {
         r#"{"type":"identify","data":"#
     };
     format!(
-        "{}{{\"hostname\":{},\"os\":{},\"kernel\":{},\"arch\":{},\"virt\":{},\"cpu_name\":{},\"cpu_cores\":{},\"agent_version\":\"monitor-r/0.2.0\",\"ipv4\":{},\"ipv6\":{},\"mem_total\":{},\"swap_total\":{},\"disk_total\":{}}}}}",
+        "{}{{\"hostname\":{},\"os\":{},\"kernel\":{},\"arch\":{},\"virt\":{},\"cpu_name\":{},\"cpu_cores\":{},\"agent_version\":\"rootbeat-agent/@ROOTBEAT_VERSION@\",\"ipv4\":{},\"ipv6\":{},\"mem_total\":{},\"swap_total\":{},\"disk_total\":{}}}}}",
         prefix,
         quoted(read("/proc/sys/kernel/hostname").trim()),
         quoted(pretty),

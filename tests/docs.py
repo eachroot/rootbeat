@@ -11,6 +11,7 @@ import tarfile
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
+version = (ROOT / "VERSION").read_text().strip()
 
 
 def check(pages, exists):
@@ -66,7 +67,7 @@ def archive(path):
         digest, name = line.split("  ", 1)
         assert hashlib.sha256(files[name]).hexdigest() == digest, name
     if "start.sh" in files:
-        assert files["LICENSE"] in files["web/rattle/v0.2.0/LICENSES.txt"]
+        assert files["LICENSE"] in files[f"web/rootbeat/v{version}/LICENSES.txt"]
         for lib in ("picohttpparser", "wslay", "utf8-dfa"):
             assert b"Copyright" in files[f"licenses/{lib}-LICENSE"]
     # Keep bundled dependency notices and changelogs in their original form.
@@ -93,5 +94,5 @@ if __name__ == "__main__":
     }
     check(docs, lambda name: (ROOT / name).exists())
     if args.archives:
-        archive(Path("dist/monitor-r-0.2.0-linux.tar.gz"))
-        archive(Path("hub/dist/monitor-r-hub-0.2.0-linux.tar.gz"))
+        archive(Path(f"dist/rootbeat-agent-{version}-linux.tar.gz"))
+        archive(Path(f"hub/dist/rootbeat-hub-{version}-linux.tar.gz"))

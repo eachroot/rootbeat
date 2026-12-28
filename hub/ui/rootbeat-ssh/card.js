@@ -1,7 +1,7 @@
 (() => {
   'use strict';
-  if (window.__monitorSshMounted || location.pathname !== '/') return;
-  window.__monitorSshMounted = true;
+  if (window.__rootbeatSshMounted || location.pathname !== '/') return;
+  window.__rootbeatSshMounted = true;
   const english = {
     '关闭': 'Close',
     'SSH 黑名单': 'SSH blocklist',
@@ -35,7 +35,7 @@
   };
   const tr = text => document.documentElement.lang.startsWith('en') ? english[text] ?? text : text;
   const host = document.createElement('div');
-  host.id = 'monitor-ssh';
+  host.id = 'rootbeat-ssh';
   host.style.cssText = 'pointer-events:auto;min-width:0;position:relative;';
   const root = host.attachShadow({mode: 'open'});
   const add = (p, tag, cls, text) => {
@@ -62,7 +62,7 @@
   }
   const css = add(root, 'link');
   css.rel = 'stylesheet';
-  css.href = '/monitor-ssh/card.css';
+  css.href = '/rootbeat-ssh/card.css';
   const card = add(root, 'section','card');
   const head = add(card,'div','line head');
   const name = add(head,'h2');

@@ -11,7 +11,7 @@ def build(directory, version=None):
     # Set a deterministic start zone so the DST test restores a specific value.
     env = dict(os.environ, TZ="UTC")
     if version:
-        env["VITE_RATTLE_VERSION"] = version
+        env["VITE_ROOTBEAT_VERSION"] = version
 
     def run(*args):
         subprocess.run([npm, *args], cwd=directory, env=env, check=True)
@@ -24,5 +24,5 @@ def build(directory, version=None):
         ]
     ):
         run("test")
-    extra = ["--", "--base=/admin/rattle/"] if version else []
+    extra = ["--", "--base=/admin/rootbeat/"] if version else []
     run("run", "build", *extra)

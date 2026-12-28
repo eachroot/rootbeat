@@ -24,7 +24,7 @@ fn watch(
     if !sock.text(&hello) {
         return None;
     }
-    eprintln!("monitor-r: connected");
+    eprintln!("rootbeat-agent: connected");
     let mut seq = 1u64;
     let mut due = os::ms() + 1000;
     let mut refresh = os::ms() + 60000;
@@ -73,18 +73,18 @@ fn watch(
 
 fn usage() -> ! {
     eprintln!(
-        "monitor-r 0.2.0\n--server URL --token TOKEN [--interval 1..3600] [--iface eth0,-eth1] [--ca-file PATH] [--protocol v1|legacy]\nOr set MONITOR_SERVER, MONITOR_TOKEN, MONITOR_INTERVAL, MONITOR_IFACE, MONITOR_CA_FILE, MONITOR_PROTOCOL.\n--sample prints local metrics only. Plain HTTP is limited to loopback."
+        "rootbeat-agent @ROOTBEAT_VERSION@\n--server URL --token TOKEN [--interval 1..3600] [--iface eth0,-eth1] [--ca-file PATH] [--protocol v1|legacy]\nOr set ROOTBEAT_SERVER, ROOTBEAT_TOKEN, ROOTBEAT_INTERVAL, ROOTBEAT_IFACE, ROOTBEAT_CA_FILE, ROOTBEAT_PROTOCOL.\n--sample prints local metrics only. Plain HTTP is limited to loopback."
     );
     std::process::exit(2)
 }
 fn main() {
-    let mut server = env::var("MONITOR_SERVER").unwrap_or_default();
-    let mut token = env::var("MONITOR_TOKEN").unwrap_or_default();
-    let mut iface = env::var("MONITOR_IFACE").unwrap_or_default();
-    let mut interval = env::var("MONITOR_INTERVAL").unwrap_or_else(|_| "1".to_string());
-    let mut ca = env::var("MONITOR_CA_FILE")
+    let mut server = env::var("ROOTBEAT_SERVER").unwrap_or_default();
+    let mut token = env::var("ROOTBEAT_TOKEN").unwrap_or_default();
+    let mut iface = env::var("ROOTBEAT_IFACE").unwrap_or_default();
+    let mut interval = env::var("ROOTBEAT_INTERVAL").unwrap_or_else(|_| "1".to_string());
+    let mut ca = env::var("ROOTBEAT_CA_FILE")
         .unwrap_or_else(|_| "/etc/ssl/certs/ca-certificates.crt".to_string());
-    let mut protocol = env::var("MONITOR_PROTOCOL").unwrap_or_else(|_| "v1".to_string());
+    let mut protocol = env::var("ROOTBEAT_PROTOCOL").unwrap_or_else(|_| "v1".to_string());
     let mut sample = false;
     let mut args = env::args().skip(1);
     while let Some(arg) = args.next() {
@@ -97,7 +97,7 @@ fn main() {
             "--protocol" => protocol = args.next().unwrap_or_else(|| usage()),
             "--sample" => sample = true,
             "--version" => {
-                println!("monitor-r 0.2.0");
+                println!("rootbeat-agent @ROOTBEAT_VERSION@");
                 return;
             }
             _ => usage(),
@@ -156,7 +156,7 @@ fn main() {
         if os::ms() - start > 30000 {
             delay = 1;
         }
-        eprintln!("monitor-r: disconnected, retry in {}s", delay);
+        eprintln!("rootbeat-agent: disconnected, retry in {}s", delay);
         thread::sleep(Duration::from_secs(delay));
         delay = (delay * 2).min(60);
     }

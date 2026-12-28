@@ -1,4 +1,4 @@
-# 参与 EachRoot Monitor
+# 参与 RootBeat
 
 [English](CONTRIBUTING.md) · **简体中文**
 
@@ -6,8 +6,8 @@
 
 ## 开始前
 
-- [提交问题或功能建议](https://github.com/eachroot/monitor/issues/new/choose)时，说明组件、提交版本、Linux 架构，并用模拟数据给出最小示例。
-- 修改原生程序时，请[构建两个架构](docs/build.zh-CN.md)。不同工作副本分别设置 `MONITOR_BUILD`。测试安装器时，用 `https://monitor.example.com` 构建面板。
+- [提交问题或功能建议](https://github.com/eachroot/rootbeat/issues/new/choose)时，说明组件、提交版本、Linux 架构，并用模拟数据给出最小示例。
+- 修改原生程序时，请[构建两个架构](docs/build.zh-CN.md)。不同工作副本分别设置 `ROOTBEAT_BUILD`。测试安装器时，用 `https://rootbeat.example.com` 构建面板。
 - 测试节点只连回环地址，使用临时数据库和一次性凭据。报告中请移除令牌、Cookie、主机名、IP 地址、数据库导出和黑名单数据。
 
 ## 按改动选择检查

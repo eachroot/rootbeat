@@ -209,7 +209,7 @@ const NodeRow = memo(
         </TableCell>
         <TableCell className="hidden text-sm xl:table-cell">{p.expires}</TableCell>
         <TableCell className="text-right whitespace-nowrap">
-          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title={tr("安装 Rattle Agent")} aria-label={tr("安装 Rattle Agent")}>
+          <Button variant="ghost" size="icon" disabled={p.refused} onClick={() => p.events.open("install", p.id)} title={tr("安装 RootBeat Agent")} aria-label={tr("安装 RootBeat Agent")}>
             <Download />
           </Button>
           <Button variant="ghost" size="icon" onClick={() => p.events.open("edit", p.id)} title={tr("编辑节点")} aria-label={tr("编辑节点")}>
@@ -525,17 +525,17 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
         >
           {/* Deleting the node leaves the agent running on the machine, retrying
               with a token the hub no longer accepts. */}
-          {uninstall && (!deleting.agent_version || deleting.agent_version.startsWith("monitor-r/")) && (
+          {uninstall && (!deleting.agent_version || deleting.agent_version.startsWith("rootbeat-agent/")) && (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-sm font-medium">{tr("卸载 Rattle Agent")}</Label>
+                <Label className="text-sm font-medium">{tr("卸载 RootBeat Agent")}</Label>
                 <Button variant="ghost" size="sm" onClick={() => copy(uninstall)}>
                   <Copy className="size-4" /> {tr("复制")}
                 </Button>
               </div>
               <Command>{uninstall}</Command>
               <p className="text-xs text-muted-foreground">
-                {tr("在目标机器上以 root 执行，仅移除 monitor-r 服务、程序和配置。")}
+                {tr("在目标机器上以 root 执行，仅移除 rootbeat-agent 服务、程序和配置。")}
               </p>
             </div>
           )}

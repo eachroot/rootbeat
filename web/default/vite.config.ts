@@ -16,11 +16,11 @@ export default defineConfig({
     assetsInlineLimit: (file) => (file.includes("/country-flag-icons/") ? false : undefined),
   },
   // A theme reads public data only, so any hub with its status page open can
-  // serve as the source: MONITOR_HUB=https://hub.example.com npm run dev.
+  // serve as the source: ROOTBEAT_HUB=https://hub.example.com npm run dev.
   // changeOrigin sends that hub its own name as Host, which the proxy or CDN in
   // front of it routes by.
   server: {
     fs: { allow: [import.meta.dirname, import.meta.dirname + "/../shared"] },
-    proxy: { "/api": { target: process.env.MONITOR_HUB || "http://127.0.0.1:28081", changeOrigin: true, ws: true } },
+    proxy: { "/api": { target: process.env.ROOTBEAT_HUB || "http://127.0.0.1:28081", changeOrigin: true, ws: true } },
   },
 })

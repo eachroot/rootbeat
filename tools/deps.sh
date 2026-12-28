@@ -14,7 +14,7 @@ get zig.whl 806316453d1ede7174ed3fefb8e5348154629089c3bb5fe812dfd0e172fac130 htt
 z=$!
 get mbed.tar.bz2 bc54b818e87f49c0b3281dd85d24adaede0e63b4e822e3fbd49c005a38b9595b https://github.com/Mbed-TLS/mbedtls/releases/download/mbedtls-3.6.8/mbedtls-3.6.8.tar.bz2 &
 m=$!
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 mkdir -p "$work"
 if [ ! -d "$work/toolchain" ]; then
   mkdir -p "$work/toolchain"

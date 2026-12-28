@@ -120,7 +120,7 @@ impl Socket {
             return None;
         }
         let req = format!(
-            "GET {} HTTP/1.1\r\nHost: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {}\r\nUser-Agent: monitor-r/0.2.0\r\n\r\n",
+            "GET {} HTTP/1.1\r\nHost: {}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {}\r\nAuthorization: Bearer {}\r\nUser-Agent: rootbeat-agent/@ROOTBEAT_VERSION@\r\n\r\n",
             ep.path,
             ep.authority,
             os::line(&key, 24),

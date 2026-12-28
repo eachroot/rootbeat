@@ -130,7 +130,7 @@ def reads(proc):
 async def measure(d, binaries, mode, seconds, ca, guard):
     # Separate inodes avoid shared executable pages changing PSS between paired tests.
     def launch(label, args, **env):
-        name = ("monitor-r-hub" if label == "hub" else "monitor-r") + "-linux-amd64"
+        name = ("rootbeat-hub" if label == "hub" else "rootbeat-agent") + "-linux-amd64"
         src = binaries or (root / "hub/dist" if label == "hub" else root / "dist")
         path = d / label
         shutil.copyfile(src / name, path)
@@ -203,12 +203,12 @@ async def measure(d, binaries, mode, seconds, ca, guard):
     agent = launch(
         "agent",
         [],
-        MONITOR_SERVER=origin,
-        MONITOR_TOKEN=token,
-        MONITOR_CA_FILE=str(d.parent / "ca.pem"),
-        MONITOR_INTERVAL="1",
-        MONITOR_IFACE="",
-        MONITOR_PROTOCOL="v1",
+        ROOTBEAT_SERVER=origin,
+        ROOTBEAT_TOKEN=token,
+        ROOTBEAT_CA_FILE=str(d.parent / "ca.pem"),
+        ROOTBEAT_INTERVAL="1",
+        ROOTBEAT_IFACE="",
+        ROOTBEAT_PROTOCOL="v1",
     )
     await asyncio.sleep(3.5)
 
@@ -242,7 +242,7 @@ async def measure(d, binaries, mode, seconds, ca, guard):
         assert len(pushes) >= seconds // 3 and pushes[-1] - pushes[0] >= seconds - 4
         stats["pushes"] = len(pushes)
     assert all(b - a >= seconds - 1 for a, b in zip(first, check()))
-    assert (d / "agent.log").read_text().count("monitor-r: connected") == 1
+    assert (d / "agent.log").read_text().count("rootbeat-agent: connected") == 1
     log = (d / "hub.log").read_text()
     assert "SQLite" not in log and "flush failed" not in log
     assert stats["hub"]["cpu_sched_pct"] > 0 and stats["agent"]["cpu_sched_pct"] > 0

@@ -36,7 +36,7 @@ def main():
     if len(sys.argv) != 5 or any(a == b for a, b in zip(isolated(), sys.argv[2:])):
         raise RuntimeError("missing private namespaces")
     assert socket.if_nameindex() == [(1, "lo")]
-    os.environ["MONITOR_IFACE"] = ""
+    os.environ["ROOTBEAT_IFACE"] = ""
 
     def run(*cmd):
         subprocess.run(cmd, check=True)

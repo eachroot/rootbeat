@@ -249,7 +249,7 @@ function computeTaskStats(
 
 // ==================== 数据获取 ====================
 
-async function fetchMonitorPingRecords(uuid: string, hours: number): Promise<PingChartData> {
+async function fetchRootBeatPingRecords(uuid: string, hours: number): Promise<PingChartData> {
   const res = await getNodeMetrics(uuid, { hours, series: 'ping' })
   const pingList = res.ping || []
   const probeNames = res.probes || {}
@@ -320,7 +320,7 @@ async function fetchRecords() {
   error.value = null
 
   try {
-    const result = await fetchMonitorPingRecords(uuid, hours)
+    const result = await fetchRootBeatPingRecords(uuid, hours)
 
     if (requestId !== fetchRequestId)
       return

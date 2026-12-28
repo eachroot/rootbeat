@@ -4,7 +4,7 @@
   "description": "内置状态面板，黑白配色",
   "version": "1.5.0",
   "author": "EachRoot · stqfdyr",
-  "url": "https://github.com/eachroot/monitor",
+  "url": "https://github.com/eachroot/rootbeat",
   "config": [
     {
       "key": "show_summary",

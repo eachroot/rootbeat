@@ -104,7 +104,7 @@ void db_uncache(int slot) {
     cached[slot-1]=NULL;
 }
 int backup_db(void) {
-    char path[]="/tmp/monitor-r-XXXXXX";
+    char path[]="/tmp/rootbeat-hub-XXXXXX";
     int fd=mkstemp(path);
     if(fd<0) return 0;
     close(fd);

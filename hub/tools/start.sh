@@ -9,4 +9,4 @@ case "$(uname -m)" in
     *) echo "Linux AMD64 or ARM64 required" >&2; exit 1 ;;
 esac
 umask 077
-exec "$base/monitor-r-hub-linux-$arch" --www "$base/web" "$@"
+exec "$base/rootbeat-hub-linux-$arch" --www "$base/web" "$@"

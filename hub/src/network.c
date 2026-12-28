@@ -173,7 +173,7 @@ static int file_response(const char *path, const char *type, const char *extra) 
 
 int serve_backup(const char *path) {
     return file_response(path, "application/octet-stream",
-        "Content-Disposition: attachment; filename=\"monitor-r.db\"\r\nCache-Control: no-store\r\n");
+        "Content-Disposition: attachment; filename=\"rootbeat.db\"\r\nCache-Control: no-store\r\n");
 }
 
 void static_file(const char *path, int immutable) {

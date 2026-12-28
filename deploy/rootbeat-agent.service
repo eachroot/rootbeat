@@ -1,5 +1,5 @@
 [Unit]
-Description=Monitor Rattle compatible Linux agent
+Description=RootBeat Agent for Linux
 Wants=network-online.target
 After=network-online.target
 StartLimitIntervalSec=120
@@ -8,9 +8,9 @@ StartLimitBurst=6
 [Service]
 Type=simple
 DynamicUser=yes
-User=monitor-r
-EnvironmentFile=/etc/monitor-r/agent.env
-ExecStart=/opt/monitor-r/monitor-r
+User=rootbeat
+EnvironmentFile=/etc/rootbeat/agent.env
+ExecStart=/opt/rootbeat/rootbeat-agent
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

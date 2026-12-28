@@ -102,7 +102,7 @@ function useTheme() {
 
 export default function App() {
   const { locale } = useLanguage()
-  useEffect(() => { document.title = `EachRoot Monitor · ${tr("后台")}` }, [locale])
+  useEffect(() => { document.title = `RootBeat · ${tr("后台")}` }, [locale])
   const [path, go] = usePath()
   const [dark, toggleTheme] = useTheme()
   const [me, setMe] = useState<Me | null>(null)
@@ -164,7 +164,7 @@ export default function App() {
             {/* The site name is the way back to the status page, as in the
                 theme's own header. */}
             <a href="/" className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70">
-              {me.site_name || "Monitor"}
+              {me.site_name || "RootBeat"}
             </a>
             <span className="hidden text-xs text-muted-foreground sm:inline">{tr("后台")}</span>
             <div className="flex-1" />

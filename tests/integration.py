@@ -22,7 +22,7 @@ qemu = (
     or shutil.which("qemu-aarch64-static")
     or shutil.which("qemu-aarch64")
     or (
-        Path(os.getenv("MONITOR_BUILD", str(Path.home() / ".cache/monitor-r/0.1.29")))
+        Path(os.getenv("ROOTBEAT_BUILD", str(Path.home() / ".cache/rootbeat/0.1.29")))
         / "qemu/usr/bin/qemu-aarch64-static"
     )
 )
@@ -39,14 +39,14 @@ def stop(proc):
 
 
 def test(seconds, probes):
-    hubfile = root / "hub/dist/monitor-r-hub-linux-amd64"
+    hubfile = root / "hub/dist/rootbeat-hub-linux-amd64"
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     site = f"127.0.0.1:{port}"
     with tempfile.TemporaryDirectory() as d, contextlib.ExitStack() as stack:
         logs = stack.enter_context(open(Path(d) / "hub.log", "w+"))
-        argv = [hubfile, "--listen", site, "--db", str(Path(d) / "monitor.db")]
+        argv = [hubfile, "--listen", site, "--db", str(Path(d) / "rootbeat.db")]
         password = secrets.token_hex(24)
         (Path(d) / "seed").write_text(password)
         argv += ["--site", "https://localhost.test", "--init-password-file", "seed"]
@@ -95,19 +95,19 @@ def test(seconds, probes):
             ids[name] = nid
             env = dict(
                 os.environ,
-                MONITOR_SERVER="http://" + site,
-                MONITOR_TOKEN=token,
-                MONITOR_PROTOCOL="v1",
-                MONITOR_INTERVAL="1",
+                ROOTBEAT_SERVER="http://" + site,
+                ROOTBEAT_TOKEN=token,
+                ROOTBEAT_PROTOCOL="v1",
+                ROOTBEAT_INTERVAL="1",
             )
             proc = subprocess.Popen(cmd, cwd=d, env=env, stdout=subprocess.DEVNULL)
             stack.callback(stop, proc)
             agents[name] = proc
 
-        start("legacy", [dist / "monitor-r-linux-amd64", "--protocol", "legacy"])
-        start("v1", [dist / "monitor-r-linux-amd64"])
+        start("legacy", [dist / "rootbeat-agent-linux-amd64", "--protocol", "legacy"])
+        start("v1", [dist / "rootbeat-agent-linux-amd64"])
         if probes:
-            start("arm", [qemu, dist / "monitor-r-linux-arm64"])
+            start("arm", [qemu, dist / "rootbeat-agent-linux-arm64"])
         time.sleep(5)
 
         def check():
@@ -179,7 +179,7 @@ def test(seconds, probes):
             stop(p)
         time.sleep(1)
         if probes:
-            con = sqlite3.connect(Path(d) / "monitor.db")
+            con = sqlite3.connect(Path(d) / "rootbeat.db")
             print(
                 "ping fields",
                 [r[1] for r in con.execute("pragma table_info(ping_record)")],

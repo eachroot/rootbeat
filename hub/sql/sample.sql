@@ -1,4 +1,4 @@
--- EachRoot Monitor v1. The current connection owns its sequence and base.
+-- RootBeat v1. The current connection owns its sequence and base.
 UPDATE live SET
  seen=unixepoch(), first=coalesce(first,cast(?3 as integer)),
  cadence=CASE WHEN samples>0 THEN max(1,round((cast(?3 as integer)-first)/(1000.0*samples))) END,

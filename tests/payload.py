@@ -16,7 +16,7 @@ def open_agent(stack, listener, protocol):
     origin = "http://127.0.0.1:" + str(listener.getsockname()[1])
     p = subprocess.Popen(
         [
-            dist / "monitor-r-linux-amd64",
+            dist / "rootbeat-agent-linux-amd64",
             "--protocol",
             protocol,
             "--server",

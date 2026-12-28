@@ -359,7 +359,7 @@ export async function getDailyExchangeRates(): Promise<{
   rates: ExchangeRates
   source: ExchangeRateSource
 }> {
-  if (import.meta.env.VITE_MONITOR_ONLINE_RATES !== 'true')
+  if (import.meta.env.VITE_ROOTBEAT_ONLINE_RATES !== 'true')
     return { rates: DEFAULT_EXCHANGE_RATES, source: 'default' }
 
   const today = getTodayDateKey()

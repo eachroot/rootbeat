@@ -26,7 +26,7 @@ function GithubMark() {
 // shows: a reason left in the browser would surface on a later, unrelated
 // sign-in page, or expire while a failed /api/me is being retried. The Path
 // below must match the one the hub sets (`failure_cookie` in auth.rs).
-const FAILURE_COOKIE = "monitor_login_error"
+const FAILURE_COOKIE = "rootbeat_login_error"
 let pendingError = callbackError()
 
 function callbackError(): string {

@@ -1,4 +1,4 @@
-"""Independent stdlib client for the EachRoot Monitor v1 contract. Loopback only."""
+"""Independent stdlib client for the RootBeat v1 contract. Loopback only."""
 
 import base64
 import json

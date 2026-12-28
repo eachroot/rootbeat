@@ -8,7 +8,7 @@ const hubErrors: Readonly<Record<string, string>> = {
   "任务参数有误，请检查地址、端口和间隔": "Check the task address, port and interval.",
   "备份失败": "Backup failed",
   "整理失败": "Compaction failed",
-  "Rattle Hub 暂不提供此接口": "Rattle Hub does not support this endpoint yet.",
+  "RootBeat Hub 暂不提供此接口": "RootBeat Hub does not support this endpoint yet.",
   "尝试过多，请稍后重试": "Too many attempts. Try again later.",
   "密码错误": "Incorrect password",
   "需要登录后查看": "Sign in to view this page.",

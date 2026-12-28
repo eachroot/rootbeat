@@ -23,7 +23,7 @@ python3 -B tests/single_node.py --baseline ./baseline --modes tls panel --second
 
 ## 采集与存储优化
 
-一个 Hub 只接一个 Agent，每秒采样一次，关闭额外 TCP 探测。对照组为 `2b0b2d1`，优化组为 `26f9f4c`。两次构建的版本号都是 `0.2.0`，都使用 EachRoot Monitor v1、同一套指标和相同历史保留设置。
+一个 Hub 只接一个 Agent，每秒采样一次，关闭额外 TCP 探测。对照组为 `2b0b2d1`，优化组为 `26f9f4c`。两次构建的版本号都是 `0.2.0`，都使用 RootBeat v1、同一套指标和相同历史保留设置。
 
 ### 结果
 
@@ -74,7 +74,7 @@ CPU 百分比以一个逻辑核为 100%，RSS 表示常驻内存。表中每个�
 
 ## 复现
 
-先用相应提交的构建脚本分别构建两个版本，使用单独的 `MONITOR_BUILD` 目录。把基线的 `monitor-r-linux-amd64` 与 `monitor-r-hub-linux-amd64` 放到同一目录。在候选版本仓库根目录执行。脚本需要 Linux、Python 3.12、OpenSSL、系统 CA 文件和可读的进程调度统计。
+先用相应提交的构建脚本分别构建两个版本，使用单独的 `ROOTBEAT_BUILD` 目录。把基线的 `rootbeat-agent-linux-amd64` 与 `rootbeat-hub-linux-amd64` 放到同一目录。在候选版本仓库根目录执行。脚本需要 Linux、Python 3.12、OpenSSL、系统 CA 文件和可读的进程调度统计。
 
 ```bash
 # 只测当前构建

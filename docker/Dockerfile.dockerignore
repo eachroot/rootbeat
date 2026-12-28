@@ -1,0 +1,5 @@
+**
+!VERSION
+!docker/entrypoint.sh
+!hub/dist/SHA256SUMS
+!hub/dist/rootbeat-hub-*-linux.tar.gz

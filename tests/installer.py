@@ -17,16 +17,17 @@ import subprocess
 import sys
 import time
 from integration import qemu, root, stop
+version = (root / "VERSION").read_text().strip()
 
-domain = "monitor.example.com"
+domain = "rootbeat.example.com"
 site = "https://" + domain
 public = root / ".build/panel/public"
-binfile = Path("/opt/monitor-r/monitor-r")
-conf = Path("/etc/monitor-r/agent.env")
-unit = Path("/etc/systemd/system/monitor-r.service")
+binfile = Path("/opt/rootbeat/rootbeat-agent")
+conf = Path("/etc/rootbeat/agent.env")
+unit = Path("/etc/systemd/system/rootbeat-agent.service")
 shim = Path("/opt/shim")
 ca = Path("/etc/ssl/certs/ca-certificates.crt")
-hubfile = root / "hub/dist/monitor-r-hub-linux-amd64"
+hubfile = root / "hub/dist/rootbeat-hub-linux-amd64"
 log = Path("/run/hub.log")
 corrupt = False
 
@@ -80,19 +81,18 @@ if [ "$1" = -m ]; then echo "$TEST_ARCH"; else exec /usr/bin/uname "$@"; fi
     (shim / "systemctl").write_text("""#!/bin/sh
 set -eu
 case "$*" in
-  *monitor-agent*) exit 3;;
   'daemon-reload') exit 0;;
-  *monitor-r.service) ;;
+  *rootbeat-agent.service) ;;
   *) exit 20;;
 esac
 case "$1" in
-  cat) test -f /etc/systemd/system/monitor-r.service;;
+  cat) test -f /etc/systemd/system/rootbeat-agent.service;;
   is-enabled) test -f /run/enabled;;
   is-active) test -f /run/active;;
   enable) touch /run/enabled;;
   start|restart)
-    test -x /opt/monitor-r/monitor-r
-    test -r /etc/monitor-r/agent.env
+    test -x /opt/rootbeat/rootbeat-agent
+    test -r /etc/rootbeat/agent.env
     if [ "$1" = restart ] && [ -f /run/fail ]; then exit 2; fi
     touch /run/active;;
   stop) rm -f /run/active;;
@@ -132,9 +132,9 @@ async def serve(reader, writer):
             await asyncio.gather(*tasks, return_exceptions=True)
         else:
             assert route in (
-                "/rattle/install.sh",
-                "/rattle/v0.2.0/monitor-r-linux-amd64",
-                "/rattle/v0.2.0/monitor-r-linux-arm64",
+                "/rootbeat/install.sh",
+                f"/rootbeat/v{version}/rootbeat-agent-linux-amd64",
+                f"/rootbeat/v{version}/rootbeat-agent-linux-arm64",
             )
             data = (public / route[1:]).read_bytes()
             if corrupt and "linux-" in route:
@@ -185,7 +185,7 @@ def exercise():
             "CURL_CA_BUNDLE": str(ca),
         }
         # Exercise exactly the pipe used by the panel. Keep synthetic credentials out of output.
-        cmd = "curl -qfsS --max-time 60 " + site + '/rattle/install.sh | sh -s -- "$@"'
+        cmd = "curl -qfsS --max-time 60 " + site + '/rootbeat/install.sh | sh -s -- "$@"'
         res = subprocess.run(
             ["sh", "-c", cmd, "test", *args], env=env, capture_output=True, timeout=15
         )
@@ -195,7 +195,7 @@ def exercise():
             res.stderr.decode()[-300:],
         )
         if not fail:
-            assert b"Rattle Agent" in res.stdout or b"not installed" in res.stdout
+            assert b"RootBeat Agent" in res.stdout or b"not installed" in res.stdout
 
     def online(arch, label):
         settings = dict(
@@ -211,7 +211,7 @@ def exercise():
                 data = api("nodes")["nodes"]
                 n = next((n for n in data if n["name"] == label), None)
                 if n and n["online"] and (n.get("metrics") or {}).get("mem_total"):
-                    assert n["agent_version"] == "monitor-r/0.2.0"
+                    assert n["agent_version"] == f"rootbeat-agent/{version}"
                     assert n["arch"] == ("x86_64" if arch == "amd64" else "aarch64")
                     # The Hub first reports a cadence once two samples arrive.
                     if n["interval"] is None:
@@ -253,11 +253,11 @@ def exercise():
         install(machine, *args, "--interval", "2", "--iface", "eth0,-eth1")
         assert (
             binfile.read_bytes()
-            == (root / "dist" / ("monitor-r-linux-" + arch)).read_bytes()
+            == (root / "dist" / ("rootbeat-agent-linux-" + arch)).read_bytes()
         )
-        assert unit.read_bytes() == (root / "deploy/monitor-r.service").read_bytes()
+        assert unit.read_bytes() == (root / "deploy/rootbeat-agent.service").read_bytes()
         assert conf.stat().st_mode & 0o777 == 0o600
-        assert "MONITOR_IFACE=eth0,-eth1\n" in conf.read_text()
+        assert "ROOTBEAT_IFACE=eth0,-eth1\n" in conf.read_text()
         online(arch, "single" if arch == "amd64" else "batch")
         if arch == "arm64":
             api("register-window", method="DELETE")
@@ -275,8 +275,8 @@ def exercise():
         assert conf.read_bytes() == prev and Path("/run/active").exists()
         install(arch, "--upgrade", "--iface", "")
         assert (
-            "MONITOR_IFACE=" not in conf.read_text()
-            and "MONITOR_INTERVAL=2" in conf.read_text()
+            "ROOTBEAT_IFACE=" not in conf.read_text()
+            and "ROOTBEAT_INTERVAL=2" in conf.read_text()
         )
         install(arch, "--uninstall")
         assert not any(x.exists() for x in [conf, unit, binfile, Path("/run/active")])
@@ -302,7 +302,7 @@ async def main():
                 "--listen",
                 "127.0.0.1:28080",
                 "--db",
-                "/run/monitor.db",
+                "/run/rootbeat.db",
                 "--init-password-file",
                 "/run/seed",
             ],

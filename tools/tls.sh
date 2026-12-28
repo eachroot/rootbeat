@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 zig=$work/ziglang/zig
 cd "$work"
 for target in x86_64 aarch64; do

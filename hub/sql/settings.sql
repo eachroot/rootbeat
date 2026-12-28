@@ -1,5 +1,5 @@
 SELECT json_object(
- 'site_name',coalesce((SELECT value FROM setting WHERE key='site_name'),'EachRoot Monitor'),
+ 'site_name',coalesce((SELECT value FROM setting WHERE key='site_name'),'RootBeat'),
  'retention_days',?1,'public_page',coalesce((SELECT value FROM setting WHERE key='public_page'),'on'),
  'timezone',coalesce((SELECT value FROM setting WHERE key='timezone'),''),
  'timezone_system','UTC','timezone_offset',zone_seconds((SELECT value FROM setting WHERE key='timezone'),unixepoch()),

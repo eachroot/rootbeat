@@ -1,14 +1,13 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/../..
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 work=$(cd "$work" && pwd -P)
 t=$work/toolchain
 zig=$work/ziglang/zig
 out=$work/hub
 mkdir -p "$out/src" hub/dist
-cp hub/src/*.rt "$out/src/"
-cp src/memory.rt "$out/src/memory.rt"
+python3 -B tools/version.py --stage hub "$out/src"
 python3 -B - "$out/src/sql.rt" <<'PY'
 from pathlib import Path
 from hub.tools.themes import load_themes
@@ -53,6 +52,6 @@ for target in x86_64 aarch64; do
   "$zig" cc "${native[@]}" -I"$out/picohttpparser" -I"$out/wslay/lib/includes" -c hub/src/network.c -o "$name.network.o"
   # A reused build directory may contain unrelated or retired object files.
   objects=("$out/$target"/{sqlite3,argon2,core,encoding,ref,blake2b,picohttpparser,wslay_event,wslay_frame,wslay_net,wslay_queue}.o)
-  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.native.o" "$name.network.o" "${objects[@]}" -L"$lib/library" -lmbedcrypto -o "hub/dist/monitor-r-hub-linux-$label"
-  file "hub/dist/monitor-r-hub-linux-$label"
+  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.native.o" "$name.network.o" "${objects[@]}" -L"$lib/library" -lmbedcrypto -o "hub/dist/rootbeat-hub-linux-$label"
+  file "hub/dist/rootbeat-hub-linux-$label"
 done

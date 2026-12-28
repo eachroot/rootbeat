@@ -2,7 +2,7 @@ export type Locale = "zh-CN" | "en-US"
 export type Preference = "auto" | "zh" | "en"
 export type Language = Readonly<{ preference: Preference, locale: Locale }>
 
-const storageKey = "eachroot.monitor.language"
+const storageKey = "rootbeat.language"
 const listeners = new Set<() => void>()
 
 export function detectLanguage(languages: readonly string[]): Locale {

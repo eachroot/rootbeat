@@ -22,7 +22,7 @@ const showFiling = computed(() => showIcp.value || showPolice.value)
       <div class="flex gap-1 items-center">
         {{ tr('本站作者') }}
         <a
-          data-site-author href="https://github.com/eachroot/monitor" target="_blank" rel="noopener noreferrer"
+          data-site-author href="https://github.com/eachroot/rootbeat" target="_blank" rel="noopener noreferrer"
           class="transition-opacity hover:opacity-80"
         >
           <span class="font-medium text-foreground">EachRoot</span>

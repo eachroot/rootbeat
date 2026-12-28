@@ -1,6 +1,6 @@
 import { tr, hubError } from '@/i18n'
 /**
- * EachRoot Monitor REST API & WebSocket Client
+ * RootBeat REST API & WebSocket Client
  * 适用于 monitor-theme-emerald
  */
 
@@ -45,7 +45,7 @@ export interface Metrics {
   procs: number
 }
 
-export interface MonitorNode {
+export interface RootBeatNode {
   id: number
   name: string
   sort: number
@@ -92,7 +92,7 @@ export interface MonitorNode {
 }
 
 export interface NodesResponse {
-  nodes: MonitorNode[]
+  nodes: RootBeatNode[]
 }
 
 export interface MetricsPoint {
@@ -258,7 +258,7 @@ export async function saveThemeConfig(values: Record<string, unknown>): Promise<
 }
 
 /** 校验节点数据完整性，防止异常节点导致页面白屏 */
-export function safeNodes(nodes: MonitorNode[]): MonitorNode[] {
+export function safeNodes(nodes: RootBeatNode[]): RootBeatNode[] {
   const isNonNegNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v >= 0
   const requiredFields = [
     'uptime',

@@ -163,7 +163,7 @@ export default function App() {
   // name. The site name rather than a fixed string, since the hub lets an operator
   // rename the site.
   useEffect(() => {
-    document.title = [selected?.name, me?.site_name || "Monitor"].filter(Boolean).join(" · ")
+    document.title = [selected?.name, me?.site_name || "RootBeat"].filter(Boolean).join(" · ")
   }, [selected?.name, me?.site_name])
 
   // Only while there is nothing else to show. Once `me` has loaded, a later
@@ -185,7 +185,7 @@ export default function App() {
           {/* The site name is the way back to the list, so a node page needs
               no back button of its own. */}
           <button className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70" onClick={() => go(null)}>
-            {me.site_name || "Monitor"}
+            {me.site_name || "RootBeat"}
           </button>
           <div className="flex-1" />
           <LanguagePicker />
@@ -234,7 +234,7 @@ export default function App() {
         )}
       </main>
       <footer className="mx-auto max-w-[1400px] px-4 pb-5 text-xs text-muted-foreground sm:px-6">
-        {tr("本站作者")} <a data-site-author href="https://github.com/eachroot/monitor" target="_blank"
+        {tr("本站作者")} <a data-site-author href="https://github.com/eachroot/rootbeat" target="_blank"
           rel="noopener noreferrer" className="font-medium text-foreground hover:underline">EachRoot</a>
       </footer>
     </div>

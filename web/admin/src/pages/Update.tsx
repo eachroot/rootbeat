@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch"
 
 import { Command, copy, OptionRow } from "@/components/common"
 import { api, behind, type Node } from "@/lib/api"
-import { agentLabel, rattleUpdates, rattleVersion, upgradeCommand } from "@/lib/commands"
+import { agentLabel, rootbeatUpdates, rootbeatVersion, upgradeCommand } from "@/lib/commands"
 
 export type Versions = { hub: string; hub_latest: string; agent_latest: string; protocol?: string; notice: boolean }
 
@@ -22,7 +22,7 @@ export function useVersions() {
   return { versions, reload: load }
 }
 
-const releaseUrl = (version: string) => `https://github.com/eachroot/monitor/releases/tag/v${version}`
+const releaseUrl = (version: string) => `https://github.com/eachroot/rootbeat/releases/tag/v${version}`
 
 /** `v1.2.0 → v1.3.0` when something is published, the running version alone otherwise. */
 function VersionPair({ current, latest }: { current: string; latest: string }) {
@@ -61,7 +61,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
 }) {
   const [saving, setSaving] = useState(false)
   if (!versions) return null
-  const outdated = rattleUpdates(nodes)
+  const outdated = rootbeatUpdates(nodes)
   const offline = outdated.filter((n) => !n.online).length
   const upgrade = refusal ? "" : upgradeCommand(site)
   const unreachable = !versions.hub_latest
@@ -84,7 +84,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
       {unreachable && (
         <Card className="p-5">
           <p className="text-sm text-muted-foreground">
-            {tr("暂时无法获取 Hub 的最新版本。Rattle Agent 仍可从本站安装。")}
+            {tr("暂时无法获取 Hub 的最新版本。RootBeat Agent 仍可从本站安装。")}
           </p>
         </Card>
       )}
@@ -92,8 +92,8 @@ export function Update({ versions, reload, nodes, site, refusal }: {
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-medium">Rattle Hub</h3>
-            {versions.protocol === "eachroot-monitor/1" && <Badge variant="secondary">EachRoot Monitor v1</Badge>}
+            <h3 className="text-sm font-medium">RootBeat Hub</h3>
+            {versions.protocol === "rootbeat/1" && <Badge variant="secondary">RootBeat v1</Badge>}
           </div>
           <div className="flex items-center gap-3">
             <VersionPair current={versions.hub} latest="" />
@@ -106,22 +106,22 @@ export function Update({ versions, reload, nodes, site, refusal }: {
             )}
           </div>
         </div>
-        {versions.protocol === "eachroot-monitor/1" && (
+        {versions.protocol === "rootbeat/1" && (
           <p className="text-xs leading-relaxed text-muted-foreground">
-            {tr("本站默认使用 EachRoot Monitor v1 协议，兼容 0.1.x Agent。升级时先更新 Hub，确认原有节点在线，再分批更新 Agent。")}
+            {tr("本站使用 RootBeat v1 协议。")}
           </p>
         )}
       </Card>
 
       <Card className="gap-4 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-medium">Rattle Agent</h3>
+          <h3 className="text-sm font-medium">RootBeat Agent</h3>
           <span className="text-xs text-muted-foreground">
-            {tr("本站版本 v")}{rattleVersion} · {outdated.length} {tr("台待升级")}
+            {tr("本站版本 v")}{rootbeatVersion} · {outdated.length} {tr("台待升级")}
           </span>
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {tr("仅升级已安装的 Rattle Agent。以 root 执行，自动识别 AMD64 和 ARM64，保留凭证、网卡和上报间隔。")}
+          {tr("仅升级已安装的 RootBeat Agent。以 root 执行，自动识别 AMD64 和 ARM64，保留凭证、网卡和上报间隔。")}
         </p>
         {upgrade ? (
           <>
@@ -171,7 +171,7 @@ export function Update({ versions, reload, nodes, site, refusal }: {
 
       <OptionRow
         title={tr("更新提醒")}
-        hint={tr("有节点低于本站 Rattle Agent 版本时，在导航中提醒")}
+        hint={tr("有节点低于本站 RootBeat Agent 版本时，在导航中提醒")}
         toggle
       >
         <Switch checked={versions.notice} disabled={saving} onCheckedChange={setNotice} />

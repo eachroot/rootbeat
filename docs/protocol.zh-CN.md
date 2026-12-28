@@ -1,8 +1,8 @@
-# EachRoot Monitor v1
+# RootBeat v1
 
 [English](protocol.md) · **简体中文**
 
-本文定义 EachRoot Monitor 0.2.0 的 Agent 接入协议。协议标识为 `eachroot-monitor/1`，登录管理端后可通过 `GET /api/version` 查看 `protocol`。版本由 URL 选择。后续若改变数组顺序、字段含义或连接状态机，使用新的主版本路径。
+本文定义 RootBeat 0.2.0 的 Agent 接入协议。协议标识为 `rootbeat/1`，登录管理端后可通过 `GET /api/version` 查看 `protocol`。版本由 URL 选择。后续若改变数组顺序、字段含义或连接状态机，使用新的主版本路径。
 
 ## 获取凭据
 
@@ -12,7 +12,7 @@
 
 ```http
 POST /api/v1/agent/enroll HTTP/1.1
-Host: monitor.example.com
+Host: rootbeat.example.com
 Authorization: Bearer <register_key>
 Content-Type: text/plain; charset=utf-8
 Content-Length: 8
@@ -26,7 +26,7 @@ worker-1
 
 ## 建立连接
 
-Agent 向 `wss://monitor.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSocket 升级，在请求头使用 `Authorization: Bearer <节点令牌>`。远程连接校验证书和主机名。明文仅供回环测试。使用 WebSocket 版本 13，客户端发送的帧必须带掩码。成功返回 101，凭据无效返回 401。一个节点只保留一条活动连接，新连接会替换旧连接。
+Agent 向 `wss://rootbeat.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSocket 升级，在请求头使用 `Authorization: Bearer <节点令牌>`。远程连接校验证书和主机名。明文仅供回环测试。使用 WebSocket 版本 13，客户端发送的帧必须带掩码。成功返回 101，凭据无效返回 401。一个节点只保留一条活动连接，新连接会替换旧连接。
 
 应用消息为 UTF-8 JSON 文本，每条包含一个对象。发往 Hub 的消息最多 32 KiB，发往 Agent 的消息最多 64 KiB。双方可以同时发出首条消息，先后顺序只在各自发送方向上有约束。
 
@@ -40,7 +40,7 @@ Agent 向 `wss://monitor.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSoc
 ### 机器信息
 
 ```json
-{"type":"identify","data":{"agent_version":"monitor-r/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
+{"type":"identify","data":{"agent_version":"rootbeat-agent/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
 ```
 
 `data` 为对象。`agent_version` 必填，长度为 1 到 64 个字符。可选的字符串有 `hostname`、`os`、`kernel`、`arch`、`virt`、`cpu_name`、`ipv4`、`ipv6`。可选的非负整数有 `cpu_cores`、`mem_total`、`swap_total`、`disk_total`，容量单位为字节。每次完整替换机器信息，省略项按空字符串或零保存。随附 Agent 每 60 秒检查变化。重发机器信息不重置采样序号。
@@ -91,6 +91,6 @@ Agent 在建连约 1 秒后发送第一次采样，后续间隔为 1 到 3600 �
 
 Hub 约每 25 秒发送 WebSocket Ping，对端应返回带相同内容的 Pong。连续约 90 秒未收到对端消息会断开。Agent 重连从 1 秒起指数退避，最长 60 秒，连接持续超过 30 秒后重置退避。
 
-先升级 Hub，再逐台升级 Agent。0.1.x 的 `/api/agent/ws` 和 `/api/agent/register` 保留用于迁移。新版 Agent 通过 `--protocol legacy` 或 `MONITOR_PROTOCOL=legacy` 显式选择旧连接，失败后不会自动切换。浏览器的 `/api/ws` 和 `/api/nodes` 用于读取面板数据，与 Agent 接入分开。
+只有显式指定 `--protocol legacy` 或 `ROOTBEAT_PROTOCOL=legacy` 才会使用 `/api/agent/ws` 和 `/api/agent/register`，连接失败不会自动降级。浏览器通过 `/api/ws` 和 `/api/nodes` 读取面板数据。
 
 构建完成后，在源码根目录运行 `python3 -B hub/tests/integration.py amd64`。其中 `hub/tests/wire.py` 是只使用 Python 标准库的独立客户端，覆盖身份验证、首帧、序号、容量变化和重连。执行 `bash tests/run.sh 0 --probes` 可用双架构 Agent 验证任务下发。

@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")"/../..
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 mkdir -p "$work/hub" .tools
 fetch() {
   local f=.tools/$1

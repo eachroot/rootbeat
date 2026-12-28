@@ -1,8 +1,8 @@
-# EachRoot Monitor v1
+# RootBeat v1
 
 **English** · [简体中文](protocol.zh-CN.md)
 
-This is the Agent protocol for EachRoot Monitor 0.2.0. Its identifier is `eachroot-monitor/1`. A signed-in administrator can check the `protocol` field of `GET /api/version`. The URL selects the version. Changes to array order, field semantics or the connection state machine require a new major version path.
+This is the Agent protocol for RootBeat 0.2.0. Its identifier is `rootbeat/1`. A signed-in administrator can check the `protocol` field of `GET /api/version`. The URL selects the version. Changes to array order, field semantics or the connection state machine require a new major version path.
 
 ## Credentials and enrollment
 
@@ -12,7 +12,7 @@ For batch enrollment, an administrator calls `POST /api/register-window` to obta
 
 ```http
 POST /api/v1/agent/enroll HTTP/1.1
-Host: monitor.example.com
+Host: rootbeat.example.com
 Authorization: Bearer <register_key>
 Content-Type: text/plain; charset=utf-8
 Content-Length: 8
@@ -26,7 +26,7 @@ worker-1
 
 ## Connect
 
-Upgrade an HTTP/1.1 connection to `wss://monitor.example.com/api/v1/agent/stream` with `Authorization: Bearer <node-token>`. Verify the remote certificate and hostname. Use plain HTTP only for loopback tests. Use WebSocket version 13 and mask all client frames. Success returns 101. Invalid credentials return 401. A new connection replaces any previous connection for that node.
+Upgrade an HTTP/1.1 connection to `wss://rootbeat.example.com/api/v1/agent/stream` with `Authorization: Bearer <node-token>`. Verify the remote certificate and hostname. Use plain HTTP only for loopback tests. Use WebSocket version 13 and mask all client frames. Success returns 101. Invalid credentials return 401. A new connection replaces any previous connection for that node.
 
 Each application message is a UTF-8 JSON object sent as text. The limit is 32 KiB toward the Hub and 64 KiB toward the Agent. Each direction has its own ordering. Either side can send first.
 
@@ -40,7 +40,7 @@ Each application message is a UTF-8 JSON object sent as text. The limit is 32 Ki
 ### Machine identity
 
 ```json
-{"type":"identify","data":{"agent_version":"monitor-r/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
+{"type":"identify","data":{"agent_version":"rootbeat-agent/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
 ```
 
 `data` is an object. The required `agent_version` contains 1–64 characters. Optional strings are `hostname`, `os`, `kernel`, `arch`, `virt`, `cpu_name`, `ipv4` and `ipv6`. Optional nonnegative integers are `cpu_cores`, `mem_total`, `swap_total` and `disk_total`. Capacities use bytes. Each message replaces the entire identity. Missing values become empty strings or zero. The bundled Agent checks for changes every 60 seconds. Repeating `identify` preserves the sample sequence.
@@ -91,6 +91,6 @@ Task IDs are unique positive integers. Targets contain a hostname or IP address 
 
 The Hub sends a WebSocket Ping about every 25 seconds. Reply with a Pong carrying the same payload. About 90 seconds of peer inactivity closes the connection. The Agent backs off exponentially from 1 second to 60 seconds. A connection lasting more than 30 seconds resets the delay.
 
-Upgrade the Hub before the Agents. Version 0.1.x paths `/api/agent/ws` and `/api/agent/register` remain available for migration. Select them explicitly with `--protocol legacy` or `MONITOR_PROTOCOL=legacy`. There is no automatic downgrade. The browser uses `/api/ws` and `/api/nodes` separately.
+The Agent uses `/api/agent/ws` and `/api/agent/register` only with `--protocol legacy` or `ROOTBEAT_PROTOCOL=legacy`. It never downgrades automatically. Browsers use `/api/ws` and `/api/nodes` separately.
 
 After building, run `python3 -B hub/tests/integration.py amd64` at the repository root. The Python standard-library client in `hub/tests/wire.py` checks authentication, first messages, sequence numbers, capacity changes and reconnection. Run `bash tests/run.sh 0 --probes` to verify task delivery on both architectures.

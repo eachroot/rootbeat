@@ -10,6 +10,7 @@ from themes import load_themes
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools"))
+from version import version  # noqa: E402
 from frontend import build  # noqa: E402
 
 subprocess.run([sys.executable, "-B", root / "tools/panel.py"], check=True)
@@ -20,19 +21,19 @@ load_themes(files)
 with tarfile.open(root / ".build/panel/public.tar.gz") as t:
     for item in t:
         if not item.isfile() or not re.fullmatch(
-            r"rattle/(install\.sh|v0\.2\.0/(monitor-r-linux-(amd64|arm64)|LICENSES\.txt))|admin/(index\.html|rattle/assets/[\w.-]+)",
+            rf"rootbeat/(install\.sh|v{re.escape(version)}/(rootbeat-agent-linux-(amd64|arm64)|LICENSES\.txt))|admin/(index\.html|rootbeat/assets/[\w.-]+)",
             item.name,
         ):
             raise ValueError("Unrecognized panel asset: " + item.name)
         files[item.name] = t.extractfile(item).read()
-assert "rattle/install.sh" in files and "admin/index.html" in files
+assert "rootbeat/install.sh" in files and "admin/index.html" in files
 for arch in ("amd64", "arm64"):
-    name = "monitor-r-linux-" + arch
-    assert files["rattle/v0.2.0/" + name] == (root / "dist" / name).read_bytes()
-files["admin/rattle/assets/default-LICENSE.txt"] = (
+    name = "rootbeat-agent-linux-" + arch
+    assert files[f"rootbeat/v{version}/" + name] == (root / "dist" / name).read_bytes()
+files["admin/rootbeat/assets/default-LICENSE.txt"] = (
     root / "web/default/LICENSE"
 ).read_bytes()
-files["admin/rattle/assets/emerald-LICENSE.txt"] = (
+files["admin/rootbeat/assets/emerald-LICENSE.txt"] = (
     root / "licenses/emerald-LICENSE.txt"
 ).read_bytes()
 out = root / "hub/dist"
@@ -46,4 +47,4 @@ with tarfile.open(out / "web.tar.gz", "w:gz") as t:
         info.size = len(data)
         info.mode = 0o644
         t.addfile(info, io.BytesIO(data))
-print("Rattle Hub clean web archive", len(files), "files")
+print("RootBeat Hub clean web archive", len(files), "files")

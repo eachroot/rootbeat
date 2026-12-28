@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 t=$work/toolchain
 zig=$work/ziglang/zig
 out=$work/out
@@ -16,7 +16,11 @@ for name in "${libs[@]}"; do
   mir+=("$p.rtm")
 done
 mode=${1:-all}
-"$t/bin/rattle" mir --crate-name agent --library-crates core,os,access,heap,global,alloc,std --no-debug-assertions agent "${args[@]}" --output "$out/agent.rtm" src/main.rt
+python3 -B tools/version.py --stage agent "$out/src"
+(
+cd "$out"
+"$t/bin/rattle" mir --crate-name agent --library-crates core,os,access,heap,global,alloc,std --no-debug-assertions agent "${args[@]}" --output agent.rtm src/main.rt
+)
 [ "$mode" != check ] || exit 0
 for target in x86_64 aarch64; do
   if [ "$target" = x86_64 ]; then cpu=x86-64; label=amd64; else cpu=armv8-a; label=arm64; fi
@@ -29,6 +33,6 @@ for target in x86_64 aarch64; do
   "$zig" cc "${opts[@]}" -fno-stack-protector -c "$t/mir-llvm/runtime/hosted.c" -o "$name.host.o"
   lib=$work/mbed-lto-$target
   "$zig" cc "${opts[@]}" -Wall -Wextra -Werror -I"$lib/include" -c src/platform.c -o "$name.platform.o"
-  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.platform.o" -L"$lib/library" -lmbedtls -lmbedx509 -lmbedcrypto -o "dist/monitor-r-linux-$label"
-  file "dist/monitor-r-linux-$label" || true
+  "$zig" cc "${opts[@]}" -flto -static -s -Wl,--gc-sections "$name.o" "$name.host.o" "$name.platform.o" -L"$lib/library" -lmbedtls -lmbedx509 -lmbedcrypto -o "dist/rootbeat-agent-linux-$label"
+  file "dist/rootbeat-agent-linux-$label" || true
 done

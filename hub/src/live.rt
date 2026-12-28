@@ -6,7 +6,7 @@ const PUSH_QUERY: i32 = 8;
 pub fn flush() {
     if !script(sql::FLUSH) {
         let _ = query("ROLLBACK", &[]);
-        eprintln!("monitor-r-hub: metrics flush failed");
+        eprintln!("rootbeat-hub: metrics flush failed");
     }
 }
 pub fn snapshot(full: bool) -> String {

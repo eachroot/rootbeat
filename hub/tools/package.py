@@ -6,12 +6,15 @@ import io
 from pathlib import Path, PurePosixPath
 import tarfile
 import re
+import sys
 
 here = Path(__file__).resolve().parents[1]
 out = here / "dist"
 root = here.parent
+sys.path.insert(0, str(root / "tools"))
+from version import guide, version  # noqa: E402
 files = {}
-prefix = "monitor-r-hub-0.2.0"
+prefix = f"rootbeat-hub-{version}"
 
 
 def sha(data):
@@ -28,7 +31,7 @@ def put(name, data):
 
 bins = []
 for arch, machine in (("amd64", 62), ("arm64", 183)):
-    name = "monitor-r-hub-linux-" + arch
+    name = "rootbeat-hub-linux-" + arch
     content = (out / name).read_bytes()
     assert (
         content[:6] == b"\x7fELF\x02\x01"
@@ -40,18 +43,18 @@ with tarfile.open(out / "web.tar.gz") as archive:
     for member in archive:
         name = member.name
         assert member.isfile() and re.fullmatch(
-            r"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rattle/assets/[\w.-]+|rattle/(?:install\.sh|v0\.2\.0/(?:monitor-r-linux-(?:amd64|arm64)|LICENSES\.txt)))",
+            rf"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rootbeat/assets/[\w.-]+|rootbeat/(?:install\.sh|v{re.escape(version)}/(?:rootbeat-agent-linux-(?:amd64|arm64)|LICENSES\.txt)))",
             name,
         )
         put(name, archive.extractfile(member).read())
 for arch in ("amd64", "arm64"):
-    filename = "monitor-r-linux-" + arch
+    filename = "rootbeat-agent-linux-" + arch
     assert (
-        files["web/rattle/v0.2.0/" + filename]
+        files[f"web/rootbeat/v{version}/" + filename]
         == (root / "dist" / filename).read_bytes()
     )
 put("LICENSE", (root / "LICENSE").read_bytes())
-assert files["LICENSE"] in files["web/rattle/v0.2.0/LICENSES.txt"], (
+assert files["LICENSE"] in files[f"web/rootbeat/v{version}/LICENSES.txt"], (
     "Rebuild the web archive"
 )
 
@@ -84,26 +87,26 @@ put(
     "licenses/emerald-LICENSE.txt", (root / "licenses/emerald-LICENSE.txt").read_bytes()
 )
 put("licenses/default-theme-LICENSE.txt", (root / "web/default/LICENSE").read_bytes())
-put("licenses/shared-runtime-notices.txt", files["web/rattle/v0.2.0/LICENSES.txt"])
+put("licenses/shared-runtime-notices.txt", files[f"web/rootbeat/v{version}/LICENSES.txt"])
 put("start.sh", (here / "tools/start.sh").read_bytes())
-put("nginx/monitor.example.conf", (here / "deploy/nginx.conf").read_bytes())
+put("nginx/rootbeat.example.conf", (here / "deploy/nginx.conf").read_bytes())
 for name in ("auth.inc", "locations.inc", "nocache.inc", "card.js", "card.css"):
-    put("nginx/monitor-r-ui/" + name, (here / "ui/monitor-ssh" / name).read_bytes())
+    put("nginx/rootbeat-ui/" + name, (here / "ui/rootbeat-ssh" / name).read_bytes())
 for suffix in (".md", ".zh-CN.md"):
-    instructions = (here / ("README" + suffix)).read_text(encoding="utf8")
+    instructions = guide(here / ("README" + suffix)).decode()
     instructions = (
         instructions.replace("(../USAGE", "(USAGE")
         .replace(
             "(../docs/build",
-            "(https://github.com/eachroot/monitor/blob/main/docs/build",
+            "(https://github.com/eachroot/rootbeat/blob/main/docs/build",
         )
         .replace("(../docs/", "(docs/")
-        .replace("(deploy/nginx.conf)", "(nginx/monitor.example.conf)")
+        .replace("(deploy/nginx.conf)", "(nginx/rootbeat.example.conf)")
     )
     put("README" + suffix, instructions.encode())
     for stem in ("USAGE", "docs/protocol", "docs/performance", "docs/single-node"):
         name = stem + suffix
-        put(name, (root / name).read_bytes())
+        put(name, guide(root / name))
 put(
     "SHA256SUMS", "".join(f"{sha(v)}  {k}\n" for k, v in sorted(files.items())).encode()
 )

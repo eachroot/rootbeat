@@ -73,7 +73,7 @@ function handleButtonClick(action: string) {
   }
 }
 
-const sitename = computed(() => appStore.publicSettings?.sitename || 'Monitor')
+const sitename = computed(() => appStore.publicSettings?.sitename || 'RootBeat')
 </script>
 
 <template>

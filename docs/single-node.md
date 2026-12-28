@@ -23,7 +23,7 @@ python3 -B tests/single_node.py --baseline ./baseline --modes tls panel --second
 
 ## Collection and storage optimizations
 
-One Hub monitored one Agent with one sample per second and no extra TCP probes. The baseline was `2b0b2d1` and the optimized build was `26f9f4c`. Both identified as `0.2.0`, used EachRoot Monitor v1 and had identical metrics and retention settings.
+One Hub monitored one Agent with one sample per second and no extra TCP probes. The baseline was `2b0b2d1` and the optimized build was `26f9f4c`. Both identified as `0.2.0`, used RootBeat v1 and had identical metrics and retention settings.
 
 ### Results
 
@@ -74,7 +74,7 @@ The following totals cover TLS without a dashboard subscriber.
 
 ## Reproduction
 
-Build both revisions using separate `MONITOR_BUILD` directories. Place the baseline `monitor-r-linux-amd64` and `monitor-r-hub-linux-amd64` in one directory. Run at the candidate repository root on Linux with Python 3.12, OpenSSL, system CA files and readable per-thread scheduling statistics.
+Build both revisions using separate `ROOTBEAT_BUILD` directories. Place the baseline `rootbeat-agent-linux-amd64` and `rootbeat-hub-linux-amd64` in one directory. Run at the candidate repository root on Linux with Python 3.12, OpenSSL, system CA files and readable per-thread scheduling statistics.
 
 ```bash
 # Measure only the current build

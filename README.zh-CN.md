@@ -1,10 +1,10 @@
-# EachRoot Monitor
+# RootBeat
 
 [English](README.md) · **简体中文**
 
 用 Rattle 编写的自托管 Linux 监控系统，支持 **AMD64 和 ARM64**。部署一个 Hub 即可提供管理面板和 SQLite 历史记录。每台受监控的机器运行一个 Agent，主动通过 WebSocket 连接 Hub，无需开放监控入站端口。
 
-[构建](docs/build.zh-CN.md) · [部署 Hub](hub/README.zh-CN.md) · [安装 Agent](USAGE.zh-CN.md) · [更新说明](CHANGELOG.zh-CN.md) · [MIT 许可证](LICENSE)
+[Docker](docs/docker.zh-CN.md) · [构建](docs/build.zh-CN.md) · [部署 Hub](hub/README.zh-CN.md) · [安装 Agent](USAGE.zh-CN.md) · [更新说明](CHANGELOG.zh-CN.md) · [MIT 许可证](LICENSE)
 
 ## 监控能力
 
@@ -17,18 +17,18 @@
 
 **已有 Hub** 时，在 `/admin/nodes` 创建私有节点，按 [Agent 安装指南](USAGE.zh-CN.md)操作。请妥善保管面板生成的命令。
 
-**首次从源码部署** 时，使用 x86_64 Linux 或 WSL2 构建。仓库提供源码，一次构建即可生成两个架构的程序。
+**使用 Docker** 时，[Hub 镜像](docs/docker.zh-CN.md)包含管理面板、两套主题和 AMD64、ARM64 两种 Agent 下载文件。可先在本地构建，也可在首次成功发版后拉取 `eachroot/rootbeat`。
+
+**首次从源码部署** 时，使用 x86_64 Linux 或 WSL2 构建。一次构建即可生成两个架构的程序。
 
 ```bash
-git clone https://github.com/eachroot/monitor.git
-cd monitor
+git clone https://github.com/eachroot/rootbeat.git
+cd rootbeat
 ```
 
-1. [构建离线包](docs/build.zh-CN.md)，将 `MONITOR_SITE` 设置为实际使用的 HTTPS 地址。
+1. [构建离线包](docs/build.zh-CN.md)，将 `ROOTBEAT_SITE` 设置为实际使用的 HTTPS 地址。
 2. [启动 Hub](hub/README.zh-CN.md)，指定持久化数据库路径，`--site` 使用同一地址。配置反向代理并检查 `/healthz`。
 3. [安装 Agent](USAGE.zh-CN.md)，确认节点在线且运行时间持续增加，跨过分钟边界后检查历史数据。
-
-从 0.1.x 升级时先备份，再依次更新 Hub 和 Agent。多个构建都显示 `0.2.0`，面板显示 0 台待升级时仍可[核对运行中的程序](USAGE.zh-CN.md#更新已安装的-agent)。
 
 ## 单节点资源占用
 
@@ -43,7 +43,7 @@ cd monitor
 
 ## 架构与限制
 
-[Agent](src/main.rt) 按 [EachRoot Monitor v1](docs/protocol.zh-CN.md) 上报。[Hub](hub/src/main.rt) 使用单线程 [Linux 事件循环](hub/src/network.c)，配合 PicoHTTPParser 和 wslay 处理网络连接。[面板与主题](web)均从本仓库构建。
+[Agent](src/main.rt) 按 [RootBeat v1](docs/protocol.zh-CN.md) 上报。[Hub](hub/src/main.rt) 使用单线程 [Linux 事件循环](hub/src/network.c)，配合 PicoHTTPParser 和 wslay 处理网络连接。[面板与主题](web)均从本仓库构建。
 
 管理面板、默认主题和 Emerald 主题按浏览器语言偏好顺序选择中文或英文。各中文地区均显示简体中文，两种语言都未匹配时显示英文。可在页头选择「简体中文」「English」或「跟随浏览器」。浏览器会记住选择，同一站点的页面和标签页同步切换。节点名、备注和公告保持原文。
 
@@ -51,6 +51,6 @@ cd monitor
 
 ## 参与项目与许可
 
-[贡献指南](CONTRIBUTING.zh-CN.md) · [提交问题](https://github.com/eachroot/monitor/issues/new/choose) · [安全报告](SECURITY.zh-CN.md) · [行为准则](CODE_OF_CONDUCT.zh-CN.md)
+[贡献指南](CONTRIBUTING.zh-CN.md) · [提交问题](https://github.com/eachroot/rootbeat/issues/new/choose) · [安全报告](SECURITY.zh-CN.md) · [行为准则](CODE_OF_CONDUCT.zh-CN.md)
 
-EachRoot Monitor 的原创代码和文档均采用 [MIT 许可证](LICENSE)。依赖和随包组件见[第三方声明](NOTICE.zh-CN.md)。
+RootBeat 的原创代码和文档均采用 [MIT 许可证](LICENSE)。依赖和随包组件见[第三方声明](NOTICE.zh-CN.md)。

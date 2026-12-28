@@ -4,6 +4,9 @@
 
 ## Unreleased
 
+- Renamed the Hub, Agent, dashboard, systemd service and archives to RootBeat.
+- Added a non-root Hub image and a [GitHub Actions workflow](docs/docker.md) for publishing AMD64 and ARM64 together on GitHub Releases.
+
 - The admin panel, Default and Emerald themes, and optional SSH blocklist support English and Simplified Chinese. The header lets you follow browser preferences or save a language for this site.
 
 - The Hub uses Linux sockets, PicoHTTPParser and wslay for HTTP, WebSocket delivery and downloads. The Agent protocol, configuration and persistent database format stay the same. Rebuild Hub dependencies before compiling.
@@ -14,7 +17,7 @@
 
 These two builds share a version number. [Check the running Agent](USAGE.md#update-an-installed-agent) against the SHA-256 digest from the intended package.
 
-### 2026-12-28 · Single-node optimization · [26f9f4c](https://github.com/eachroot/monitor/commit/26f9f4c00d45ec4c6d8344830c617e049fc8a065)
+### 2026-12-28 · Single-node optimization · [26f9f4c](https://github.com/eachroot/rootbeat/commit/26f9f4c00d45ec4c6d8344830c617e049fc8a065)
 
 The default interval remains one second. The protocol, node tokens and persistent database schema are unchanged. No new settings are needed.
 
@@ -24,10 +27,8 @@ The default interval remains one second. The protocol, node tokens and persisten
 
 **Existing 0.2.0 installations.** Update both the Hub executable and its `web/` directory. Then copy the upgrade command from `/admin/update`. The dashboard can show zero outdated nodes when two builds have the same version. [Verify the installed Agent](USAGE.md).
 
-### 2026-12-28 · Protocol and builds · [2b0b2d1](https://github.com/eachroot/monitor/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
+### 2026-12-28 · Protocol and builds · [2b0b2d1](https://github.com/eachroot/rootbeat/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
 
-- Hub and Agent default to [EachRoot Monitor v1](docs/protocol.md). The first sample includes a complete baseline. Later samples resend it only on change. The Hub validates every sequence number.
+- Hub and Agent default to [RootBeat v1](docs/protocol.md). The first sample includes a complete baseline. Later samples resend it only on change. The Hub validates every sequence number.
 - The dashboard, default status page and Emerald build from this repository. The dashboard installs Linux AMD64 and ARM64 Agents.
 - The Hub tracks each node's newest sample to avoid repeated scans. The [SQL benchmark](docs/performance.md) measures insertion, within-minute writes and minute rollover separately.
-
-**Upgrading from 0.1.x.** [Back up and upgrade the Hub](hub/README.md). Verify existing nodes, then [upgrade Agents](USAGE.md) in batches. A newer Agent needs `MONITOR_PROTOCOL=legacy` to connect to an older Hub.

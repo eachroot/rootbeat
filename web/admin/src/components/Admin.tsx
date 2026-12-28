@@ -3,7 +3,7 @@ import { ArrowUpCircle, Bell, Database, Palette, Radio, Server, Settings, Shield
 import { useEffect, useRef } from "react"
 
 import { behind, type Node } from "@/lib/api"
-import { rattleUpdates } from "@/lib/commands"
+import { rootbeatUpdates } from "@/lib/commands"
 import { Data } from "@/pages/Data"
 import { Nodes } from "@/pages/Nodes"
 import { Notify } from "@/pages/Notify"
@@ -62,7 +62,7 @@ export function Admin({
   // page, or when the lookup failed and the page has nothing to say.
   const updates =
     !!versions?.notice
-    && (behind(versions.hub, versions.hub_latest) || rattleUpdates(nodes).length > 0)
+    && (behind(versions.hub, versions.hub_latest) || rootbeatUpdates(nodes).length > 0)
   return (
     <div className="flex flex-col gap-6 md:flex-row">
       <nav ref={navRef} className="flex gap-1 overflow-x-auto md:w-44 md:shrink-0 md:flex-col md:overflow-visible">

@@ -45,7 +45,7 @@ def send(sock, op, data):
 
 
 def test(arch, ctx, cert):
-    cmd = ([qemu] if arch == "arm64" else []) + [dist / ("monitor-r-linux-" + arch)]
+    cmd = ([qemu] if arch == "arm64" else []) + [dist / ("rootbeat-agent-linux-" + arch)]
     assert (
         subprocess.run(
             cmd + ["--server", "http://192.0.2.23", "--token", "unit-demo"],
@@ -60,9 +60,9 @@ def test(arch, ctx, cert):
         origin = "https://localhost:" + str(listener.getsockname()[1])
 
         def client(trust):
-            env = dict(os.environ, MONITOR_SERVER=origin, MONITOR_TOKEN="unit-demo")
+            env = dict(os.environ, ROOTBEAT_SERVER=origin, ROOTBEAT_TOKEN="unit-demo")
             if trust:
-                env["MONITOR_CA_FILE"] = str(cert)
+                env["ROOTBEAT_CA_FILE"] = str(cert)
             return subprocess.Popen(cmd, env=env)
 
         p = client(False)

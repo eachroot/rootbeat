@@ -5,16 +5,17 @@ sha256sum -c SHA256SUMS
 python3 - <<'PY'
 import subprocess, tarfile, tempfile
 from pathlib import Path
+version = Path("../VERSION").read_text().strip()
 with tempfile.TemporaryDirectory() as d:
-    with tarfile.open("monitor-r-0.2.0-linux.tar.gz") as f:
+    with tarfile.open(f"rootbeat-agent-{version}-linux.tar.gz") as f:
         assert all(x.isfile() and not x.name.startswith("/") and ".." not in x.name for x in f)
         f.extractall(d,filter="data")
-    root=Path(d)/"monitor-r-0.2.0"
+    root=Path(d)/f"rootbeat-agent-{version}"
     assert (root/"docs/protocol.md").read_bytes() == Path("../docs/protocol.md").read_bytes()
     p=subprocess.run(["bash","install.sh","--check"],cwd=root,stdout=subprocess.PIPE,text=True,check=True)
     print("packaged installer:",p.stdout.strip().splitlines()[-1])
     for arch in ("amd64","arm64"):
-        prog=root/("monitor-r-linux-"+arch)
+        prog=root/("rootbeat-agent-linux-"+arch)
         assert prog.read_bytes()==Path(prog.name).read_bytes()
         assert 'INTERP' not in subprocess.check_output(["readelf","-l",prog],text=True)
         print("verified static ELF:",arch)

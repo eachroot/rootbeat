@@ -5,25 +5,26 @@ cd "$(dirname "$0")"/../..
 dir=$(mktemp -d)
 trap 'rm -rf -- "$dir"' EXIT
 (cd hub/dist && sha256sum --check --quiet SHA256SUMS)
-tar -xzf hub/dist/monitor-r-hub-0.2.0-linux.tar.gz -C "$dir"
-pkg=$dir/monitor-r-hub-0.2.0
+version=$(cat VERSION)
+tar -xzf "hub/dist/rootbeat-hub-${version}-linux.tar.gz" -C "$dir"
+pkg=$dir/rootbeat-hub-${version}
 (cd "$pkg" && sha256sum --check --quiet SHA256SUMS)
-"$pkg/start.sh" --version | grep -Fx "monitor-r-hub 0.2.0"
+"$pkg/start.sh" --version | grep -Fx "rootbeat-hub ${version}"
 for arch in amd64 arm64; do
-  cmp "$pkg/monitor-r-hub-linux-$arch" "hub/dist/monitor-r-hub-linux-$arch"
-  cmp "$pkg/web/rattle/v0.2.0/monitor-r-linux-$arch" "dist/monitor-r-linux-$arch"
+  cmp "$pkg/rootbeat-hub-linux-$arch" "hub/dist/rootbeat-hub-linux-$arch"
+  cmp "$pkg/web/rootbeat/v${version}/rootbeat-agent-linux-$arch" "dist/rootbeat-agent-linux-$arch"
 done
-work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 qemu=${QEMU_AARCH64:-$(command -v qemu-aarch64-static || command -v qemu-aarch64 || printf '%s' "$work/qemu/usr/bin/qemu-aarch64-static")}
-"$qemu" "$pkg/monitor-r-hub-linux-arm64" --version | grep -Fx "monitor-r-hub 0.2.0"
+"$qemu" "$pkg/rootbeat-hub-linux-arm64" --version | grep -Fx "rootbeat-hub ${version}"
 cmp .build/hub/web/admin/index.html "$pkg/web/admin/index.html"
-cmp .build/hub/web/rattle/install.sh "$pkg/web/rattle/install.sh"
-cmp hub/deploy/nginx.conf "$pkg/nginx/monitor.example.conf"
+cmp .build/hub/web/rootbeat/install.sh "$pkg/web/rootbeat/install.sh"
+cmp hub/deploy/nginx.conf "$pkg/nginx/rootbeat.example.conf"
 for file in USAGE.md docs/protocol.md docs/performance.md docs/single-node.md; do
   cmp "$file" "$pkg/$file"
 done
 for name in auth.inc locations.inc nocache.inc card.js card.css; do
-  cmp "hub/ui/monitor-ssh/$name" "$pkg/nginx/monitor-r-ui/$name"
+  cmp "hub/ui/rootbeat-ssh/$name" "$pkg/nginx/rootbeat-ui/$name"
 done
 test "$(find "$pkg/nginx" -type f | wc -l)" -eq 6
 python3 -I - "$pkg" "$dir" <<'PY'

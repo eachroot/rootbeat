@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"/..
 python3 -B tests/docs.py "$@"
-for script in tools/*.sh deploy/*.sh hub/tools/*.sh tests/*.sh hub/tests/*.sh panel/install.sh.in; do
+for script in tools/*.sh docker/*.sh deploy/*.sh hub/tools/*.sh tests/*.sh hub/tests/*.sh panel/install.sh.in; do
   bash -n "$script"
 done
 python3 -B hub/tests/telemetry.py

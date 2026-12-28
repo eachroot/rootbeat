@@ -1,4 +1,4 @@
-import type { MonitorNode } from '@/utils/api'
+import type { RootBeatNode } from '@/utils/api'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -112,7 +112,7 @@ function parseTrafficMode(mode: string): TrafficLimitType {
   return 'sum'
 }
 
-function extractNodeAddresses(n: MonitorNode): { ipv4?: string, ipv6?: string } {
+function extractNodeAddresses(n: RootBeatNode): { ipv4?: string, ipv6?: string } {
   const isV6 = (a: string) => a.includes(':')
   const list = [
     n.ipv4,
@@ -128,7 +128,7 @@ function extractNodeAddresses(n: MonitorNode): { ipv4?: string, ipv6?: string } 
   }
 }
 
-export function convertMonitorNodeToNodeData(node: MonitorNode): NodeData {
+export function convertRootBeatNodeToNodeData(node: RootBeatNode): NodeData {
   const m = node.metrics
   const hasMetrics = node.online && m !== null
   const addrs = extractNodeAddresses(node)
@@ -241,8 +241,8 @@ const useNodesStore = defineStore('nodes', () => {
   /**
    * 设置/更新全量节点数据
    */
-  function setNodesFromMonitor(monitorNodes: MonitorNode[]): void {
-    const list = monitorNodes.map(convertMonitorNodeToNodeData)
+  function setNodesFromRootBeat(rootBeatNodes: RootBeatNode[]): void {
+    const list = rootBeatNodes.map(convertRootBeatNodeToNodeData)
     nodes.value = list
     refreshEarthNodes(true)
   }
@@ -277,7 +277,7 @@ const useNodesStore = defineStore('nodes', () => {
     groups,
     nodesByUuid,
     // 方法
-    setNodesFromMonitor,
+    setNodesFromRootBeat,
     updateWsState,
     clearNodes,
   }

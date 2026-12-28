@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     fs: { allow: [import.meta.dirname, import.meta.dirname + '/../shared'] },
     proxy: {
-      '/api': { target: process.env.MONITOR_HUB || 'http://127.0.0.1:28081', changeOrigin: true, ws: true },
+      '/api': { target: process.env.ROOTBEAT_HUB || 'http://127.0.0.1:28081', changeOrigin: true, ws: true },
     },
   },
   build: {

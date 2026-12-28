@@ -1,4 +1,4 @@
-# Contributing to EachRoot Monitor
+# Contributing to RootBeat
 
 **English** · [简体中文](CONTRIBUTING.zh-CN.md)
 
@@ -6,8 +6,8 @@ Issues and pull requests in English or Simplified Chinese are welcome. Please fo
 
 ## Where to start
 
-- [Report a bug or request a feature](https://github.com/eachroot/monitor/issues/new/choose). Include the component, commit, Linux architecture and a minimal example with synthetic data.
-- [Build both architectures](docs/build.md) for native changes. Use a separate `MONITOR_BUILD` directory per checkout. Build the panel for `https://monitor.example.com` when testing the installer.
+- [Report a bug or request a feature](https://github.com/eachroot/rootbeat/issues/new/choose). Include the component, commit, Linux architecture and a minimal example with synthetic data.
+- [Build both architectures](docs/build.md) for native changes. Use a separate `ROOTBEAT_BUILD` directory per checkout. Build the panel for `https://rootbeat.example.com` when testing the installer.
 - Keep test nodes on loopback. Use a temporary database and disposable credentials. Remove tokens, cookies, hostnames, IP addresses, database dumps and blocklist data from reports.
 
 ## Choose checks for the change

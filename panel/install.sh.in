@@ -1,5 +1,5 @@
 #!/bin/sh
-# Monitor Rattle Agent @VERSION@, Linux with systemd. Rendered by tools/panel.py.
+# RootBeat Agent @VERSION@, Linux with systemd. Rendered by tools/panel.py.
 # No keys in URLs. --check only downloads and checks the selected executable.
 set -eu
 umask 077
@@ -7,10 +7,10 @@ PATH="$PATH:/usr/sbin:/sbin"
 export LC_ALL=C
 site=@SITE@
 version=@VERSION@
-dir=/opt/monitor-r
-conf=/etc/monitor-r
-unit=/etc/systemd/system/monitor-r.service
-bin=$dir/monitor-r
+dir=/opt/rootbeat
+conf=/etc/rootbeat
+unit=/etc/systemd/system/rootbeat-agent.service
+bin=$dir/rootbeat-agent
 envfile=$conf/agent.env
 stage=
 rollback=no
@@ -18,7 +18,7 @@ existing=no
 enabled=no
 active=no
 
-die() { echo "monitor-r: $*" >&2; exit 1; }
+die() { echo "rootbeat-agent: $*" >&2; exit 1; }
 valid_key() {
     [ "${#1}" -eq 64 ] || return 1
     case $1 in *[!a-f0-9]*) return 1;; esac
@@ -35,9 +35,9 @@ finish() {
     trap - 0 HUP INT TERM
     set +e
     if [ "$rollback" = yes ]; then
-        echo "monitor-r: install failed, restoring the previous service state" >&2
-        systemctl stop monitor-r.service >/dev/null 2>&1
-        [ "$enabled" = yes ] || systemctl disable monitor-r.service >/dev/null 2>&1
+        echo "rootbeat-agent: install failed, restoring the previous service state" >&2
+        systemctl stop rootbeat-agent.service >/dev/null 2>&1
+        [ "$enabled" = yes ] || systemctl disable rootbeat-agent.service >/dev/null 2>&1
         if [ "$existing" = yes ]; then
             install -m 755 "$stage/old-bin" "$bin"
             install -m 600 "$stage/old-env" "$envfile"
@@ -47,11 +47,11 @@ finish() {
             clean_dirs
         fi
         systemctl daemon-reload
-        [ "$active" = no ] || systemctl start monitor-r.service
+        [ "$active" = no ] || systemctl start rootbeat-agent.service
         rc=1
     fi
     if [ -n "$stage" ]; then
-        rm -f "$stage/monitor-r" "$stage/unit" "$stage/env" "$stage/headers" \
+        rm -f "$stage/rootbeat-agent" "$stage/unit" "$stage/env" "$stage/headers" \
               "$stage/old-bin" "$stage/old-env" "$stage/old-unit"
         rmdir "$stage"
     fi
@@ -63,10 +63,10 @@ fetch() {
         aarch64|arm64) arch=arm64; hash=@ARM64@ ;;
         *) die "unsupported architecture (requires AMD64 or ARM64)" ;;
     esac
-    echo "Rattle Agent v$version / linux-$arch"
+    echo "RootBeat Agent v$version / linux-$arch"
     curl -qfsS --proto '=https' --retry 2 --connect-timeout 12 --max-time 120 \
-        -o "$stage/monitor-r" "$site/rattle/v$version/monitor-r-linux-$arch"
-    (cd "$stage" && printf '%s  monitor-r\n' "$hash" | sha256sum -c -) ||
+        -o "$stage/rootbeat-agent" "$site/rootbeat/v$version/rootbeat-agent-linux-$arch"
+    (cd "$stage" && printf '%s  rootbeat-agent\n' "$hash" | sha256sum -c -) ||
         die "binary SHA-256 mismatch"
 }
 # A valid token can be verified even outside an open enrollment window.
@@ -98,14 +98,14 @@ inspect_existing() {
         [ -f "$bin" ] && [ -f "$envfile" ] && [ -f "$unit" ] &&
             grep -Fxq "ExecStart=$bin" "$unit" &&
             grep -Fxq "EnvironmentFile=$envfile" "$unit" ||
-            die "unrecognized monitor-r installation, refusing to overwrite"
-        cached=$(read_setting MONITOR_SERVER)
+            die "unrecognized rootbeat-agent installation, refusing to overwrite"
+        cached=$(read_setting ROOTBEAT_SERVER)
         [ "${cached%/}" = "$site" ] || die "installed agent belongs to a different Hub"
         existing=yes
-        if systemctl is-enabled --quiet monitor-r.service; then enabled=yes; fi
-        if systemctl is-active --quiet monitor-r.service; then active=yes; fi
-    elif systemctl cat monitor-r.service >/dev/null 2>&1; then
-        die "another monitor-r service already exists"
+        if systemctl is-enabled --quiet rootbeat-agent.service; then enabled=yes; fi
+        if systemctl is-active --quiet rootbeat-agent.service; then active=yes; fi
+    elif systemctl cat rootbeat-agent.service >/dev/null 2>&1; then
+        die "another rootbeat-agent service already exists"
     fi
 }
 install_agent() {
@@ -119,28 +119,28 @@ install_agent() {
 UNIT
     {
         if [ "$existing" = yes ]; then
-            sed -E '/^[[:space:]]*MONITOR_(SERVER|TOKEN|CA_FILE|IFACE|INTERVAL)[[:space:]]*=/d' "$envfile"
+            sed -E '/^[[:space:]]*ROOTBEAT_(SERVER|TOKEN|CA_FILE|IFACE|INTERVAL)[[:space:]]*=/d' "$envfile"
         fi
-        printf 'MONITOR_SERVER=%s\nMONITOR_TOKEN=%s\nMONITOR_CA_FILE=%s\n' "$site" "$token" "$ca"
-        printf 'MONITOR_INTERVAL=%s\n' "$interval"
-        if [ -n "$iface" ]; then printf 'MONITOR_IFACE=%s\n' "$iface"; fi
+        printf 'ROOTBEAT_SERVER=%s\nROOTBEAT_TOKEN=%s\nROOTBEAT_CA_FILE=%s\n' "$site" "$token" "$ca"
+        printf 'ROOTBEAT_INTERVAL=%s\n' "$interval"
+        if [ -n "$iface" ]; then printf 'ROOTBEAT_IFACE=%s\n' "$iface"; fi
     } >"$stage/env"
     rollback=yes
     if [ "$existing" = no ]; then
         install -d -m 755 "$dir"
         install -d -m 700 "$conf"
     fi
-    install -m 755 "$stage/monitor-r" "$bin"
+    install -m 755 "$stage/rootbeat-agent" "$bin"
     install -m 600 "$stage/env" "$envfile"
     install -m 644 "$stage/unit" "$unit"
     systemctl daemon-reload
-    systemctl enable monitor-r.service
-    systemctl restart monitor-r.service
+    systemctl enable rootbeat-agent.service
+    systemctl restart rootbeat-agent.service
     sleep 2
-    systemctl is-active --quiet monitor-r.service || die "service failed to start"
+    systemctl is-active --quiet rootbeat-agent.service || die "service failed to start"
     rollback=no
-    echo "Rattle Agent v$version installed. Check the node in $site/admin/nodes"
-    echo "Logs: journalctl -u monitor-r -n 20"
+    echo "RootBeat Agent v$version installed. Check the node in $site/admin/nodes"
+    echo "Logs: journalctl -u rootbeat-agent -n 20"
 }
 main() {
     server= token= key= name= interval= iface= iface_set=no mode=install
@@ -184,49 +184,45 @@ main() {
     [ "$(id -u)" = 0 ] || die "run this command as root"
     [ -d /run/systemd/system ] || die "systemd is required"
     for cmd in systemctl install flock; do command -v "$cmd" >/dev/null || die "$cmd is required"; done
-    exec 9>/run/monitor-r.install.lock
+    exec 9>/run/rootbeat-agent.install.lock
     flock -n 9 || die "another installation is in progress"
     inspect_existing
     case "$mode" in
         uninstall)
-            [ "$existing" = yes ] || { echo "monitor-r is not installed"; return; }
-            systemctl disable --now monitor-r.service
-            rm -f "$bin" "$envfile" "$unit" "$dir/monitor-r.previous"
+            [ "$existing" = yes ] || { echo "rootbeat-agent is not installed"; return; }
+            systemctl disable --now rootbeat-agent.service
+            rm -f "$bin" "$envfile" "$unit" "$dir/rootbeat-agent.previous"
             systemctl daemon-reload
             clean_dirs
-            echo "Rattle Agent uninstalled"
+            echo "RootBeat Agent uninstalled"
             return ;;
-        upgrade) [ "$existing" = yes ] || die "install Rattle Agent from the panel first" ;;
+        upgrade) [ "$existing" = yes ] || die "install RootBeat Agent from the panel first" ;;
     esac
-    previous=$(read_setting MONITOR_TOKEN)
+    previous=$(read_setting ROOTBEAT_TOKEN)
     if [ "$mode" = upgrade ]; then
         valid_key "$previous" || die "missing or invalid installed token"
         token=$previous
     fi
-    if [ -z "$interval" ]; then interval=$(read_setting MONITOR_INTERVAL); interval=${interval:-1}; fi
+    if [ -z "$interval" ]; then interval=$(read_setting ROOTBEAT_INTERVAL); interval=${interval:-1}; fi
     case "$interval" in ''|*[!0-9]*|?????*) die "invalid interval" ;; esac
     [ "$interval" -ge 1 ] && [ "$interval" -le 3600 ] || die "expected interval 1..3600"
-    if [ "$iface_set" = no ]; then iface=$(read_setting MONITOR_IFACE); fi
+    if [ "$iface_set" = no ]; then iface=$(read_setting ROOTBEAT_IFACE); fi
     [ "${#iface}" -le 1024 ] || die "interface list too long"
     if [ -n "$iface" ]; then
         case ",$iface," in *[!A-Za-z0-9.,_-]*|*,,*|*,-,*|*,--*) die "invalid interface list" ;; esac
     fi
-    ca=$(read_setting MONITOR_CA_FILE)
+    ca=$(read_setting ROOTBEAT_CA_FILE)
     if [ -z "$ca" ]; then
         for file in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
             if [ -s "$file" ]; then ca=$file; break; fi
         done
     fi
-    [ -s "$ca" ] || die "install ca-certificates or check MONITOR_CA_FILE"
-    stage=$(mktemp -d /run/monitor-r.XXXXXXXX)
+    [ -s "$ca" ] || die "install ca-certificates or check ROOTBEAT_CA_FILE"
+    stage=$(mktemp -d /run/rootbeat-agent.XXXXXXXX)
     trap finish 0
     trap 'exit 1' HUP INT TERM
     fetch
     if [ "$mode" = install ]; then authorize; fi
-    if [ -f /opt/monitor/agent.env ] && systemctl is-active --quiet monitor-agent.service &&
-        [ "$(sed -n 's/^MONITOR_TOKEN=//p' /opt/monitor/agent.env | tail -n 1)" = "$token" ]; then
-        die "this token is in use by monitor-agent; stop it or use a separate node"
-    fi
     install_agent
 }
 

@@ -1,6 +1,6 @@
 /**
  * 应用初始化与 WebSocket 实时数据管理
- * EachRoot Monitor 实时数据
+ * RootBeat 实时数据
  * 1. 连 /api/ws?gzip 支持 gzip 二进制帧与纯文本帧
  * 2. 匿名 /api/ws 503 或断开时，启动 /api/nodes 轮询保底并定时尝试重连
  * 3. 页面隐藏时断开推送、停止轮询、丢弃在途请求；回到前台立即拉一次 /api/nodes 并重连
@@ -61,8 +61,8 @@ class InitManager {
       // 1. 并行请求 /api/me、/api/nodes 与主题设置
       const [meRes, themeConfig, nodesRes] = await Promise.all([
         getMe(this.abortController.signal).catch(() => ({
-          site_name: 'Monitor',
-          sitename: 'Monitor',
+          site_name: 'RootBeat',
+          sitename: 'RootBeat',
           authed: false,
           public_page: true,
           history_days: 7,
@@ -76,7 +76,7 @@ class InitManager {
         }),
       ])
 
-      const resolvedSitename = meRes.site_name || meRes.sitename || 'Monitor'
+      const resolvedSitename = meRes.site_name || meRes.sitename || 'RootBeat'
       const isPublic = meRes.public_page ?? meRes.public ?? true
 
       // 2. 更新系统状态和配置
@@ -97,7 +97,7 @@ class InitManager {
       // 3. 填充初始节点数据
       if (nodesRes && Array.isArray(nodesRes.nodes)) {
         const safe = safeNodes(nodesRes.nodes)
-        this.nodesStore.setNodesFromMonitor(safe)
+        this.nodesStore.setNodesFromRootBeat(safe)
       }
 
       // 4. 若当前处于前台，建立 WebSocket 实时推送
@@ -174,7 +174,7 @@ class InitManager {
         const data = JSON.parse(rawText)
         if (data && Array.isArray(data.nodes)) {
           const safe = safeNodes(data.nodes)
-          this.nodesStore.setNodesFromMonitor(safe)
+          this.nodesStore.setNodesFromRootBeat(safe)
           this.appStore.connectionError = false
         }
       }
@@ -245,7 +245,7 @@ class InitManager {
 
       if (res && Array.isArray(res.nodes)) {
         const safe = safeNodes(res.nodes)
-        this.nodesStore.setNodesFromMonitor(safe)
+        this.nodesStore.setNodesFromRootBeat(safe)
         this.appStore.connectionError = false
       }
     }

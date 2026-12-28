@@ -6,8 +6,8 @@
 
 Please keep vulnerability details, reproductions and affected deployments private.
 
-1. Check the [repository security page](https://github.com/eachroot/monitor/security). If **Report a vulnerability** is available, use it to contact the maintainers privately.
-2. If that option is unavailable, [open a contact request](https://github.com/eachroot/monitor/issues/new?title=Private%20contact%20request) containing only a request for a private channel. Wait for a maintainer to arrange one. Keep the public title and body free of technical details.
+1. Check the [repository security page](https://github.com/eachroot/rootbeat/security). If **Report a vulnerability** is available, use it to contact the maintainers privately.
+2. If that option is unavailable, [open a contact request](https://github.com/eachroot/rootbeat/issues/new?title=Private%20contact%20request) containing only a request for a private channel. Wait for a maintainer to arrange one. Keep the public title and body free of technical details.
 3. In the private channel, identify the commit, architecture, component, impact and a minimal reproduction using a disposable local installation. Redact secrets and personal data. Never attach a real database, installer command or SSH blocklist.
 
 ## Scope and verification

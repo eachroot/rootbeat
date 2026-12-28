@@ -83,7 +83,7 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
       <Card className="gap-4 p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={tr("站点名称")}>
-            <Input value={String(s.site_name ?? "")} onChange={(e) => set("site_name", e.target.value)} placeholder="Monitor" />
+            <Input value={String(s.site_name ?? "")} onChange={(e) => set("site_name", e.target.value)} placeholder="RootBeat" />
           </Field>
           <Field
             label={tr("历史数据保留天数")}

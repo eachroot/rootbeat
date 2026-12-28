@@ -42,7 +42,7 @@ fn valid_key(s: &str) -> bool {
 }
 fn session() -> String {
     for item in get("Cookie").split(';') {
-        if let Some(v) = item.trim().strip_prefix("monitor_session=") {
+        if let Some(v) = item.trim().strip_prefix("rootbeat_session=") {
             if valid_key(v) {
                 let hash = hex(Some(v)).unwrap_or_default();
                 if has_session(&hash) {
@@ -73,7 +73,7 @@ fn failure(ip: &str, what: &str) {
 }
 fn cookie(token: &str, age: i32) {
     let header = format!(
-        "Set-Cookie: monitor_session={}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={}\r\n",
+        "Set-Cookie: rootbeat_session={}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={}\r\n",
         token, age
     );
     reply(200, "{\"ok\":true}", "application/json", &header);
@@ -186,14 +186,14 @@ fn asset(h: &Hub, path: &str) {
     let mut immutable = false;
     let file = match path {
         "/admin" | "/admin/" => return reply(303, "", "text/plain", "Location: /admin/nodes\r\n"),
-        "/install.sh" | "/rattle/install.sh" => "/rattle/install.sh",
+        "/install.sh" | "/rootbeat/install.sh" => "/rootbeat/install.sh",
         "/admin/favicon.svg" | "/favicon.svg" => "/favicon.svg",
         "/favicon.ico" => "/favicon.ico",
         "/admin/apple-touch-icon.png" | "/apple-touch-icon.png" => "/apple-touch-icon.png",
-        "/rattle/v0.2.0/monitor-r-linux-amd64"
-        | "/rattle/v0.2.0/monitor-r-linux-arm64"
-        | "/rattle/v0.2.0/LICENSES.txt" => path,
-        p if p.starts_with("/assets/") || p.starts_with("/admin/rattle/assets/") => {
+        "/rootbeat/v@ROOTBEAT_VERSION@/rootbeat-agent-linux-amd64"
+        | "/rootbeat/v@ROOTBEAT_VERSION@/rootbeat-agent-linux-arm64"
+        | "/rootbeat/v@ROOTBEAT_VERSION@/LICENSES.txt" => path,
+        p if p.starts_with("/assets/") || p.starts_with("/admin/rootbeat/assets/") => {
             if p.len() > 225
                 || p.contains("..")
                 || !p
@@ -206,7 +206,7 @@ fn asset(h: &Hub, path: &str) {
             path
         }
         p if p.starts_with("/admin/") => "/admin/index.html",
-        p if p.starts_with("/rattle/") || p.starts_with("/agent/") => {
+        p if p.starts_with("/rootbeat/") || p.starts_with("/agent/") => {
             return error(404, "not found");
         }
         _ => "/index.html",
@@ -234,7 +234,7 @@ fn asset(h: &Hub, path: &str) {
     // Only fixed theme directories can be selected. The admin and installers
     // have one origin and remain available regardless of the theme.
     let theme = if !file.starts_with("/admin/")
-        && !file.starts_with("/rattle/")
+        && !file.starts_with("/rootbeat/")
         && setting("theme") == "emerald"
     {
         "/emerald"
@@ -253,7 +253,7 @@ pub fn http(h: &mut Hub, id: u64) {
     let ip = get("X-Real-IP");
     let body = get("@b");
     if method == "GET" && path == "/healthz" {
-        return json("{\"ok\":true,\"service\":\"monitor-r-hub\"}");
+        return json("{\"ok\":true,\"service\":\"rootbeat-hub\"}");
     }
     if (method == "GET" || method == "HEAD") && !path.starts_with("/api/") {
         return asset(h, path);
@@ -302,7 +302,7 @@ pub fn http(h: &mut Hub, id: u64) {
         ("GET", "/api/me") => {
             let title = setting("site_name");
             let name = if title.is_empty() {
-                "EachRoot Monitor"
+                "RootBeat"
             } else {
                 title.as_str()
             };

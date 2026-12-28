@@ -1,23 +1,19 @@
-# EachRoot Monitor Agent 0.2.0
+# RootBeat Agent 0.2.0
 
 **English** · [简体中文](USAGE.zh-CN.md)
 
-The Agent runs on Linux AMD64 and ARM64. It makes an outbound [EachRoot Monitor v1](docs/protocol.md) connection to the Hub. No inbound port is required on the monitored host.
-
-## Upgrade order
-
-Upgrade the Hub to 0.2.0 first. It accepts both v1 and 0.1.x connections. To connect a new Agent to a 0.1.x Hub temporarily, set `MONITOR_PROTOCOL=legacy` in `/etc/monitor-r/agent.env` or pass `--protocol legacy` when running it manually. Remove that setting and restart the service after migration. Failed connections never trigger an automatic downgrade.
+The Agent runs on Linux AMD64 and ARM64. It makes an outbound [RootBeat v1](docs/protocol.md) connection to the Hub. No inbound port is required on the monitored host.
 
 ## Install from the dashboard
 
 The Hub hosts the dashboard and stores the data. Install only the Agent on each monitored server. The installer needs root, systemd, curl, CA certificates, sha256sum and flock.
 
 1. Sign in to your Hub at `/admin/nodes`. Choose **English** in the header if needed. Create a private node for this machine.
-2. Select the download icon labeled **Install Rattle Agent**. Choose the network interfaces and sample interval, then click **Copy**. Keep the command private because it contains a credential.
-3. Run the command in a root shell on the monitored machine. The installer recognizes x86_64, amd64, aarch64 and arm64, downloads the matching binary, checks its SHA-256 digest and enables `monitor-r.service`.
+2. Select the download icon labeled **Install RootBeat Agent**. Choose the network interfaces and sample interval, then click **Copy**. Keep the command private because it contains a credential.
+3. Run the command in a root shell on the monitored machine. The installer recognizes x86_64, amd64, aarch64 and arm64, downloads the matching binary, checks its SHA-256 digest and enables `rootbeat-agent.service`.
 4. Check the node is online. Reopen the installation dialog to see its version. For multiple hosts, use **Bulk enrollment** and close the registration window when finished.
 
-The installer manages only `monitor-r.service`. Stop any process that still uses the same node credential before reusing a node. The node deletion dialog shows the uninstall command. Deleting a node and uninstalling the local service are separate operations.
+The installer manages only `rootbeat-agent.service`. Stop any process that still uses the same node credential before reusing a node. The node deletion dialog shows the uninstall command. Deleting a node and uninstalling the local service are separate operations.
 
 ## Update an installed Agent
 
@@ -29,24 +25,24 @@ The installer manages only `monitor-r.service`. Stop any process that still uses
 
 ```bash
 uname -m
-pid=$(systemctl show monitor-r.service --property=MainPID --value)
+pid=$(systemctl show rootbeat-agent.service --property=MainPID --value)
 if [ "${pid:-0}" -gt 0 ]; then
   sudo sha256sum "/proc/$pid/exe"
 else
-  echo "monitor-r.service is not running"
+  echo "rootbeat-agent.service is not running"
 fi
 ```
 
-Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rattle/v0.2.0/monitor-r-linux-amd64` for x86_64 or `web/rattle/v0.2.0/monitor-r-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
+Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rootbeat/v0.2.0/rootbeat-agent-linux-amd64` for x86_64 or `web/rootbeat/v0.2.0/rootbeat-agent-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
 
 ## Offline installation
 
 The offline installer stops if the service or installation directory already exists. For a first installation, create a private node on the Hub and copy its token. Transfer the archive and the external `SHA256SUMS` file to the host. Confirm the expected digest through a trusted channel.
 
 ```bash
-grep '  monitor-r-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar xzf monitor-r-0.2.0-linux.tar.gz
-cd monitor-r-0.2.0
+grep '  rootbeat-agent-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf rootbeat-agent-0.2.0-linux.tar.gz
+cd rootbeat-agent-0.2.0
 bash install.sh --check
 sudo bash install.sh
 ```
@@ -55,12 +51,12 @@ The host needs Linux, systemd, Bash and system CA certificates. Enter your Hub H
 
 ## Operations
 
-- Inspect the service with `systemctl status monitor-r` and recent connection events with `journalctl -u monitor-r -n 30`.
-- Edit `/etc/monitor-r/agent.env` with `sudoedit`, keep ownership with root and permissions at 0600, then run `sudo systemctl restart monitor-r`.
-- `MONITOR_SERVER` is the Hub base URL. `MONITOR_TOKEN` holds the node credential. Remote connections require HTTPS/WSS. Loopback tests may use `http://127.0.0.1:28080`.
-- `MONITOR_INTERVAL` accepts 1–3600 seconds and defaults to 1. Include interfaces with `MONITOR_IFACE=eth0,eth1` or exclude one with `MONITOR_IFACE=-eth1`. Set `MONITOR_CA_FILE` for a custom CA bundle.
-- `/opt/monitor-r/monitor-r --sample` prints one sample. Remove hostnames, addresses and boot identifiers before sharing output.
-- `sudo systemctl disable --now monitor-r` stops the service and disables automatic startup.
+- Inspect the service with `systemctl status rootbeat-agent` and recent connection events with `journalctl -u rootbeat-agent -n 30`.
+- Edit `/etc/rootbeat/agent.env` with `sudoedit`, keep ownership with root and permissions at 0600, then run `sudo systemctl restart rootbeat-agent`.
+- `ROOTBEAT_SERVER` is the Hub base URL. `ROOTBEAT_TOKEN` holds the node credential. Remote connections require HTTPS/WSS. Loopback tests may use `http://127.0.0.1:28080`.
+- `ROOTBEAT_INTERVAL` accepts 1–3600 seconds and defaults to 1. Include interfaces with `ROOTBEAT_IFACE=eth0,eth1` or exclude one with `ROOTBEAT_IFACE=-eth1`. Set `ROOTBEAT_CA_FILE` for a custom CA bundle.
+- `/opt/rootbeat/rootbeat-agent --sample` prints one sample. Remove hostnames, addresses and boot identifiers before sharing output.
+- `sudo systemctl disable --now rootbeat-agent` stops the service and disables automatic startup.
 
 ## Collection overhead
 

@@ -1,15 +1,15 @@
 import { behind, type Node, provisioningSite } from "@/lib/api"
 
-export const rattleVersion = import.meta.env.VITE_RATTLE_VERSION as string
-const prefix = "monitor-r/"
+export const rootbeatVersion = import.meta.env.VITE_ROOTBEAT_VERSION as string
+const prefix = "rootbeat-agent/"
 
-export function rattleUpdates(nodes: Node[]) {
+export function rootbeatUpdates(nodes: Node[]) {
   return nodes.filter(n => n.agent_version.startsWith(prefix) &&
-    behind(n.agent_version.slice(prefix.length), rattleVersion))
+    behind(n.agent_version.slice(prefix.length), rootbeatVersion))
 }
 
 export function agentLabel(version: string) {
-  return version.startsWith(prefix) ? `Rattle Agent v${version.slice(prefix.length)}` : `Agent v${version}`
+  return version.startsWith(prefix) ? `RootBeat Agent v${version.slice(prefix.length)}` : `Agent v${version}`
 }
 
 // Each command runs the hub's own install.sh and is offered only on an https
@@ -17,7 +17,7 @@ export function agentLabel(version: string) {
 // --server.
 function scriptCommand(site: string, args: (site: string) => string[]) {
   site = provisioningSite(site)
-  return site && `curl -qfsS --max-time 60 ${site}/rattle/install.sh | sh -s -- ${args(site).join(" ")}`
+  return site && `curl -qfsS --max-time 60 ${site}/rootbeat/install.sh | sh -s -- ${args(site).join(" ")}`
 }
 
 // Built here rather than fetched: the install dialog reads the token on its own,

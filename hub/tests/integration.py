@@ -1,4 +1,4 @@
-"""Exercise the Rattle Hub with real clients, isolated credentials and no remote hosts."""
+"""Exercise the RootBeat Hub with real clients, isolated credentials and no remote hosts."""
 
 import base64
 import contextlib
@@ -16,6 +16,7 @@ from pathlib import Path
 from wire import check_protocol
 
 root = Path(__file__).resolve().parents[2]
+version = (root / "VERSION").read_text().strip()
 sys.path.insert(0, str(root / "tests"))
 from integration import qemu, stop  # noqa: E402
 from bench import snapshot  # noqa: E402
@@ -65,7 +66,7 @@ def check_transport(port, webroot, call):
             reply = http.client.HTTPResponse(s)
             reply.begin()
             assert reply.status == 200 and json.loads(reply.read())["ok"]
-    path = "/rattle/v0.2.0/monitor-r-linux-amd64"
+    path = f"/rootbeat/v{version}/rootbeat-agent-linux-amd64"
     binary = (webroot / path[1:]).read_bytes()
     for method in ("HEAD", "GET"):
         with socket.create_connection(("127.0.0.1", port), timeout=8) as s:
@@ -95,7 +96,7 @@ def run(arch, soak=False):
             port = s.getsockname()[1]
         listen = f"127.0.0.1:{port}"
         cmd = ([qemu] if arch == "arm64" else []) + [
-            root / "hub/dist" / ("monitor-r-hub-linux-" + arch),
+            root / "hub/dist" / ("rootbeat-hub-linux-" + arch),
             "--site",
             site,
             "--listen",
@@ -133,7 +134,7 @@ def run(arch, soak=False):
             data = r.read()
             c.close()
             if code == 200 and (
-                "/monitor-r-linux-" in path or path == "/api/db/backup"
+                "/rootbeat-agent-linux-" in path or path == "/api/db/backup"
             ):
                 assert r.getheader("Content-Type") == "application/octet-stream"
             assert r.status == code, (
@@ -173,9 +174,9 @@ def run(arch, soak=False):
                 [exe],
                 env=dict(
                     os.environ,
-                    MONITOR_PROTOCOL=protocol,
-                    MONITOR_SERVER="http://" + listen,
-                    MONITOR_TOKEN=token,
+                    ROOTBEAT_PROTOCOL=protocol,
+                    ROOTBEAT_SERVER="http://" + listen,
+                    ROOTBEAT_TOKEN=token,
                 ),
                 cwd=d,
                 stderr=subprocess.DEVNULL,
@@ -224,12 +225,12 @@ def run(arch, soak=False):
         for url, file in [
             ("/", "index.html"),
             ("/admin/nodes", "admin/index.html"),
-            ("/install.sh", "rattle/install.sh"),
-            ("/rattle/install.sh", "rattle/install.sh"),
+            ("/install.sh", "rootbeat/install.sh"),
+            ("/rootbeat/install.sh", "rootbeat/install.sh"),
         ]:
             assert call(url, raw=True) == (webroot / file).read_bytes(), url
-        for f in list((webroot / "admin/rattle/assets").glob("*.js")) + list(
-            (webroot / "rattle/v0.2.0").glob("monitor-r-linux-*")
+        for f in list((webroot / "admin/rootbeat/assets").glob("*.js")) + list(
+            (webroot / f"rootbeat/v{version}").glob("rootbeat-agent-linux-*")
         ):
             url = "/" + str(f.relative_to(webroot))
             assert call(url, raw=True) == f.read_bytes(), url
@@ -249,8 +250,10 @@ def run(arch, soak=False):
         assert call("/api/me")["authed"]
         assert call("/api/sessions")[0]["current"]
         assert call("/api/events") == []
-        assert call("/api/version")["implementation"] == "Rattle"
-        assert call("/api/version")["protocol"] == "eachroot-monitor/1"
+        info = call("/api/version")
+        assert info["implementation"] == "Rattle" and info["protocol"] == "rootbeat/1"
+        assert info["hub"] == info["hub_latest"] == version
+        assert info["agent_latest"] == f"rootbeat-agent/{version}"
         check_protocol(call, port)
         assert call("/api/themes")["themes"][0]["selected"]
         assert [t["short"] for t in call("/api/themes")["themes"]] == [
@@ -284,8 +287,8 @@ def run(arch, soak=False):
                 call(path, raw=True) == (webroot / "emerald" / path[1:]).read_bytes()
             ), path
         assert (
-            call("/rattle/install.sh", raw=True)
-            == (webroot / "rattle/install.sh").read_bytes()
+            call("/rootbeat/install.sh", raw=True)
+            == (webroot / "rootbeat/install.sh").read_bytes()
         )
         call("/api/themes/emerald/config", "PUT", {"earthViewMode": "cards"})
         assert call("/api/themes/emerald/config", admin=False) == {
@@ -297,8 +300,8 @@ def run(arch, soak=False):
         print("PASS Emerald assets, settings, isolation and theme switching")
         assert call("/api/settings")["retention_days"] == "30"
         print("PASS", arch, "auth, sessions, origin, settings, theme")
-        r, t, p = client("rattle", root / "dist/monitor-r-linux-amd64")
-        a, other, old = client("legacy", root / "dist/monitor-r-linux-amd64", "legacy")
+        r, t, p = client("rattle", root / "dist/rootbeat-agent-linux-amd64")
+        a, other, old = client("legacy", root / "dist/rootbeat-agent-linux-amd64", "legacy")
         assert nodes(False) == []
         call(f"/api/nodes/{r}/metrics", code=401, admin=False)
         call(f"/api/nodes/{r}/token", code=401, admin=False)
