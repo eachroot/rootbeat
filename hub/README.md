@@ -1,10 +1,22 @@
 # 部署 EachRoot Monitor Hub
 
-Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[构建说明](../README.md)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
+Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[开发分支的构建说明](https://github.com/eachroot/monitor/blob/eachroot/protocol-v1/README.md#构建)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
 
-## 从 0.1.x 升级
+## 更新已有 Hub
 
-备份数据库和配置，检查恢复副本可用后，停止旧进程。在独立目录使用新程序和原数据库启动 Hub，确认已有 Agent 在线，随后再更新 Agent。新装节点走 [EachRoot Monitor v1](../docs/protocol.md)。切回旧 Hub 前先让已升级的 Agent 设置 `MONITOR_PROTOCOL=legacy`，再切回旧程序。用备份还原数据库会丢失备份之后的记录。
+1. 备份数据库、配置和原程序目录，确认备份可以恢复。按下方校验步骤将新包解压到独立目录，避免覆盖旧文件。
+2. 停止旧 Hub。用新目录的 `start.sh` 启动，沿用原来的 `--listen`、`--site` 和 `--db`。数据库路径建议写成绝对路径，以免切换目录后误用空库。已有数据库无需重新设置密码。
+3. 检查 `/healthz`、节点列表、历史记录和面板登录。确认原有节点仍在上报，再分批[更新 Agent](../USAGE.md)。
+
+**从 0.1.x 升级**时，Hub 可同时接收旧节点和 [EachRoot Monitor v1](../docs/protocol.md) 节点。若要回退到旧 Hub，先让已升级的 Agent 设置 `MONITOR_PROTOCOL=legacy` 并重启，再切回旧程序。还原数据库会丢失备份之后的记录。
+
+**更新同版本的 0.2.0 开发构建**时，单节点优化无需迁移持久数据库或更换令牌。请将程序与随包的 `web/` 一起更新，安装脚本和两个架构的 Agent 都在该目录中。只替换 Hub 二进制会让面板继续分发旧 Agent。
+
+## 单节点资源参考
+
+一个 Agent 每秒上报一次、未分配 TCP 探测时，Hub 在无人查看面板时的 RSS 为 1,432 KiB，接入一个管理面板订阅后为 1,504 KiB。数据来自 AMD64 本机 TLS 对照，不含代理、浏览器和启动峰值。规划实际内存时还需考虑历史数据量、并发访问及备份等操作。详见[单节点实测](../docs/single-node.md)。
+
+## 主题与外部请求
 
 默认状态页和 Emerald 的前端源码都在本仓库。Emerald 访客归属查询默认关闭，可在主题设置开启。外部汇率请求默认关闭，金额换算使用内置参考值，构建时设置 `VITE_MONITOR_ONLINE_RATES=true` 可以启用在线汇率。选择点状地图时浏览器可能访问外部地图资源。
 
