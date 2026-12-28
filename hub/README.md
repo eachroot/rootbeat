@@ -1,28 +1,30 @@
-# 部署 EachRoot Monitor Hub
+# Deploy the EachRoot Monitor Hub
 
-Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.md)。按[构建说明](../README.md)生成离线包，准备一个有 TLS 证书的域名。示例中使用 `monitor.example.com`，请将它替换为构建面板时指定的地址。
+**English** · [简体中文](README.zh-CN.md)
 
-## 更新已有 Hub
+Run one Hub and install an [Agent](../USAGE.md) on each monitored machine. [Build the archive](../docs/build.md) and prepare a domain with a TLS certificate. Replace `monitor.example.com` throughout with the origin you chose at build time.
 
-1. 备份数据库、配置和原程序目录，确认备份可以恢复。按下方校验步骤将新包解压到独立目录，避免覆盖旧文件。
-2. 停止旧 Hub。用新目录的 `start.sh` 启动，沿用原来的 `--listen`、`--site` 和 `--db`。数据库路径建议写成绝对路径，以免切换目录后误用空库。已有数据库无需重新设置密码。
-3. 检查 `/healthz`、节点列表、历史记录和面板登录。确认原有节点仍在上报，再分批[更新 Agent](../USAGE.md)。
+## Upgrade an existing Hub
 
-**从 0.1.x 升级**时，Hub 可同时接收旧节点和 [EachRoot Monitor v1](../docs/protocol.md) 节点。若要回退到旧 Hub，先让已升级的 Agent 设置 `MONITOR_PROTOCOL=legacy` 并重启，再切回旧程序。还原数据库会丢失备份之后的记录。
+1. Back up the database, configuration and current program directory. Check that you can restore the backup. Verify and extract the new archive into a separate directory using the steps below.
+2. Stop the old Hub. Run `start.sh` from the new directory with the existing `--listen`, `--site` and `--db`. Use an absolute database path to avoid opening an empty database. An existing database keeps the administrator password.
+3. Check `/healthz`, sign in and inspect nodes and history. Once existing nodes are reporting, [upgrade Agents](../USAGE.md) in batches.
 
-**更新已安装的 0.2.0** 时，单节点优化无需迁移持久数据库或更换令牌。请将程序与随包的 `web/` 一起更新，安装脚本和两个架构的 Agent 都在该目录中。只替换 Hub 二进制会让面板继续分发旧 Agent。
+**Upgrading from 0.1.x.** The Hub accepts both older clients and [EachRoot Monitor v1](../docs/protocol.md). To roll back the Hub, set `MONITOR_PROTOCOL=legacy` on upgraded Agents and restart them before switching back. Restoring a backup discards records created after that backup.
 
-## 单节点资源参考
+**Upgrading within 0.2.0.** The single-node changes require no persistent schema migration or new tokens. Replace the binary and the matching `web/` directory together. The installer and both Agent binaries live there. An older web directory continues to serve older Agents.
 
-一个 Agent 每秒上报一次、未分配 TCP 探测时，Hub 在无人查看面板时的 RSS 为 1,432 KiB，接入一个管理面板订阅后为 1,504 KiB。数据来自 AMD64 本机 TLS 对照，不含代理、浏览器和启动峰值。规划实际内存时还需考虑历史数据量、并发访问及备份等操作。详见[单节点实测](../docs/single-node.md)。
+## Sizing a single node
 
-## 主题与外部请求
+The [single-node measurements](../docs/single-node.md) use one Agent reporting every second without extra TCP probes. The local AMD64 TLS tests exclude the proxy, browser and startup peak. Allow additional memory for history, concurrent visitors and backup operations.
 
-默认状态页和 Emerald 的前端源码都在本仓库。Emerald 访客归属查询默认关闭，可在主题设置开启。外部汇率请求默认关闭，金额换算使用内置参考值，构建时设置 `VITE_MONITOR_ONLINE_RATES=true` 可以启用在线汇率。选择点状地图时浏览器可能访问外部地图资源。
+## Themes and network requests
 
-## 首次启动
+The default and Emerald status pages build from this repository. Emerald visitor geolocation is off by default. Currency conversion uses bundled values unless you build with `VITE_MONITOR_ONLINE_RATES=true`. A dotted map may fetch third-party map resources in the browser.
 
-以独立的非特权账户在 Linux 上操作。进入 `hub/dist` 并校验安装包。另选一个持久目录保存数据库，更新程序时保留这个目录。
+## First start
+
+Use a dedicated unprivileged account on Linux. Start in `hub/dist`. Keep the database in a separate persistent directory across upgrades.
 
 ```bash
 grep '  monitor-r-hub-0.2.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
@@ -42,24 +44,24 @@ unset password
   --db "$state/monitor.db" --init-password-file "$state/initial-password"
 ```
 
-`start.sh` 自动选择 AMD64 或 ARM64 程序和随包的 Web 目录。新数据库会使用初始化文件设置管理员密码。确认能登录后，妥善保存密码并移除初始化文件。下次启动可省略 `--init-password-file`。避免多个 Hub 使用同一数据库，定期在管理页导出备份。
+`start.sh` selects the correct AMD64 or ARM64 binary and the bundled web directory. A new database takes its password from the initialization file. Once you can sign in, store the password securely and remove the file. Omit `--init-password-file` on later starts. Run only one Hub against a database. Export backups regularly from the dashboard.
 
-## HTTPS 代理
+## HTTPS reverse proxy
 
-随包的 `nginx/monitor.example.conf` 对应仓库中的 [Nginx 示例](deploy/nginx.conf)。它假设代理与 Hub 在同一台机器。替换域名、证书和私钥路径，保留 WebSocket 转发和 Host、X-Real-IP、X-Forwarded-Proto 请求头。通过 `nginx -t` 后再平滑重载代理。应限制外部网络直接访问 Hub 的监听端口。
+The package contains `nginx/monitor.example.conf`, built from the [Nginx example](deploy/nginx.conf). It assumes Nginx runs on the same host. Replace the domain and certificate paths. Keep WebSocket forwarding and the `Host`, `X-Real-IP` and `X-Forwarded-Proto` headers. Run `nginx -t` before reloading. Keep the Hub listener private.
 
-- 访问 `/healthz` 确认运行状态，再到 `/admin/nodes` 登录、创建私有节点并安装 Agent。
-- 确认运行时间持续增加，有实时数据和分钟历史。公开展示需要同时开启站点的公开状态页和节点的公开显示。
-- 更换域名后同步修改代理、`--site`、面板安装脚本和已有节点的 `MONITOR_SERVER`。
+- Check `/healthz`, then sign in at `/admin/nodes`, create a private node and install its Agent.
+- Check that uptime increases and both live and minute data appear. Public display requires enabling the public status page and making the node public.
+- When changing domains, update the proxy, `--site`, the generated installer and `MONITOR_SERVER` on existing Agents.
 
-## 可选的 SSH 黑名单
+## Optional SSH blocklist
 
-此扩展面向 Emerald 首页，默认不启用。它只读取宿主机提供的两份快照，不执行封禁或解封操作。快照的生成程序和实际数据由部署方管理。
+The Emerald extension is disabled by default. It displays two snapshots supplied by the operator. It cannot block or unblock addresses. The snapshot exporter and its data stay under operator control.
 
-1. 在管理页选择 Emerald 主题。将离线包里的 `nginx/monitor-r-ui` 放到 `/etc/nginx/conf.d/monitor-r-ui`，确认 Nginx 已启用 `http_auth_request` 和 `http_sub` 模块。
-2. 在 Web 根目录之外的 `/var/lib/monitor-r/ssh-state/` 提供 `preview.json` 和 `full.json`，以原子替换方式刷新，限制为导出服务和 Nginx 工作进程可读。建议每 20 秒生成一次。
-3. 两份文件都包含 `ok`（布尔值）、`asOf`（Unix 秒）、`total`（当前数量）、`recent`（近 24 小时新增且仍被封禁的数量）和 `rows`。每一行格式为 `[地址字符串, 封禁时间的 Unix 秒]`，时间未知可以使用 `null`。按封禁时间倒序排列。
-4. **生成预览时必须先脱敏。** 预览只保留最新 4 条，IPv4 和 IPv6 分别只展示前两段和前两组，其余用星号替换。完整列表只写到 `full.json`。页面会拒绝展示超过 100 秒的快照。
-5. 取消 Nginx 示例中 `locations.inc` 的注释，检查配置并重载。访客只能在公开页启用时读取预览。管理员登录后回到首页，可以打开完整名单、搜索和翻页。
+1. Select Emerald in the dashboard. Copy `nginx/monitor-r-ui` from the archive to `/etc/nginx/conf.d/monitor-r-ui`. Nginx needs the `http_auth_request` and `http_sub` modules.
+2. Store `preview.json` and `full.json` outside the web root in `/var/lib/monitor-r/ssh-state/`. Limit read access to the exporter and Nginx workers. Replace snapshots atomically, ideally every 20 seconds.
+3. Include `ok` (boolean), `asOf` (Unix seconds), `total` (current blocks), `recent` (still blocked and added in the last 24 hours) and `rows`. Sort rows newest first. Each row contains an address and Unix block time, using `null` for unknown times.
+4. **Redact before writing the preview.** Include only the latest four rows and keep only the first two IPv4 octets or IPv6 groups visible. Mask the rest with asterisks. Keep full addresses exclusively in `full.json`. The page rejects snapshots older than 100 seconds.
+5. Uncomment `locations.inc` in the Nginx example, check the configuration and reload. Visitors see the preview only on an enabled public page. Signed-in administrators can open, filter and page through the complete list on the home page.
 
-完整接口 `/api/ssh-bans/full` 逐次通过 Hub 的管理员接口 `/api/ping-tasks` 鉴权。上线前确认未登录和已注销用户都收到 401 或 403。禁止在 CDN 缓存名单接口，也不要直接映射快照目录。`/api/me` 对访客也会返回 200，不能用它的响应状态判断登录权限。
+Every request for `/api/ssh-bans/full` checks authorization through the administrator endpoint `/api/ping-tasks`. Confirm that anonymous and logged-out clients receive 401 or 403. Disable CDN caching for both endpoints and keep the snapshot directory private. `/api/me` also returns 200 for anonymous visitors, so its status cannot establish authentication.

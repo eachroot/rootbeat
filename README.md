@@ -1,82 +1,54 @@
 # EachRoot Monitor
 
-EachRoot Monitor 是用 Rattle 编写的自托管服务器监控系统，支持 Linux AMD64 和 ARM64。部署一个 **Hub** 就能管理多台机器、展示公开状态页，并用 SQLite 保存历史记录。每台受监控的机器运行一个 **Agent**，主动连接 Hub，上报 CPU、内存、磁盘、网络和进程指标，也可执行 TCP 延迟探测。
+**English** · [简体中文](README.zh-CN.md)
 
-[部署 Hub](hub/README.md) · [安装 Agent](USAGE.md) · [更新说明](CHANGELOG.md) · [协议 v1](docs/protocol.md) · [单节点实测](docs/single-node.md) · [SQL 性能实验](docs/performance.md) · [许可证](NOTICE.md)
+Self-hosted Linux monitoring for **AMD64 and ARM64**, written in Rattle. One Hub stores history in SQLite and serves the dashboard. An Agent on each monitored machine connects outbound over WebSocket, so the machines need no inbound monitoring port.
 
-## 单节点资源占用
+[Build](docs/build.md) · [Deploy the Hub](hub/README.md) · [Install an Agent](USAGE.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
-一个 Agent 通过 TLS 连接一个 Hub，每秒采样一次。无人查看面板、未启用额外 TCP 探测时，**两进程合计占用约 2.10 MiB 常驻内存和单核的 0.0623%**。与优化前相比，两项均下降约 23%。
+## What you can monitor
 
-| 进程 | 单核 CPU 占用，优化前 → 后 | 常驻内存（RSS），优化前 → 后 |
-| --- | ---: | ---: |
-| Agent | 0.0475% → 0.0336% | 788 → 720 KiB |
-| Hub | 0.0328% → 0.0279% | 2,004 → 1,432 KiB |
+- Track CPU, load, memory, swap, disk usage, network traffic, sockets and process counts. Set an interval from one second to one hour.
+- Assign TCP latency checks per node. Inspect history, packet loss and traffic totals across billing periods.
+- Keep nodes private or publish selected machines on the default or Emerald status page. Emerald can show a redacted SSH blocklist.
+- Enroll nodes individually or in batches. The dashboard installer selects the Linux architecture and verifies each download.
 
-打开一个管理面板时，优化后的 Hub 占用单核的 0.0376% 和 1,504 KiB RSS。
+## Quick start
 
-以上数据来自 WSL2 上的原生 AMD64 程序，共测三轮，每轮 65 秒，不含代理和浏览器。各进程分别取中位数，合计值先按轮相加再取中位数。ARM64 通过了 QEMU 功能验证，尚无真机资源数据。详见[测试条件、逐轮数据和复现步骤](docs/single-node.md)。
+**Already running a Hub?** Create a private node at `/admin/nodes` and follow the [Agent installation guide](USAGE.md). Keep the generated command private.
 
-## 开始使用
-
-1. **首次部署**，按下方步骤从源码构建，再按 [Hub 部署指南](hub/README.md)启动服务并配置 HTTPS。管理面板、默认状态页和 Emerald 的源码均在 [web](web)。
-2. **添加节点**，登录 `/admin/nodes`，创建一个私有节点，在目标机器上执行面板生成的[一键安装命令](USAGE.md)。安装器自动选择 AMD64 或 ARM64，受监控机器无需开放入站端口。
-3. **验证数据**，确认节点在线、运行时间持续增加，跨过分钟边界后查看历史曲线。需要公开展示时再开启节点的公开显示。
-
-从 0.1.x 升级时，请先备份，再按[升级步骤](hub/README.md)依次更新 Hub 和 Agent。单节点优化前后的构建都显示 `0.2.0`，可用 [SHA-256 核对运行中的 Agent](USAGE.md#更新已安装的-agent)。
-
-## 构建
-
-在 x86_64 Linux 或 WSL2 中执行。准备 Git、Bash、curl、tar、Make、Python 3.12、Node.js 24、npm、file 和 binutils。Rattle 源文件使用 Rust 方言，Danger 0.1.29 生成 LLVM IR，Zig 0.15.2 交叉编译并静态链接。下载缓存放在 `.tools/`，编译缓存可通过 `MONITOR_BUILD` 指定独立目录。首次构建需要网络。
+**Starting from source?** Use an x86_64 Linux or WSL2 build host. The repository distributes source code. The build produces both Linux architectures.
 
 ```bash
-# 获取主分支源码
 git clone https://github.com/eachroot/monitor.git
 cd monitor
-
-# 在仓库根目录构建两种架构的 Agent
-bash tools/fetch.sh
-bash tools/deps.sh
-bash tools/tls.sh
-bash tools/build.sh all
-python3 -B tools/package.py
-
-# 修改为自己的 HTTPS 地址，再构建 Hub 和安装面板
-export MONITOR_SITE=https://monitor.example.com
-bash hub/tools/deps.sh
-bash hub/tools/build.sh all
-python3 -B hub/tools/web.py
-python3 -B hub/tools/package.py
 ```
 
-| 输出文件 | 内容 |
-| --- | --- |
-| `dist/monitor-r-0.2.0-linux.tar.gz` | Agent、离线安装器、systemd 服务 |
-| `hub/dist/monitor-r-hub-0.2.0-linux.tar.gz` | Hub、管理面板、状态页、双架构 Agent、安装器与代理示例 |
+1. [Build the archives](docs/build.md). Set `MONITOR_SITE` to the HTTPS origin you plan to use.
+2. [Start the Hub](hub/README.md) with a persistent database and the same origin in `--site`. Configure the reverse proxy and check `/healthz`.
+3. [Install the Agent](USAGE.md) and confirm that uptime increases. Check history after the next minute boundary.
 
-两个输出目录都有 `SHA256SUMS`。面板安装器将 `MONITOR_SITE` 写入安装包，必须与运行时的 `--site` 一致。更换域名后重跑最后两条 Python 命令。修改主题元数据后还要重新编译 Hub。
+For 0.1.x upgrades, back up first, update the Hub, then roll out Agents. Multiple builds report `0.2.0`. [Verify the running binary](USAGE.md#update-an-installed-agent) if the dashboard shows no pending upgrades.
 
-## 验证
+## Single-node footprint
 
-测试使用本仓库构建的程序。网络测试只连本机，使用临时数据库和随机凭据。请安装 OpenSSL 及 `qemu-aarch64-static` 或 `qemu-aarch64`，也可以通过 `QEMU_AARCH64` 指定模拟器。安装器和网卡测试需要 iproute2、util-linux 和用户命名空间。网卡测试使用虚拟网卡，安装器测试模拟 systemd，要求面板使用示例域名 `https://monitor.example.com` 构建。
+One Agent, one Hub, TLS, one sample per second, no viewer and no extra TCP probes. The latest local test measured **2.10 MiB combined RSS**.
 
-```bash
-bash tests/archive.sh
-bash tests/run.sh 0 --probes
-python3 -B tests/payload.py
-python3 -B tests/ws.py
-python3 -B tests/installer.py
-python3 -B hub/tests/integration.py amd64 --soak
-python3 -B hub/tests/integration.py arm64
-bash hub/tests/archive.sh
-python3 -B hub/tests/telemetry.py
-python3 -B hub/tests/flush_bench.py --runs 7
-python3 -B tests/topology.py
-python3 -B tests/single_node.py --modes tls --seconds 65 --runs 3
-```
+| Process | Resident memory | CPU, one logical core |
+| --- | ---: | ---: |
+| Agent | 720 KiB | 0.0421% |
+| Hub | 1,432 KiB | 0.0434% |
 
-[采集器](src/collect.rt) 和 [Agent 连接](src/ws.rt) 负责上报。[Hub 连接处理](hub/src/live.rt)、[采样校验](hub/sql/sample.sql)、[定时写入](hub/sql/flush.sql) 及 [历史查询](hub/sql/history.sql) 处理数据。使用 [独立客户端测试](hub/tests/wire.py) 可了解协议的边界条件。
+Medians of three 65-second runs on native AMD64 under WSL2, excluding the proxy and browser. ARM64 was functionally tested under QEMU. See [all results and limitations](docs/single-node.md) and the [SQL experiments](docs/performance.md).
 
-## 当前限制
+## Architecture and limits
 
-单实例最多接受 512 个同时连接，Agent、浏览器和短 HTTP 请求共用额度。外部通知、GitHub 登录和自动升级 Hub 暂未接入。Agent 使用本机接口地址，未单独探测双栈 NAT 出口。部署前请在隔离环境验证采集范围、公开权限和恢复流程。
+The [Agent](src/main.rt) reports over [EachRoot Monitor v1](docs/protocol.md). The [Hub](hub/src/main.rt) uses a single [Linux event loop](hub/src/network.c) with PicoHTTPParser and wslay. The [dashboard and themes](web) build from this repository. The administration interface currently uses Chinese labels.
+
+Each Hub accepts up to 512 simultaneous connections shared by Agents, browsers and HTTP requests. External notifications, GitHub login and automatic Hub upgrades are unavailable. The Agent reports interface addresses without probing external dual-stack NAT addresses. Test visibility, collection and database recovery before rollout.
+
+## Community and license
+
+[Contribute](CONTRIBUTING.md) · [Report an issue](https://github.com/eachroot/monitor/issues/new/choose) · [Report a security concern](SECURITY.md) · [Code of conduct](CODE_OF_CONDUCT.md)
+
+Original EachRoot Monitor code and documentation are licensed under [MIT](LICENSE). See [third-party notices](NOTICE.md) for dependencies and bundled components.

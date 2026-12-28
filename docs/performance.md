@@ -1,75 +1,77 @@
-# 0.2.0 早期实验 · SQL 写入与协议开销
+# 0.2.0 experiments with SQLite and protocol overhead
 
-本页记录提交 `2b0b2d1` 的 SQL 对照和协议测试。要估算一台服务器接入后的 CPU 和常驻内存，请看后续提交 `26f9f4c` 的[单节点实测](single-node.md)。该报告区分了明文、TLS 和打开管理面板三种场景。
+**English** · [简体中文](performance.zh-CN.md)
 
-在 500 个模拟节点、每秒采样一次的条件下，单次分钟内写入事务达到 **219.5 倍**加速。计入采样入表和跨分钟汇总后，一分钟工作量对应的 SQL 耗时降低到原来的 **1/19.2**。单节点的入表成本略有上升。现有结果不能推断整机吞吐或 CPU 改善 100 倍。
+These tests used commit `2b0b2d1`. For process CPU and resident memory with one server, see the later [single-node report](single-node.md). It distinguishes loopback HTTP, TLS and a live admin subscriber.
 
-## Hub 的写入路径
+With 500 simulated nodes reporting once a second, a single within-minute flush ran **219.5× faster**. Counting inserts and rollovers, a minute of SQL work ran **19.2× faster**. Insertion costs increased slightly for a single node. These results cannot predict a 100× improvement in total throughput or CPU.
 
-基线为提交 `c26a0df` 中的写入事务，保存在 `hub/tests/flush_reference.sql`。基线为每个活跃节点在采样表上重复查找最大时间戳。节点数增加后，同一批数据会被反复扫描。
+## Hub write path
 
-新版在 `hub/sql/runtime.sql` 中增加临时表 `active_samples`。插入采样时由触发器保留每节点的最大时间戳。重启时恢复的待汇总采样走同一路径，删除节点时同时删除其临时状态。`hub/sql/flush.sql` 直接更新活跃节点。时间条件改用以分钟起点为上界的范围查询，可利用 `reading(ts)` 索引。持久化的数据表结构不变。
+The baseline transaction from `c26a0df` is preserved in `hub/tests/flush_reference.sql`. It repeatedly scanned the sample table to find the latest timestamp for each active node.
 
-### 分开计时
+The new temporary `active_samples` table in `hub/sql/runtime.sql` maintains the maximum timestamp per node with an insert trigger. Pending samples restored at startup use the same path. Deleting a node clears its temporary state. `hub/sql/flush.sql` updates active nodes directly. A range ending at the minute boundary lets SQLite use the `reading(ts)` index. The persistent schema stays the same.
 
-表内单位为毫秒，使用 7 轮的中位数。每个节点有 45 条采样。分钟内写入时，当前分钟尚未结束。跨分钟时，使用同一批数据，推进时钟后执行包含聚合和清理的事务。两项均从 `BEGIN IMMEDIATE` 计时到 `COMMIT`，不含采样入表。
+### Transaction timings
 
-| 模拟节点数 | 分钟内，基线 → 新版 | 倍数 | 跨分钟，基线 → 新版 | 倍数 |
+Values are medians of seven runs in milliseconds. Each simulated node has 45 samples. One test flushes in the current minute. The other advances the clock with the same data to include aggregation and cleanup. Both time `BEGIN IMMEDIATE` through `COMMIT`, excluding inserts.
+
+| Nodes | Within minute, before → after | Speedup | Rollover, before → after | Speedup |
 | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0.111 → 0.106 | 1.1× | 0.143 → 0.148 | 1.0× |
 | 100 | 8.122 → 0.255 | 31.9× | 9.929 → 2.801 | 3.5× |
 | 500 | 203.000 → 0.925 | 219.5× | 213.276 → 14.263 | 15.0× |
 
-### 计入维护索引的成本
+### Counting index maintenance
 
-模拟一分钟的采样量，每个节点 60 条，按 15 秒一批插入，在第 15、30、45、60 秒各执行一次写入事务。最后一次包含跨分钟汇总。每轮先相加再取中位数，因此总耗时可能与分项中位数之和略有差异。
+Insert 60 samples per node in batches of 15 and flush at seconds 15, 30, 45 and 60. The last transaction includes a rollover. Totals are summed within each run before taking medians, so they may differ from the sum of component medians.
 
-| 模拟节点数 | 入表，基线 → 新版 (ms) | 四次事务，基线 → 新版 (ms) | 合计，基线 → 新版 (ms) | 倍数 |
+| Nodes | Inserts (ms), before → after | Four flushes (ms), before → after | Total (ms), before → after | Speedup |
 | ---: | ---: | ---: | ---: | ---: |
 | 1 | 0.067 → 0.117 | 0.411 → 0.425 | 0.478 → 0.535 | 0.9× |
 | 100 | 0.654 → 2.911 | 29.876 → 4.337 | 30.535 → 7.248 | 4.2× |
 | 500 | 3.007 → 14.799 | 667.428 → 20.406 | 670.686 → 35.002 | 19.2× |
 
-500 节点时，多花约 11.8 ms 维护入表状态，节省约 647 ms 的写入事务时间。单节点一共多花 0.057 ms。单机用户应优先关注采集开销和常驻内存。
+At 500 nodes, maintaining the extra state cost about 11.8 ms and saved about 647 ms in flushes. One node cost an extra 0.057 ms overall. Collection and resident memory matter more for single-node deployments.
 
-### 复现和范围
+### Reproduction and limits
 
-在 x86_64 Linux（WSL2）上，用 Python 3.12 和 SQLite 3.55.0 运行。使用与 Hub 相同版本的 SQLite 源码构建共享库并加载到 Python 进程。运行脚本时会打印实际 SQLite 版本，系统自带版本和编译参数可能改变查询计划。
+The original x86_64 Linux run used WSL2, Python 3.12 and SQLite 3.55.0. Python loaded a shared library built from the same SQLite sources as the Hub. The script prints the actual version. System SQLite and compile options can change query plans.
 
 ```bash
 python3 -B hub/tests/flush_bench.py --nodes 1 100 500 --samples 45 --runs 7
 ```
 
-- 两组分别在全新内存数据库中运行，开启外键，临时表放在内存。脚本冻结数据库时钟，跳过预热轮，交替交换执行顺序。每轮逐行比对 `node`、`traffic`、`metric`、`hub_event`、`reading`、`hub_pending` 的结果，并检查时间戳及临时表清理。
-- 计时包含合成采样批量入表和完整 SQL 事务。时钟推进由测试控制，一分钟工作量无需等待真实的 60 秒。采集、WebSocket、JSON 校验、实时状态和流量计数更新、磁盘同步、面板广播均在计时范围外。
-- 当前 Hub 最多同时接受 512 个连接，Agent、浏览器和临时 HTTP 请求共用额度。数据库模拟的 500 个节点不能作为同时在线容量的承诺。
+- Each pair starts with fresh in-memory databases, foreign keys enabled and temporary tables in memory. The script freezes the SQL clock, skips the warm-up run and alternates execution order. It compares each row in `node`, `traffic`, `metric`, `hub_event`, `reading` and `hub_pending` and checks timestamps and cleanup.
+- The simulation includes bulk inserts and complete SQL transactions. It advances a virtual clock. It excludes collection, WebSocket I/O, JSON validation, live state, traffic counter updates, disk sync and dashboard broadcasts.
+- The Hub accepts up to 512 concurrent connections shared by Agents, browsers and temporary HTTP requests. A 500-node SQL test is not a concurrent connection capacity guarantee.
 
-## 早期协议对照（回环明文）
+## Protocol comparison over loopback HTTP
 
-用同一个 0.2.0 AMD64 程序同时启动两个 Agent，分别使用 v1 和旧协议。旧协议也开启了省略不变字段的协商。每秒采集一次，主机负载和数字长度会随时间波动。表中的 476 KiB 是早期构建使用明文连接时的结果。比较优化前后的变化时，请看[单节点报告](single-node.md)中同一场景下的成对数据。
+Two instances of the same 0.2.0 AMD64 Agent used v1 and the legacy protocol. The legacy client also negotiated omission of unchanged fields. Both sampled once per second. System load and numeric widths vary. The 476 KiB figure below came from an early plain HTTP run. For before-and-after comparisons, use the paired rows in the [single-node report](single-node.md).
 
-| 指标 | 旧协议 | v1 |
+| Measurement | Legacy | v1 |
 | --- | ---: | ---: |
-| 第一条采样 JSON | 392 B | 221 B |
-| 随后 11 条采样的中位数 | 239 B | 116 B |
-| 60 秒 RSS 中位数 | 472 KiB | 476 KiB |
-| 60 秒 PSS 中位数 | 280 KiB | 284 KiB |
-| 60 秒 CPU 占一个逻辑核的比例 | 0.0483% | 0.0493% |
+| First sample JSON | 392 B | 221 B |
+| Median of the next 11 samples | 239 B | 116 B |
+| Median RSS over 60 seconds | 472 KiB | 476 KiB |
+| Median PSS over 60 seconds | 280 KiB | 284 KiB |
+| CPU over 60 seconds, one core | 0.0483% | 0.0493% |
 
-固定顺序的数组使这次测试的常规采样载荷减少 **51.5%**。测量只计算 JSON 字节，排除握手、身份、控制帧、TLS 和网络封装。进程测试通过回环明文连接本机 Hub，未设置 TCP 探测任务。CPU 使用各线程 `schedstat` 统计，RSS 和 PSS 取自 `smaps_rollup`。这组数据没有显示出 Agent CPU 或内存下降。
+Fixed-position arrays reduced the measured steady-state JSON payload by **51.5%**. The comparison excludes handshakes, identity messages, control frames, TLS and framing. The clients connected to a local Hub without TCP probes. CPU came from per-thread `schedstat` and memory from `smaps_rollup`. This experiment showed no reduction in Agent CPU or memory.
 
-另一次 65 秒的 Hub 集成测试包含一个 v1 节点、一个旧协议节点和本机 TCP 探测。原生 AMD64 Hub 的 RSS 起止值为 2028 和 2024 KiB，CPU 占一个逻辑核的 0.0787%。这只是小规模运行记录。ARM64 使用 QEMU 验证功能，不以模拟器进程衡量资源占用。
+A separate 65-second integration test used one v1 node, one older node and a local TCP probe. The native AMD64 Hub started at 2028 KiB RSS and ended at 2024 KiB, using 0.0787% of one core. ARM64 used QEMU for functional checks only.
 
 ```bash
-# 先构建 Hub、面板和双架构 Agent，再从仓库根目录运行
+# Build the Hub, dashboard and both Agents, then run at the repository root
 python3 -B tests/payload.py
 bash tests/run.sh 60
 python3 -B hub/tests/integration.py amd64 --soak
 ```
 
-## 后续验证方向
+## Further measurements
 
-1. **Agent 采集成本。** 已实现复用计数文件、缓存启动标识和按变化刷新挂载列表。下一步可在 ARM64 真机上改变进程数、网卡数和挂载数量，测量 CPU、RSS 与内核内存。
-2. **Hub 每条采样的处理。** 已把实时指标拆成独立列供流量、历史和面板复用。下一步可对比 1、100、500 个真实连接下的 CPU 时间和采样到面板的 P50、P95，定位剩余开销。
-3. **面板广播。** 以不同访客数测完整快照的每秒字节和慢客户端积压。试验首次全量、后续只传变化的节点，断线后重新获取全量。管理与公开两类缓存必须隔离，权限变化要立即生效。
-4. **跨分钟聚合。** 若汇总仍占主要耗时，试验每节点按分钟维护计数、和及峰值。逐项比对均值、舍入、峰值、重启恢复、分钟边界、时钟回拨和历史保留策略，再比较真实磁盘的写入量和尾延迟。
+1. **Collection.** Counter file reuse, boot ID caching and mount refresh on change are implemented. Vary process, interface and mount counts on native ARM64 and record CPU, RSS and kernel memory.
+2. **Sample processing.** Traffic, history and the dashboard reuse parsed columns. Measure CPU time and p50/p95 latency to the dashboard with 1, 100 and 500 real connections.
+3. **Broadcasting.** Measure bytes per second and slow-reader backlog at several visitor counts. Compare snapshots with incremental updates and full resync after reconnect. Keep private and public data separate and apply permission changes immediately.
+4. **Minute aggregation.** If rollovers dominate, test per-node running counts, sums and peaks. Compare rounding, restarts, boundaries, clock changes, retention, disk writes and tail latency.

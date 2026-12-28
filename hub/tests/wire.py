@@ -12,7 +12,12 @@ def masked(op, payload):
     mask = secrets.token_bytes(4)
     n = len(payload)
     length = bytes([128 + n]) if n < 126 else b"\xfe" + struct.pack(">H", n)
-    return bytes([op]) + length + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    return (
+        bytes([op])
+        + length
+        + mask
+        + bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
+    )
 
 
 def send(sock, value):
@@ -93,7 +98,11 @@ def check_protocol(call, port):
     with connect(port, token) as s:
         # A control frame can arrive between fragments of a text message.
         payload = json.dumps(identify).encode()
-        s.sendall(masked(0x01, payload[:11]) + masked(0x89, b"ok") + masked(0x80, payload[11:]))
+        s.sendall(
+            masked(0x01, payload[:11])
+            + masked(0x89, b"ok")
+            + masked(0x80, payload[11:])
+        )
         assert s.recv(4, socket.MSG_WAITALL) == b"\x8a\x02ok"
         send(s, initial)
         await_metrics(123, 4096)

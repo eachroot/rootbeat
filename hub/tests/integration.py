@@ -44,14 +44,22 @@ def check_transport(port, webroot, call):
     body = json.dumps({"text": "x" * 16000}).encode()
     for chunked in (False, True):
         with socket.create_connection(("127.0.0.1", port), timeout=8) as s:
-            size = "Transfer-Encoding: chunked" if chunked else f"Content-Length: {len(body)}"
-            s.sendall((
-                f"POST /api/auth/logout HTTP/1.1\r\nHost: localhost\r\nOrigin: {site}\r\n"
-                f"Content-Type: application/json\r\n{size}\r\n\r\n"
-            ).encode())
+            size = (
+                "Transfer-Encoding: chunked"
+                if chunked
+                else f"Content-Length: {len(body)}"
+            )
+            s.sendall(
+                (
+                    f"POST /api/auth/logout HTTP/1.1\r\nHost: localhost\r\nOrigin: {site}\r\n"
+                    f"Content-Type: application/json\r\n{size}\r\n\r\n"
+                ).encode()
+            )
             for part in (body[:2800], body[2800:]):
                 time.sleep(0.03)
-                s.sendall(f"{len(part):x}\r\n".encode() + part + b"\r\n" if chunked else part)
+                s.sendall(
+                    f"{len(part):x}\r\n".encode() + part + b"\r\n" if chunked else part
+                )
             if chunked:
                 s.sendall(b"0\r\n\r\n")
             reply = http.client.HTTPResponse(s)
@@ -64,7 +72,9 @@ def check_transport(port, webroot, call):
             s.sendall(f"{method} {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode())
             reply = http.client.HTTPResponse(s, method=method)
             reply.begin()
-            assert reply.status == 200 and int(reply.getheader("Content-Length")) == len(binary)
+            assert reply.status == 200 and int(
+                reply.getheader("Content-Length")
+            ) == len(binary)
             assert call("/healthz")["ok"]
             if method == "GET":
                 chunk = reply.read(1024)

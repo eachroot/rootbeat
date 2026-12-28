@@ -1,12 +1,14 @@
 # EachRoot Monitor v1
 
-本文定义 EachRoot Monitor 0.2.0 的 Agent 接入协议。协议标识为 `eachroot-monitor/1`，登录管理端后可通过 `GET /api/version` 查看 `protocol`。版本由 URL 选择。后续若改变数组顺序、字段含义或连接状态机，使用新的主版本路径。
+**English** · [简体中文](protocol.zh-CN.md)
 
-## 获取凭据
+This is the Agent protocol for EachRoot Monitor 0.2.0. Its identifier is `eachroot-monitor/1`. A signed-in administrator can check the `protocol` field of `GET /api/version`. The URL selects the version. Changes to array order, field semantics or the connection state machine require a new major version path.
 
-每台机器使用独立的节点令牌。管理员可以创建私有节点后复制令牌，或在面板开启批量注册。令牌是 64 个十六进制字符，按原样保存，不能出现在 URL、访问日志或共享脚本中。
+## Credentials and enrollment
 
-批量注册时，管理员调用 `POST /api/register-window` 获取 `register_key` 和 `register_left`。新窗口有效 3600 秒，可通过 `DELETE /api/register-window` 提前关闭。安装器通过 HTTPS 发送以下请求，请求体为 UTF-8 纯文本。
+Use one token per machine. Create a private node in the dashboard and copy its token, or enable batch enrollment. Preserve all 64 hexadecimal characters. Keep tokens out of URLs, access logs and shared scripts.
+
+For batch enrollment, an administrator calls `POST /api/register-window` to obtain `register_key` and `register_left`. A new window lasts 3,600 seconds. Close it early with `DELETE /api/register-window`. The installer sends a UTF-8 plain text body over HTTPS.
 
 ```http
 POST /api/v1/agent/enroll HTTP/1.1
@@ -18,34 +20,34 @@ Content-Length: 8
 worker-1
 ```
 
-- 成功时返回 HTTP 200 和纯文本节点令牌。Hub 过滤控制字符及尖括号，最多保留 80 个字符。新节点默认私有。
-- 重装时可附带 `X-Node-Token`。若该令牌仍存在，Hub 直接返回同一令牌，即使窗口已关闭也不会新建节点。无效的旧令牌会进入正常注册流程。
-- 窗口关闭或密钥错误时返回 403。窗口内新建节点达到 100 个或触发失败限流时返回 429。批量密钥不能用于上报。
+- HTTP 200 returns a plain text token. The Hub removes control characters and angle brackets from the name and keeps up to 80 characters. New nodes are private.
+- A reinstall may include `X-Node-Token`. If the token still exists, the Hub returns it without creating a node, even after registration closes. Otherwise the normal enrollment checks apply.
+- A closed window or incorrect key returns 403. Creating 100 nodes in one window or reaching the failed-attempt limit returns 429. A registration key cannot authenticate a reporting connection.
 
-## 建立连接
+## Connect
 
-Agent 向 `wss://monitor.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSocket 升级，在请求头使用 `Authorization: Bearer <节点令牌>`。远程连接校验证书和主机名。明文仅供回环测试。使用 WebSocket 版本 13，客户端发送的帧必须带掩码。成功返回 101，凭据无效返回 401。一个节点只保留一条活动连接，新连接会替换旧连接。
+Upgrade an HTTP/1.1 connection to `wss://monitor.example.com/api/v1/agent/stream` with `Authorization: Bearer <node-token>`. Verify the remote certificate and hostname. Use plain HTTP only for loopback tests. Use WebSocket version 13 and mask all client frames. Success returns 101. Invalid credentials return 401. A new connection replaces any previous connection for that node.
 
-应用消息为 UTF-8 JSON 文本，每条包含一个对象。发往 Hub 的消息最多 32 KiB，发往 Agent 的消息最多 64 KiB。双方可以同时发出首条消息，先后顺序只在各自发送方向上有约束。
+Each application message is a UTF-8 JSON object sent as text. The limit is 32 KiB toward the Hub and 64 KiB toward the Agent. Each direction has its own ordering. Either side can send first.
 
-| 方向 | 消息 | 时机 |
+| Direction | Message | When to send |
 | --- | --- | --- |
-| Hub → Agent | `probes` | 建连后立即发送，任务变化时全量替换 |
-| Agent → Hub | `identify` | 第一条应用消息，机器信息变化时可重发 |
-| Agent → Hub | `sample` | 首次附带基准，以后每个周期发送 |
-| Agent → Hub | `probe` | 已完成身份上报且有分配的 TCP 任务时发送 |
+| Hub → Agent | `probes` | Immediately after connection and whenever the full assignment changes |
+| Agent → Hub | `identify` | First Agent message and again when machine details change |
+| Agent → Hub | `sample` | Once per interval, including a baseline on the first sample |
+| Agent → Hub | `probe` | After identification, for an assigned TCP check |
 
-### 机器信息
+### Machine identity
 
 ```json
 {"type":"identify","data":{"agent_version":"monitor-r/0.2.0","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
 ```
 
-`data` 为对象。`agent_version` 必填，长度为 1 到 64 个字符。可选的字符串有 `hostname`、`os`、`kernel`、`arch`、`virt`、`cpu_name`、`ipv4`、`ipv6`。可选的非负整数有 `cpu_cores`、`mem_total`、`swap_total`、`disk_total`，容量单位为字节。每次完整替换机器信息，省略项按空字符串或零保存。随附 Agent 每 60 秒检查变化。重发机器信息不重置采样序号。
+`data` is an object. The required `agent_version` contains 1–64 characters. Optional strings are `hostname`, `os`, `kernel`, `arch`, `virt`, `cpu_name`, `ipv4` and `ipv6`. Optional nonnegative integers are `cpu_cores`, `mem_total`, `swap_total` and `disk_total`. Capacities use bytes. Each message replaces the entire identity. Missing values become empty strings or zero. The bundled Agent checks for changes every 60 seconds. Repeating `identify` preserves the sample sequence.
 
-### 采样
+### Samples
 
-第一条采样和下一条采样的示例如下。为便于阅读，容量、流量均使用小数值。
+The first two samples below use small byte counts for readability.
 
 ```json
 {"type":"sample","seq":1,"data":[123,1234,[0.1,0.3,1],200,0,300,1000,2000,10,20,1,2,3],"base":["epoch-a","eth0",4096,0,8192]}
@@ -55,40 +57,40 @@ Agent 向 `wss://monitor.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSoc
 {"type":"sample","seq":2,"data":[124,1200,[0.1,0.3,1],201,0,300,1010,2020,10,20,1,2,3]}
 ```
 
-`seq` 从 1 开始，仅随 `sample` 逐次加 1。`data` 固定为 13 项，除负载数组外均为非负有符号 64 位整数。字节数无需再乘以 1024。
+Start `seq` at 1 and increment by exactly one per `sample`. The `data` array has 13 positions. All values except the load array are nonnegative signed 64-bit integers. Byte counts need no scaling.
 
-| 下标 | 含义 | 单位和范围 |
+| Index | Meaning | Unit or range |
 | --- | --- | --- |
-| 0 | 系统运行时间 | 秒 |
-| 1 | 本周期 CPU 使用率 | 0 到 10000，1234 表示 12.34% |
-| 2 | 1、5、15 分钟平均负载 | 3 个非负有限数，单个值不超过 1e308 |
-| 3、4、5 | 内存、交换区、磁盘已用量 | 字节 |
-| 6、7 | 所选网卡累计接收、发送量 | 字节 |
-| 8、9 | 本周期平均接收、发送速率 | 字节/秒 |
-| 10、11、12 | TCP 套接字、UDP 套接字、进程 | 个 |
+| 0 | System uptime | Seconds |
+| 1 | CPU usage over the interval | 0–10000, where 1234 means 12.34% |
+| 2 | Load averages over 1, 5 and 15 minutes | Three finite nonnegative numbers, each at most 1e308 |
+| 3, 4, 5 | Used memory, swap and disk | Bytes |
+| 6, 7 | Cumulative received and transmitted traffic on selected interfaces | Bytes |
+| 8, 9 | Average receive and transmit rates over the interval | Bytes per second |
+| 10, 11, 12 | TCP sockets, UDP sockets and processes | Counts |
 
-`base` 固定为 5 项。第一项为流量计数周期标识，长度 1 到 80 个字符。重启或参与统计的网卡集合改变时更新此值，防止把计数器重置误算成流量。第二项为网卡筛选规则，最长 1024 个字符，空字符串表示使用默认规则。后三项依次为内存、交换区、磁盘总容量，均为非负 64 位整数，单位为字节。第一条采样必须发送完整基准，后续任意一项变化时也要重新发送全部 5 项。其余情况省略整个字段，不能发送 `null`。
+`base` has five entries. The first identifies the counter epoch in 1–80 characters. Change it on reboot or a change to the selected interface set so resets don't count as traffic. The second is an interface filter of up to 1,024 characters. The empty string selects the default. The last three values are total memory, swap and disk capacity in bytes as nonnegative 64-bit integers. Send the complete baseline on the first sample and whenever any entry changes. Otherwise omit the field entirely. `null` is invalid.
 
-Agent 在建连约 1 秒后发送第一次采样，后续间隔为 1 到 3600 秒，默认 1 秒。Hub 以接收时钟记时，不逐条应答。采样间隔低于 250 毫秒、缺少首个基准、重复或跳过序号、格式不合法、未知消息类型都会导致 Hub 关闭 v1 连接。重连必须重新发送机器信息，从序号 1 和完整基准开始。
+The first sample arrives about one second after connection. Subsequent intervals range from 1 to 3,600 seconds and default to 1. The Hub timestamps samples on receipt without per-sample acknowledgments. It closes the v1 connection on an interval under 250 ms, a missing initial baseline, a skipped or repeated sequence, malformed input or an unknown message type. After reconnecting, identify again and restart at sequence 1 with the full baseline.
 
-### TCP 探测
+### TCP probes
 
 ```json
 {"type":"probes","data":[{"id":1,"target":"target.example.com:443","interval":60}]}
 ```
 
-任务 ID 是互不重复的正整数。目标由主机名或 IP 地址和端口组成，IPv6 地址用方括号包围。周期为 5 到 3600 秒。单个 Agent 最多接受 64 条任务。每条 `probes` 消息替换整份清单，空数组清空任务。无效清单不会部分生效。
+Task IDs are unique positive integers. Targets contain a hostname or IP address and a port. Enclose IPv6 addresses in brackets. The interval is 5–3,600 seconds. Each Agent accepts up to 64 tasks. Every `probes` message replaces the entire list. An empty array removes all tasks. An invalid list never applies partially.
 
 ```json
 {"type":"probe","data":{"task_id":1,"latency_ms":12}}
 ```
 
-`latency_ms` 为整数，-1 表示失败，成功时取 0 到 600000 毫秒。Hub 仅记录已分配给当前节点且数值合法的结果。探测结果不消耗采样序号。
+`latency_ms` is an integer. A failed check uses -1. Valid results range from 0 to 600000 milliseconds. The Hub records only valid results for tasks assigned to that node. Results do not advance the sample sequence.
 
-## 保活、升级和验证
+## Keepalive, upgrades and validation
 
-Hub 约每 25 秒发送 WebSocket Ping，对端应返回带相同内容的 Pong。连续约 90 秒未收到对端消息会断开。Agent 重连从 1 秒起指数退避，最长 60 秒，连接持续超过 30 秒后重置退避。
+The Hub sends a WebSocket Ping about every 25 seconds. Reply with a Pong carrying the same payload. About 90 seconds of peer inactivity closes the connection. The Agent backs off exponentially from 1 second to 60 seconds. A connection lasting more than 30 seconds resets the delay.
 
-先升级 Hub，再逐台升级 Agent。0.1.x 的 `/api/agent/ws` 和 `/api/agent/register` 保留用于迁移。新版 Agent 通过 `--protocol legacy` 或 `MONITOR_PROTOCOL=legacy` 显式选择旧连接，失败后不会自动切换。浏览器的 `/api/ws` 和 `/api/nodes` 用于读取面板数据，与 Agent 接入分开。
+Upgrade the Hub before the Agents. Version 0.1.x paths `/api/agent/ws` and `/api/agent/register` remain available for migration. Select them explicitly with `--protocol legacy` or `MONITOR_PROTOCOL=legacy`. There is no automatic downgrade. The browser uses `/api/ws` and `/api/nodes` separately.
 
-构建完成后，在源码根目录运行 `python3 -B hub/tests/integration.py amd64`。其中 `hub/tests/wire.py` 是只使用 Python 标准库的独立客户端，覆盖身份验证、首帧、序号、容量变化和重连。执行 `bash tests/run.sh 0 --probes` 可用双架构 Agent 验证任务下发。
+After building, run `python3 -B hub/tests/integration.py amd64` at the repository root. The Python standard-library client in `hub/tests/wire.py` checks authentication, first messages, sequence numbers, capacity changes and reconnection. Run `bash tests/run.sh 0 --probes` to verify task delivery on both architectures.

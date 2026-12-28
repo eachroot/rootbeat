@@ -50,11 +50,17 @@ for arch in ("amd64", "arm64"):
         files["web/rattle/v0.2.0/" + filename]
         == (root / "dist" / filename).read_bytes()
     )
+put("LICENSE", (root / "LICENSE").read_bytes())
+assert files["LICENSE"] in files["web/rattle/v0.2.0/LICENSES.txt"], (
+    "Rebuild the web archive"
+)
 
 
 def dependency(name, member):
     with tarfile.open(root / ".tools" / (name + ".tar.gz")) as archive:
-        [entry] = [f for f in archive if f.isfile() and f.name.partition("/")[2] == member]
+        [entry] = [
+            f for f in archive if f.isfile() and f.name.partition("/")[2] == member
+        ]
         return archive.extractfile(entry).read()
 
 
@@ -63,7 +69,11 @@ put("licenses/wslay-LICENSE", dependency("wslay", "COPYING"))
 # Two notices are embedded in the dependency sources instead of standalone files.
 for label, source, start in (
     ("picohttpparser", dependency("picohttpparser", "picohttpparser.h"), b"/*"),
-    ("utf8-dfa", dependency("wslay", "lib/wslay_event.c"), b"/* Copyright (c) 2008-2010"),
+    (
+        "utf8-dfa",
+        dependency("wslay", "lib/wslay_event.c"),
+        b"/* Copyright (c) 2008-2010",
+    ),
 ):
     begin = source.index(start)
     notice = source[begin : source.index(b"*/", begin) + 2]
@@ -79,21 +89,21 @@ put("start.sh", (here / "tools/start.sh").read_bytes())
 put("nginx/monitor.example.conf", (here / "deploy/nginx.conf").read_bytes())
 for name in ("auth.inc", "locations.inc", "nocache.inc", "card.js", "card.css"):
     put("nginx/monitor-r-ui/" + name, (here / "ui/monitor-ssh" / name).read_bytes())
-instructions = (here / "README.md").read_text(encoding="utf8")
-instructions = (
-    instructions.replace("(../USAGE.md)", "(USAGE.md)")
-    .replace("(../docs/", "(docs/")
-    .replace("(deploy/nginx.conf)", "(nginx/monitor.example.conf)")
-    .replace("(../README.md)", "(https://github.com/eachroot/monitor)")
-)
-put("README.md", instructions.encode())
-for name in (
-    "USAGE.md",
-    "docs/protocol.md",
-    "docs/performance.md",
-    "docs/single-node.md",
-):
-    put(name, (root / name).read_bytes())
+for suffix in (".md", ".zh-CN.md"):
+    instructions = (here / ("README" + suffix)).read_text(encoding="utf8")
+    instructions = (
+        instructions.replace("(../USAGE", "(USAGE")
+        .replace(
+            "(../docs/build",
+            "(https://github.com/eachroot/monitor/blob/main/docs/build",
+        )
+        .replace("(../docs/", "(docs/")
+        .replace("(deploy/nginx.conf)", "(nginx/monitor.example.conf)")
+    )
+    put("README" + suffix, instructions.encode())
+    for stem in ("USAGE", "docs/protocol", "docs/performance", "docs/single-node"):
+        name = stem + suffix
+        put(name, (root / name).read_bytes())
 put(
     "SHA256SUMS", "".join(f"{sha(v)}  {k}\n" for k, v in sorted(files.items())).encode()
 )

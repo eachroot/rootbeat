@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"/../..
 work=${MONITOR_BUILD:-$HOME/.cache/monitor-r/0.1.29}
+work=$(cd "$work" && pwd -P)
 t=$work/toolchain
 zig=$work/ziglang/zig
 out=$work/hub
@@ -32,7 +33,11 @@ for name in "${libs[@]}"; do
   mir+=("$p.rtm")
 done
 mode=${1:-all}
-"$t/bin/rattle" mir --crate-name hub --library-crates core,os,access,heap,global,alloc,std --no-debug-assertions hub "${args[@]}" --output "$out/hub.rtm" "$out/src/main.rt"
+# Rattle embeds source locations. Keep machine-specific paths out of the ELF.
+(
+  cd "$out"
+  "$t/bin/rattle" mir --crate-name hub --library-crates core,os,access,heap,global,alloc,std --no-debug-assertions hub "${args[@]}" --output hub.rtm src/main.rt
+)
 [ "$mode" != check ] || exit 0
 for target in x86_64 aarch64; do
   if [ "$target" = x86_64 ]; then cpu=x86-64; label=amd64; else cpu=armv8-a; label=arm64; fi

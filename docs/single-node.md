@@ -1,69 +1,92 @@
-# 单节点资源实测
+# Single-node benchmarks
 
-一个 Hub 只接一个 Agent，每秒采样一次，关闭额外 TCP 探测。对照组为 `2b0b2d1`，优化组为 `26f9f4c`。两次构建的版本号都是 `0.2.0`，都使用 EachRoot Monitor v1、同一套指标和相同历史保留设置。
+**English** · [简体中文](single-node.zh-CN.md)
 
-## 结果
+## Hub network change
 
-Agent 通过 TLS 连接、无人查看面板时，两进程合计 CPU 从单核的 **0.0809% 降到 0.0623%**，合计 RSS 从 **2,788 KiB 降到 2,148 KiB**。这两项各下降约 23%。有一个管理面板订阅时，合计 CPU 从 0.1073% 降到 0.0706%，合计 RSS 从 2,804 KiB 降到 2,224 KiB。
+These runs compare `0e3b479` with the Linux poll, PicoHTTPParser and wslay implementation in `5cc5b26`. Both groups ran the **same Agent executable**. Each TLS scenario used three paired 65-second runs on native AMD64 under WSL2 with a one-second interval, no assigned TCP probes and no proxy or browser costs in the numbers. Other local checks overlapped some runs.
 
-| 场景 | 进程 | CPU 前 → 后 | CPU 降幅 | RSS 前 → 后（KiB） | RSS 降幅 |
+| TLS scenario | Process | CPU, one core, before → after | RSS (KiB), before → after |
+| --- | --- | ---: | ---: |
+| No viewer | Agent | 0.0458% → 0.0421% | 720 → 720 |
+| No viewer | Hub | 0.0415% → 0.0434% | 1,432 → 1,432 |
+| One admin | Agent | 0.0439% → 0.0379% | 720 → 720 |
+| One admin | Hub | 0.0488% → 0.0502% | 1,504 → 1,504 |
+
+Median RSS was unchanged. Hub anonymous memory increased by 20 KiB in both scenarios. Median Hub CPU rose slightly, with mixed results across trials. The unchanged Agent also varied. These runs show no consistent CPU improvement. Each subscriber received 30–32 snapshots per run. The AMD64 Hub binary shrank from 1,066,456 to 1,043,600 bytes and ARM64 from 1,032,296 to 1,014,960 bytes.
+
+Place the two older AMD64 binaries in `./baseline` and run the following command from the new checkout. Omit `--check` because the Agent is unchanged.
+
+```bash
+python3 -B tests/single_node.py --baseline ./baseline --modes tls panel --seconds 65 --runs 3
+```
+
+## Collection and storage optimizations
+
+One Hub monitored one Agent with one sample per second and no extra TCP probes. The baseline was `2b0b2d1` and the optimized build was `26f9f4c`. Both identified as `0.2.0`, used EachRoot Monitor v1 and had identical metrics and retention settings.
+
+### Results
+
+With TLS and no dashboard viewers, total CPU fell from **0.0809% to 0.0623%** of one logical core and combined RSS fell from **2,788 to 2,148 KiB**. Both reductions were about 23%. With one admin subscriber, CPU fell from 0.1073% to 0.0706% and RSS from 2,804 to 2,224 KiB.
+
+| Scenario | Process | CPU before → after | CPU reduction | RSS before → after (KiB) | RSS reduction |
 | --- | --- | ---: | ---: | ---: | ---: |
-| TLS，无面板 | Agent | 0.0475% → 0.0336% | 29.3% | 788 → 720 | 8.6% |
-| TLS，无面板 | Hub | 0.0328% → 0.0279% | 14.9% | 2,004 → 1,432 | 28.5% |
-| TLS，一个管理面板 | Agent | 0.0499% → 0.0326% | 34.7% | 788 → 720 | 8.6% |
-| TLS，一个管理面板 | Hub | 0.0571% → 0.0376% | 34.2% | 2,012 → 1,504 | 25.2% |
-| 回环明文，无面板 | Agent | 0.0546% → 0.0370% | 32.2% | 560 → 492 | 12.1% |
-| 回环明文，无面板 | Hub | 0.0323% → 0.0279% | 13.6% | 2,000 → 1,432 | 28.4% |
+| TLS, no viewer | Agent | 0.0475% → 0.0336% | 29.3% | 788 → 720 | 8.6% |
+| TLS, no viewer | Hub | 0.0328% → 0.0279% | 14.9% | 2,004 → 1,432 | 28.5% |
+| TLS, one admin | Agent | 0.0499% → 0.0326% | 34.7% | 788 → 720 | 8.6% |
+| TLS, one admin | Hub | 0.0571% → 0.0376% | 34.2% | 2,012 → 1,504 | 25.2% |
+| Plain loopback, no viewer | Agent | 0.0546% → 0.0370% | 32.2% | 560 → 492 | 12.1% |
+| Plain loopback, no viewer | Hub | 0.0323% → 0.0279% | 13.6% | 2,000 → 1,432 | 28.4% |
 
-CPU 百分比以一个逻辑核为 100%，RSS 表示常驻内存。表中每个进程的结果分别取三轮中位数。合计值先在每轮内相加，再取中位数，因此可能与表中两行直接相加略有差异。不同场景的微小差别受调度和系统负载影响。
+CPU is relative to one logical core. RSS means resident set size. Each process row uses its own three-run median. Totals are computed by adding both processes within each run, then taking the median. The sum of the two displayed rows may differ slightly. Scheduling and host load affect small differences.
 
-### 同一场景的三轮结果
+### Individual trials
 
-下表为 TLS 连接、无人查看面板时两进程的合计值。
+The following totals cover TLS without a dashboard subscriber.
 
-| 轮次 | CPU 前 → 后 | RSS 前 → 后（KiB） |
+| Run | CPU before → after | RSS before → after (KiB) |
 | --- | ---: | ---: |
 | 1 | 0.0809% → 0.0623% | 2,788 → 2,148 |
 | 2 | 0.0765% → 0.0626% | 2,788 → 2,148 |
 | 3 | 0.0913% → 0.0533% | 2,792 → 2,152 |
 
-**每一轮都检查工作量。** TLS 无面板时，新版 Agent CPU 范围为 0.0278% 到 0.0347%，Hub 为 0.0255% 到 0.0287%。Agent 的每秒读取次数由 28.54 降到 9.68（按 `/proc/PID/io` 的 `syscr` 计算）。有一个管理面板时，新旧版本每轮都收到 32 份快照。三个场景的全部配对中，新版两进程的 RSS 和 CPU 均低于各自基线。
+**Workload checks.** Without a viewer the optimized Agent used 0.0278% to 0.0347% of one core. The Hub used 0.0255% to 0.0287%. Agent reads per second fell from 28.54 to 9.68 using `syscr` from `/proc/PID/io`. Each admin viewer in the original comparison received 32 snapshots. Both CPU and RSS were lower for each process in all nine original pairs.
 
-**内存取舍。** TLS 无面板时，Agent 匿名内存从 184 增至 192 KiB，Hub 从 628 降至 444 KiB。Agent 总 RSS 下降主要来自映射进内存的代码和只读数据。Agent 最多额外持有 6 个 procfs 计数文件、1 个挂载监听文件和 1 个网络事件套接字。资源受限的环境应同时关注文件描述符与内核内存。
+**Memory trade-off.** With TLS and no viewer, anonymous memory rose from 184 to 192 KiB on the Agent and fell from 628 to 444 KiB on the Hub. Most Agent RSS savings came from mapped code and read-only data. The Agent may hold six extra procfs files, a mount watcher and a network event socket. Account for descriptors and kernel memory on constrained hosts.
 
-## 方法与边界
+### Method and limits
 
-- 在 x86_64 Linux（WSL2）运行原生 AMD64 程序。每个场景同时启动基线与候选各一对进程，轮换启动顺序。每个 Hub 都有自己的临时 SQLite 数据库、随机凭证和回环端口。三种场景的测试时段有重叠。
-- 每轮连接后预热 3.5 秒，有面板时再等待 0.5 秒。采集 65 秒，每秒读取一次 `/proc/PID/smaps_rollup`，取这一轮 RSS 的中位数。CPU 使用各线程 `schedstat` 运行纳秒数之差除以实际经过时间。启动、初次登录、TLS 握手峰值不在计时范围内。
-- TLS 由本机测试代理终止。Agent 使用系统 CA 集合和临时测试证书，保持证书及主机名验证。面板场景额外打开一个已登录的 `/api/ws` 订阅，读取并核对每轮推送。统计只计入两个被测进程，排除代理、浏览器、测试程序和内核内存。
-- 运行前后检查节点在线、采样间隔、运行时间和资源指标，检查连接没有重建、Hub 日志没有 SQL 错误。ARM64 在 QEMU 中验证功能，表内没有使用模拟器的资源数据。已有大量历史记录、频繁增删虚拟网卡或更大的证书集合都可能改变结果。
+- Run native AMD64 on x86_64 Linux under WSL2. Each pair runs concurrently and alternates startup order. Each Hub uses its own temporary SQLite database, random credentials and loopback port. The original three scenarios overlapped in time.
+- Allow 3.5 seconds to warm up after connecting and another 0.5 seconds for the viewer. Read `/proc/PID/smaps_rollup` every second for 65 seconds and take the median RSS. CPU uses the change in each thread's `schedstat` runtime divided by elapsed time. Startup, login and TLS handshake peaks are outside the interval.
+- A local test proxy terminates TLS. The Agent uses the system CA bundle plus a temporary certificate and checks both trust and hostname. A signed-in `/api/ws` subscriber reads and checks pushes in the viewer scenario. Figures exclude proxy, browser, harness and kernel memory.
+- Check online status, sample interval, uptime, metrics, reconnect count and Hub SQL errors. ARM64 functional tests run in QEMU. The tables exclude emulator resource usage. Large histories, frequent virtual interface changes or larger CA bundles may change results.
 
-## 做了哪些优化
+### Implementation
 
-| 改动 | 观察与取舍 |
+| Change | Observation and trade-off |
 | --- | --- |
-| Agent 复用计数文件 | 在偏移量 0 重新读取最新值，复用 2 KiB 缓冲区。读取失败或记录过长时重新打开并按原方法完整读取。对 CPU 统计只解析首行。 |
-| Agent 缓存采集范围 | 挂载、链路事件或 60 秒周期触发刷新。每次仍读网卡计数器和磁盘用量。发现挂载失效时重新扫描。监听不可用时退回每次识别对应的采集范围。每类最多缓存 64 项，超出时继续采集。 |
-| Agent 链接时优化 | 在 Mbed TLS 库和最终链接步骤启用 LTO。未调整证书校验、加密算法和传输协议。仅移除展开表的试验没有降低实测 RSS，未采用。 |
-| Hub 降低固定成本 | SQLite 使用 `-Os` 编译，连接的小块分配池改为 24 × 512 字节，临时表使用 1 KiB 页。持久数据库的页大小、写入间隔和同步设置不变。 |
-| Hub 减少重复解析 | 新旧协议直接写入相同的实时指标列，供流量、历史和面板读取。单节点流量查询复用中间结果。独立 SQL 测试里，流量结算从 1002 条虚拟机指令降到 324 条。 |
-| Hub 面板推送 | 只在有访客订阅时查公开开关。复用预编译语句，每次重新验证会话并绑定可见范围，最后一个订阅断开后释放推送语句。尝试延长事件循环等待时间，CPU 收益不稳定，保留原有 500 毫秒上限。 |
+| Reuse counter files | Read at offset zero into a reusable 2 KiB buffer. Reopen and read normally on failure or oversized records. Parse only the first line for CPU totals. |
+| Cache monitored devices | Refresh on mount or link events and every 60 seconds. Read network counters and disk usage every sample. Rescan invalid mounts. Without notifications, discover affected devices each sample. Cache up to 64 entries per type and keep collecting additional entries. |
+| Agent link-time optimization | Enable LTO for Mbed TLS and the final link, keeping certificate validation, ciphers and transport unchanged. Removing unwind tables alone made no measurable RSS difference and was dropped. |
+| Hub fixed costs | Compile SQLite with `-Os`, use 24 × 512 bytes for lookaside and 1 KiB temporary pages. Keep persistent page size, write interval and synchronization unchanged. |
+| Reuse parsed metrics | Both protocols populate common columns for traffic, history and the dashboard. Reuse intermediate results for single-node traffic. An isolated SQL test reduced traffic accounting from 1002 to 324 virtual machine instructions. |
+| Live dashboard | Check public visibility only with visitors. Reuse prepared statements, revalidate sessions and bind visibility on every push. Free the statement after the last subscriber leaves. Increasing the 500 ms polling limit gave inconsistent results, so the limit stayed unchanged. |
 
-## 复现
+## Reproduction
 
-先用相应提交的构建脚本分别构建两个版本，使用单独的 `MONITOR_BUILD` 目录。把基线的 `monitor-r-linux-amd64` 与 `monitor-r-hub-linux-amd64` 放到同一目录。在候选版本仓库根目录执行。脚本需要 Linux、Python 3.12、OpenSSL、系统 CA 文件和可读的进程调度统计。
+Build both revisions using separate `MONITOR_BUILD` directories. Place the baseline `monitor-r-linux-amd64` and `monitor-r-hub-linux-amd64` in one directory. Run at the candidate repository root on Linux with Python 3.12, OpenSSL, system CA files and readable per-thread scheduling statistics.
 
 ```bash
-# 只测当前构建
+# Measure only the current build
 python3 -B tests/single_node.py --modes tls --seconds 65 --runs 3
 
-# 成对测量。默认按 plain、tls、panel 顺序执行，可分别启动三个场景
+# Compare collection optimizations in plain, tls and panel modes
 python3 -B tests/single_node.py --baseline ./baseline --seconds 65 --runs 3 --check
 
-# 流量结算、权限隔离和设备变化回归
+# Accounting, permissions and device changes
 python3 -B hub/tests/telemetry.py
 python3 -B hub/tests/integration.py amd64 --soak
 python3 -B tests/topology.py
 ```
 
-`--check` 逐项检查两进程的 CPU 和 RSS 中位数下降且多数配对轮次都下降。机器负载变化较大时应查看原始轮次。网卡测试需要 iproute2、util-linux、用户命名空间和虚拟网卡支持，使用独立的挂载与网络命名空间。
+`--check` requires lower CPU and RSS medians for both processes and a majority of paired wins. Inspect individual runs when system load varies. The topology test uses separate mount and network namespaces and requires iproute2, util-linux, user namespaces and virtual interfaces.

@@ -59,11 +59,14 @@ files["rattle/install.sh"] = installer.encode()
 with tarfile.open(root / "dist" / f"monitor-r-{version}-linux.tar.gz") as archive:
     notices = []
     for member in archive:
-        if member.isfile() and member.name.startswith(f"monitor-r-{version}/licenses/"):
+        if member.isfile() and (
+            member.name == f"monitor-r-{version}/LICENSE"
+            or member.name.startswith(f"monitor-r-{version}/licenses/")
+        ):
             notices.append(
                 member.name.encode() + b"\n\n" + archive.extractfile(member).read()
             )
-    assert notices
+    assert len(notices) > 1 and (root / "LICENSE").read_bytes() in b"".join(notices)
     files[f"rattle/v{version}/LICENSES.txt"] = b"\n\n".join(notices)
 
 out.mkdir(parents=True, exist_ok=True)

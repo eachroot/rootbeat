@@ -23,8 +23,11 @@ for label, machine in [("amd64", 62), ("arm64", 183)]:
     put(name, b)
 for name in ["install.sh", "monitor-r.service"]:
     put(name, (root / "deploy" / name).read_bytes())
-put("USAGE.md", (root / "USAGE.md").read_bytes())
-put("docs/protocol.md", (root / "docs/protocol.md").read_bytes())
+put("LICENSE", (root / "LICENSE").read_bytes())
+for suffix in (".md", ".zh-CN.md"):
+    for stem in ("USAGE", "docs/protocol"):
+        name = stem + suffix
+        put(name, (root / name).read_bytes())
 put(
     "licenses/monitor-agent-MIT.txt",
     (root / "licenses/monitor-agent-MIT.txt").read_bytes(),

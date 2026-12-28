@@ -1,23 +1,31 @@
-# 更新说明
+# Changelog
+
+**English** · [简体中文](CHANGELOG.zh-CN.md)
+
+## Unreleased
+
+- The Hub uses Linux sockets, PicoHTTPParser and wslay for HTTP, WebSocket delivery and downloads. The Agent protocol, configuration and persistent database format stay the same. Rebuild Hub dependencies before compiling.
+- Original EachRoot code and documentation are under [MIT](LICENSE). Both offline packages include English and Simplified Chinese guides and license files.
+- Transport tests cover split and chunked requests, concurrent downloads and control frames between WebSocket fragments.
 
 ## 0.2.0
 
-以下两次更新使用同一个版本号。可按[升级指南](USAGE.md#更新已安装的-agent)核对运行中 Agent 的 SHA-256 摘要，确认是否已更新。
+These two builds share a version number. [Check the running Agent](USAGE.md#update-an-installed-agent) against the SHA-256 digest from the intended package.
 
-### 2026-12-28 · 单节点资源优化 · [26f9f4c](https://github.com/eachroot/monitor/commit/26f9f4c00d45ec4c6d8344830c617e049fc8a065)
+### 2026-12-28 · Single-node optimization · [26f9f4c](https://github.com/eachroot/monitor/commit/26f9f4c00d45ec4c6d8344830c617e049fc8a065)
 
-默认采样间隔仍为 1 秒，协议、节点令牌和持久数据库结构保持不变。已有 0.2.0 实例无需新增配置。
+The default interval remains one second. The protocol, node tokens and persistent database schema are unchanged. No new settings are needed.
 
-- **Agent** 复用 Linux 计数文件，网卡或挂载变化时重新识别采集范围。无面板的 TLS 测试中，每秒读取次数从 28.54 降至 9.68，RSS 从 788 降至 720 KiB。复用文件和监听变化会占用额外的文件描述符，匿名内存增加了 8 KiB。
-- **Hub** 直接保存解析后的实时指标，流量结算和历史记录可复用这些值。无面板时 RSS 从 2,004 降至 1,432 KiB。一个管理员订阅面板时，Hub 的单核 CPU 占用从 0.0571% 降至 0.0376%。
-- **验证** 覆盖网卡变化、跨日和跨月结算、访客与管理员同时订阅、断线重连和历史恢复。资源数据取自 AMD64 本机三轮各 65 秒的对照，详见[单节点实测](docs/single-node.md)。
+- **Agent** reuses Linux counter files and refreshes device lists when interfaces or mounts change. In the unattended TLS test, reads fell from 28.54 to 9.68 per second and RSS from 788 to 720 KiB. The change uses more file descriptors and an extra 8 KiB of anonymous memory.
+- **Hub** stores parsed metrics for reuse by traffic accounting and history. Unattended RSS fell from 2,004 to 1,432 KiB. With one administrator watching, CPU dropped from 0.0571% to 0.0376% of one core.
+- **Tests** cover interface changes, day and month boundaries, concurrent public and admin views, reconnection and recovery. The [benchmark](docs/single-node.md) covers three 65-second AMD64 runs per scenario.
 
-**已有 0.2.0 安装**请同时更新 Hub 程序和随包的 `web/` 目录，再从 `/admin/update` 复制升级命令。面板按版本号判断待升级节点，同版本构建可能显示 0 台待升级。参见 [Agent 构建核对方法](USAGE.md)。
+**Existing 0.2.0 installations.** Update both the Hub executable and its `web/` directory. Then copy the upgrade command from `/admin/update`. The dashboard can show zero outdated nodes when two builds have the same version. [Verify the installed Agent](USAGE.md).
 
-### 2026-12-28 · 独立协议和构建 · [2b0b2d1](https://github.com/eachroot/monitor/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
+### 2026-12-28 · Protocol and builds · [2b0b2d1](https://github.com/eachroot/monitor/commit/2b0b2d16b007bf4904eb27116122d9b5e06e642b)
 
-- Hub 和 Agent 默认使用 [EachRoot Monitor v1](docs/protocol.md)。首次采样发送完整基准，后续仅在基准变化时重发。Hub 校验每条采样的序号。
-- 管理面板、默认状态页和 Emerald 由仓库内的源码构建，面板提供 Linux AMD64 和 ARM64 的 Agent 安装程序。
-- Hub 按节点记录最新采样时间，减少写入时的重复扫描。[SQL 对照实验](docs/performance.md) 分别列出采样入表、分钟内写入和跨分钟汇总的耗时。
+- Hub and Agent default to [EachRoot Monitor v1](docs/protocol.md). The first sample includes a complete baseline. Later samples resend it only on change. The Hub validates every sequence number.
+- The dashboard, default status page and Emerald build from this repository. The dashboard installs Linux AMD64 and ARM64 Agents.
+- The Hub tracks each node's newest sample to avoid repeated scans. The [SQL benchmark](docs/performance.md) measures insertion, within-minute writes and minute rollover separately.
 
-**从 0.1.x 升级**请先[备份并更新 Hub](hub/README.md)，确认原有节点在线后再分批[更新 Agent](USAGE.md)。新版 Agent 连接旧 Hub 时需要显式启用 `MONITOR_PROTOCOL=legacy`。
+**Upgrading from 0.1.x.** [Back up and upgrade the Hub](hub/README.md). Verify existing nodes, then [upgrade Agents](USAGE.md) in batches. A newer Agent needs `MONITOR_PROTOCOL=legacy` to connect to an older Hub.
