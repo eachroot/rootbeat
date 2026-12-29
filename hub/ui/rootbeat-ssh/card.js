@@ -50,23 +50,41 @@
     node.dataset.label = source;
     return node;
   }
-  function icon(p, d) {
+  function icon(p, d, size = 14) {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('width',size);
+    svg.setAttribute('height',size);
+    svg.setAttribute('fill','none');
+    svg.setAttribute('stroke','currentColor');
     svg.setAttribute('aria-hidden','true');
     const path = document.createElementNS(ns, 'path');
     path.setAttribute('d',d);
     svg.appendChild(path);
     p.appendChild(svg);
   }
+  // Shadow stylesheets don't block paint, even when the grid reattaches the card.
+  // Reserve the grid slot until card.css sets .card to flex.
+  const base = add(root, 'style');
+  base.textContent = ':host{min-height:282px}.card{display:none}';
   const css = add(root, 'link');
+  css.onerror = () => {
+    base.textContent = `
+      .card{box-sizing:border-box;min-height:282px;padding:14px;font:14px/1.6 system-ui}
+      .line,.stats{display:flex;justify-content:space-between;gap:8px}
+      h2{margin:0;font-size:1em}
+      svg{vertical-align:middle;margin-inline:3px}
+      .stats,.preview{margin:12px 0}
+      strong{display:block}
+    `;
+  };
   css.rel = 'stylesheet';
   css.href = '/rootbeat-ssh/card.css';
   const card = add(root, 'section','card');
   const head = add(card,'div','line head');
   const name = add(head,'h2');
-  icon(name,'M12 2 3.5 5.5V11c0 5.4 4 9.2 8.5 11 4.5-1.8 8.5-5.6 8.5-11V5.5L12 2ZM8 11.8l2.6 2.6 5.6-5.6');
+  icon(name,'M12 2 3.5 5.5V11c0 5.4 4 9.2 8.5 11 4.5-1.8 8.5-5.6 8.5-11V5.5L12 2ZM8 11.8l2.6 2.6 5.6-5.6',17);
   label(name,'span','','SSH 黑名单');
   const status = add(head,'span','status',tr('同步中'));
   const stats = add(card,'div','stats');
@@ -91,7 +109,7 @@
   const title = label(top,'h2','','SSH 黑名单');
   title.id = 'ban-title';
   const close = add(top,'button','close');
-  icon(close,'M6 6l12 12M18 6 6 18');
+  icon(close,'M6 6l12 12M18 6 6 18',19);
   const caption = add(modal,'p','caption','');
   const search = add(modal,'input','search');
   search.type='search';search.autocomplete='off';
