@@ -42,7 +42,10 @@ export function Summary({ nodes, group }: { nodes: Node[]; group: string | null 
   const sum = (pick: (n: Node) => number) => nodes.reduce((total, n) => total + pick(n), 0)
 
   const history = speedHistory.get(group) ?? []
-  const now = history.at(-1) ?? { rx: 0, tx: 0 }
+  const now = history.at(-1) ?? {
+    rx: sum((n) => (n.online && n.metrics ? n.metrics.net_rx : 0)),
+    tx: sum((n) => (n.online && n.metrics ? n.metrics.net_tx : 0)),
+  }
 
   // A newly registered node is neither healthy nor an outage until its first report.
   const allOnline = nodes.length > 0 && online.length === nodes.length
