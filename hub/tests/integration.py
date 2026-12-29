@@ -5,6 +5,7 @@ import contextlib
 import http.client
 import json
 import os
+import re
 import secrets
 import socket
 import sqlite3
@@ -255,49 +256,45 @@ def run(arch, soak=False):
         assert info["hub"] == info["hub_latest"] == version
         assert info["agent_latest"] == f"rootbeat-agent/{version}"
         check_protocol(call, port)
-        assert call("/api/themes")["themes"][0]["selected"]
-        assert [t["short"] for t in call("/api/themes")["themes"]] == [
-            "default",
-            "emerald",
-        ]
+        def check_theme(key):
+            themes = call("/api/themes")["themes"]
+            assert [t["short"] for t in themes] == ["default", "emerald", "quartz"]
+            assert [t["short"] for t in themes if t["selected"]] == [key]
+            assert call("/api/settings")["theme"] == key
+            page = webroot if key == "default" else webroot / key
+            index = (page / "index.html").read_bytes()
+            for path in ["/", "/node/1"]:
+                assert call(path, raw=True) == index, (key, path)
+            assert call("/admin/nodes", raw=True) == (webroot / "admin/index.html").read_bytes()
+            assert call("/rootbeat/install.sh", raw=True) == (webroot / "rootbeat/install.sh").read_bytes()
+            assets = re.findall(r'(?:src|href)="(/assets/[^"]+)"', index.decode())
+            assert any(path.endswith(".js") for path in assets), key
+            assert any(path.endswith(".css") for path in assets), key
+            if key == "quartz":
+                details = list((page / "assets").glob("NodeDetail-*.js"))
+                assert details
+                assets.extend("/assets/" + p.name for p in details)
+            for path in ["/favicon.svg", "/favicon.ico", "/apple-touch-icon.png", *assets]:
+                assert call(path, raw=True) == (page / path[1:]).read_bytes(), (key, path)
+
+        check_theme("default")
         call("/api/settings", "PUT", {"theme": "../data"}, code=400)
-        call("/api/settings", "PUT", {"theme": "emerald"}, code=401, admin=False)
-        call("/api/settings", "PUT", {"theme": "emerald"})
-        assert call("/api/settings")["theme"] == "emerald"
-        assert [t["selected"] for t in call("/api/themes")["themes"]] == [False, True]
-        assert call("/", raw=True) == (webroot / "emerald/index.html").read_bytes()
-        assert (
-            call("/admin/nodes", raw=True)
-            == (webroot / "admin/index.html").read_bytes()
-        )
-        for path in [
-            "/favicon.svg",
-            "/favicon.ico",
-            "/apple-touch-icon.png",
-            *(
-                f"/assets/{p.name}"
-                for p in (webroot / "emerald/assets").glob("index-*.js")
-            ),
-            *(
-                f"/assets/{p.name}"
-                for p in (webroot / "emerald/assets").glob("index-*.css")
-            ),
-        ]:
-            assert (
-                call(path, raw=True) == (webroot / "emerald" / path[1:]).read_bytes()
-            ), path
-        assert (
-            call("/rootbeat/install.sh", raw=True)
-            == (webroot / "rootbeat/install.sh").read_bytes()
-        )
-        call("/api/themes/emerald/config", "PUT", {"earthViewMode": "cards"})
-        assert call("/api/themes/emerald/config", admin=False) == {
-            "earthViewMode": "cards"
-        }
-        assert call("/api/themes/default/config", admin=False) == {}
+        configs = {"emerald": {"earthViewMode": "cards"}, "quartz": {"show_summary": False}}
+        for key, config in configs.items():
+            path = f"/api/themes/{key}/config"
+            call("/api/settings", "PUT", {"theme": key}, code=401, admin=False)
+            call("/api/settings", "PUT", {"theme": key})
+            check_theme(key)
+            assert call(path, admin=False) == {}
+            call(path, "PUT", config, admin=False, code=401)
+            call(path, "PUT", config)
+            assert call(path, admin=False) == config
         call("/api/settings", "PUT", {"theme": "default"})
-        assert call("/", raw=True) == (webroot / "index.html").read_bytes()
-        print("PASS Emerald assets, settings, isolation and theme switching")
+        check_theme("default")
+        for key, config in configs.items():
+            assert call(f"/api/themes/{key}/config", admin=False) == config
+        assert call("/api/themes/default/config", admin=False) == {}
+        print("PASS Default, Emerald and Quartz assets, settings and isolation")
         assert call("/api/settings")["retention_days"] == "30"
         print("PASS", arch, "auth, sessions, origin, settings, theme")
         r, t, p = client("rattle", root / "dist/rootbeat-agent-linux-amd64")
@@ -497,6 +494,7 @@ def run(arch, soak=False):
             "PUT",
             {
                 "retention_days": "10",
+                "theme": "quartz",
                 "public_page": "off",
                 "site_name": "example",
                 "timezone": "UTC",
@@ -504,6 +502,7 @@ def run(arch, soak=False):
         )
         call("/api/nodes", admin=False, code=401)
         call("/api/themes/emerald/config", admin=False, code=401)
+        call("/api/themes/quartz/config", admin=False, code=401)
         stop(hub)
         with sqlite3.connect(d / "local.db") as c:
             assert (
@@ -522,6 +521,11 @@ def run(arch, soak=False):
         (d / "seed").unlink()
         hub = start()
         assert call("/api/me")["authed"] and call("/api/me")["history_days"] == 10
+        check_theme("quartz")
+        assert call("/api/themes/quartz/config") == {"show_summary": False}
+        call("/api/themes/quartz/config", admin=False, code=401)
+        call("/api/settings", "PUT", {"theme": "default"})
+        print("PASS Quartz selection and private configuration survive restart")
         with sqlite3.connect(d / "local.db") as c:
             rows = c.execute(
                 "SELECT ts,cpu FROM metric WHERE node_id=? AND ts BETWEEN ? AND ? ORDER BY ts",

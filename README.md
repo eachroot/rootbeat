@@ -17,7 +17,7 @@ Self-hosted Linux monitoring for **AMD64 and ARM64**, written in Rattle. One Hub
 
 **Already running a Hub?** Create a private node at `/admin/nodes` and follow the [Agent installation guide](USAGE.md). Keep the generated command private.
 
-**Running Docker?** The [Hub image](docs/docker.md) includes the dashboard, both themes and the Agent downloads for AMD64 and ARM64. Pull [`eachroot/rootbeat`](https://hub.docker.com/r/eachroot/rootbeat) or build locally.
+**Running Docker?** The [Hub image](docs/docker.md) includes the dashboard, all three themes and the Agent downloads for AMD64 and ARM64. Pull [`eachroot/rootbeat`](https://hub.docker.com/r/eachroot/rootbeat) or build locally.
 
 **Starting from source?** Use an x86_64 Linux or WSL2 build host. One build produces both Linux architectures.
 
@@ -45,7 +45,9 @@ Medians of three 65-second runs on native AMD64 under WSL2, excluding the proxy 
 
 The [Agent](src/main.rt) reports over [RootBeat v1](docs/protocol.md). The [Hub](hub/src/main.rt) uses a single [Linux event loop](hub/src/network.c) with PicoHTTPParser and wslay. The [dashboard and themes](web) build from this repository.
 
-The admin panel and both public themes (Default and Emerald) use the first supported language in your browser preferences. Chinese variants use Simplified Chinese. If neither Chinese nor English is listed, the interface uses English. Choose **English**, **简体中文** or **Browser default** in the header. Your browser remembers the choice across pages and tabs on that site. Node names, notes and announcements stay as entered.
+For circular CPU, memory and disk gauges, choose **Themes → Quartz → Activate** in the admin panel, then refresh the status page. Each theme keeps its own settings.
+
+The admin panel and all three status themes (Default, Emerald and Quartz) use the first supported language in your browser preferences. Chinese variants use Simplified Chinese. If neither Chinese nor English is listed, the interface uses English. Choose **English**, **简体中文** or **Browser default** in the header. Your browser remembers the choice across pages and tabs on that site. Node names, notes and announcements stay as entered.
 
 Each Hub accepts up to 512 simultaneous connections shared by Agents, browsers and HTTP requests. External notifications, GitHub login and automatic Hub upgrades are unavailable. The Agent reports interface addresses without probing external dual-stack NAT addresses. Test visibility, collection and database recovery before rollout.
 

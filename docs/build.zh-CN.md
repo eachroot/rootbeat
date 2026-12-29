@@ -26,8 +26,8 @@ python3 -B hub/tools/package.py
 
 | 输出文件 | 内容 |
 | --- | --- |
-| `dist/rootbeat-agent-0.3.4-linux.tar.gz` | Agent、离线安装器、systemd 服务 |
-| `hub/dist/rootbeat-hub-0.3.4-linux.tar.gz` | Hub、管理面板、状态页、双架构 Agent、安装器与代理示例 |
+| `dist/rootbeat-agent-0.3.5-linux.tar.gz` | Agent、离线安装器、systemd 服务 |
+| `hub/dist/rootbeat-hub-0.3.5-linux.tar.gz` | Hub、管理面板、状态页、双架构 Agent、安装器与代理示例 |
 
 两个输出目录都有 `SHA256SUMS`。面板安装器将 `ROOTBEAT_SITE` 写入安装包，必须与运行时的 `--site` 一致。更换域名后重跑最后两条 Python 命令。修改主题元数据后还要重新编译 Hub。
 

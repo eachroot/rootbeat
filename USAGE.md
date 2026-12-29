@@ -1,4 +1,4 @@
-# RootBeat Agent 0.3.4
+# RootBeat Agent 0.3.5
 
 **English** · [简体中文](USAGE.zh-CN.md)
 
@@ -41,16 +41,16 @@ else
 fi
 ```
 
-Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rootbeat/v0.3.4/rootbeat-agent-linux-amd64` for x86_64 or `web/rootbeat/v0.3.4/rootbeat-agent-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
+Compare the result with `SHA256SUMS` in the verified, extracted Hub package. Use `web/rootbeat/v0.3.5/rootbeat-agent-linux-amd64` for x86_64 or `web/rootbeat/v0.3.5/rootbeat-agent-linux-arm64` for aarch64. A match identifies the running executable as the one from that package.
 
 ## Offline installation
 
 The offline installer stops if the service or installation directory already exists. For a first installation, create a private node on the Hub and copy its token. Transfer the archive and the external `SHA256SUMS` file to the host. Confirm the expected digest through a trusted channel.
 
 ```bash
-grep '  rootbeat-agent-0.3.4-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar xzf rootbeat-agent-0.3.4-linux.tar.gz
-cd rootbeat-agent-0.3.4
+grep '  rootbeat-agent-0.3.5-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf rootbeat-agent-0.3.5-linux.tar.gz
+cd rootbeat-agent-0.3.5
 bash install.sh --check
 sudo bash install.sh
 ```

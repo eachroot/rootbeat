@@ -6,7 +6,7 @@ import sys
 import tarfile
 import io
 import re
-from themes import load_themes
+from themes import THEMES, load_themes
 
 root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "tools"))
@@ -14,7 +14,7 @@ from version import version  # noqa: E402
 from frontend import build  # noqa: E402
 
 subprocess.run([sys.executable, "-B", root / "tools/panel.py"], check=True)
-for theme in ("default", "emerald"):
+for theme in THEMES:
     build(root / "web" / theme)
 files = {}
 load_themes(files)
@@ -35,6 +35,9 @@ files["admin/rootbeat/assets/default-LICENSE.txt"] = (
 ).read_bytes()
 files["admin/rootbeat/assets/emerald-LICENSE.txt"] = (
     root / "licenses/emerald-LICENSE.txt"
+).read_bytes()
+files["admin/rootbeat/assets/quartz-LICENSE.txt"] = (
+    root / "web/quartz/LICENSE"
 ).read_bytes()
 out = root / "hub/dist"
 out.mkdir(exist_ok=True)

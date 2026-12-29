@@ -18,6 +18,9 @@ work=${ROOTBEAT_BUILD:-$HOME/.cache/rootbeat/0.1.29}
 qemu=${QEMU_AARCH64:-$(command -v qemu-aarch64-static || command -v qemu-aarch64 || printf '%s' "$work/qemu/usr/bin/qemu-aarch64-static")}
 "$qemu" "$pkg/rootbeat-hub-linux-arm64" --version | grep -Fx "rootbeat-hub ${version}"
 cmp .build/hub/web/admin/index.html "$pkg/web/admin/index.html"
+cmp web/quartz/dist/index.html "$pkg/web/quartz/index.html"
+cmp web/quartz/LICENSE "$pkg/licenses/quartz-LICENSE.txt"
+cmp web/quartz/LICENSE "$pkg/web/admin/rootbeat/assets/quartz-LICENSE.txt"
 cmp .build/hub/web/rootbeat/install.sh "$pkg/web/rootbeat/install.sh"
 cmp hub/deploy/nginx.conf "$pkg/nginx/rootbeat.example.conf"
 for file in docs/protocol.md docs/performance.md docs/single-node.md; do

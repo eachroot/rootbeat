@@ -9,6 +9,8 @@ test "$(id -u)" = 65532
 test -w /data
 test -s /usr/share/zoneinfo/zone.tab
 test -s /opt/rootbeat/LICENSE
+test -s /opt/rootbeat/web/quartz/index.html
+test -s /opt/rootbeat/licenses/quartz-LICENSE.txt
 version=$(rootbeat-hub --version | awk '{print $2}')
 umask 077
 head -c 24 /dev/urandom | base64 > /run/secrets/initial-password

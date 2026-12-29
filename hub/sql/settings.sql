@@ -4,7 +4,7 @@ SELECT json_object(
  'timezone',coalesce((SELECT value FROM setting WHERE key='timezone'),''),
  'timezone_system','UTC','timezone_offset',zone_seconds((SELECT value FROM setting WHERE key='timezone'),unixepoch()),
  'timezones',json(?2),'timezones_unresolved',json('[]'),
- 'theme',coalesce((SELECT value FROM setting WHERE key='theme' AND value='emerald'),'default'),
+ 'theme',coalesce((SELECT value FROM setting WHERE key='theme' AND value IN ('emerald','quartz')),'default'),
  'origin_cdn_only','off','your_address',?3,'github_secret_set',json('false'),
  'register_key',coalesce((SELECT value FROM setting WHERE key='register_key' AND
     (SELECT cast(value as integer) FROM setting WHERE key='register_until')>unixepoch()),''),

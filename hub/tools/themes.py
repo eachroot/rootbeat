@@ -5,11 +5,14 @@ from pathlib import Path
 import re
 
 web = Path(__file__).resolve().parents[2] / "web"
+THEMES = ("default", "emerald", "quartz")
+ASSET = r"assets/(?:(?:flags|logo)/)?[\w.-]+|index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)"
 
 
 def load_themes(files=None):
     manifest = []
-    for key, prefix in (("default", ""), ("emerald", "emerald/")):
+    for key in THEMES:
+        prefix = "" if key == "default" else f"{key}/"
         source = web / key
         metadata = json.loads((source / "theme.json").read_text(encoding="utf8"))
         assert metadata["short"] == key
@@ -23,10 +26,7 @@ def load_themes(files=None):
                 continue
             rel = path.relative_to(dist).as_posix()
             if (
-                not re.fullmatch(
-                    r"assets/(?:(?:flags|logo)/)?[\w.-]+|index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)",
-                    rel,
-                )
+                not re.fullmatch(ASSET, rel)
                 or not path.resolve().is_relative_to(dist.resolve())
                 or prefix + rel in files
             ):

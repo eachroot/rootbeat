@@ -2,7 +2,7 @@
 
 [English](docker.md) · **简体中文**
 
-镜像在 Linux AMD64 或 ARM64 上运行一个 Hub，内含管理面板、两套主题和两种架构的 Agent 安装文件。请在每台受监控的主机上安装 [Agent](../USAGE.zh-CN.md)，以便读取该机的 Linux 指标。
+镜像在 Linux AMD64 或 ARM64 上运行一个 Hub，内含管理面板、三套主题和两种架构的 Agent 安装文件。请在每台受监控的主机上安装 [Agent](../USAGE.zh-CN.md)，以便读取该机的 Linux 指标。
 
 ## 选择镜像
 

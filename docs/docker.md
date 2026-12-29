@@ -2,7 +2,7 @@
 
 **English** · [简体中文](docker.zh-CN.md)
 
-The image runs one Hub on Linux AMD64 or ARM64. It serves the dashboard, both themes and the Agent installer for both architectures. Install the [Agent](../USAGE.md) on each monitored host so it can read that machine’s Linux metrics.
+The image runs one Hub on Linux AMD64 or ARM64. It serves the dashboard, all three themes and the Agent installer for both architectures. Install the [Agent](../USAGE.md) on each monitored host so it can read that machine’s Linux metrics.
 
 ## Choose an image
 

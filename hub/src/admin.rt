@@ -206,7 +206,7 @@ fn update_settings(b: &str, hash: &str) -> bool {
     if val("SELECT count(*) FROM json_each(?1) WHERE (key='site_name' AND length(value)>100)
         OR (key='timezone' AND zone_seconds(value,unixepoch()) IS NULL)
         OR (key IN ('public_page','update_notice','origin_cdn_only') AND value NOT IN ('on','off'))
-        OR (key='theme' AND value NOT IN ('default','emerald')) OR (key='github_proxy' AND value!='')
+        OR (key='theme' AND value NOT IN ('default','emerald','quartz')) OR (key='github_proxy' AND value!='')
         OR (key='origin_cdn_only' AND value!='off')
         OR (key IN ('favicon','touch_icon') AND value!='' AND (length(value)>29000 OR
           (value NOT GLOB 'data:image/png;base64,*' AND value NOT GLOB 'data:image/jpeg;base64,*')))
@@ -363,10 +363,11 @@ pub fn route(h: &mut Hub, p: &str, m: &str, b: &str, hash: &str, ip: &str) {
             if script("VACUUM;"){json(&format!("{{\"pruned\":{},\"freed\":{}}}",n,size));}else{error(500,"整理失败");}
         }
         ("GET","/api/themes")=>json(&val(
-            "SELECT json_set(?1,'$.themes[0].selected',json(iif(?2='emerald','false','true')),'$.themes[1].selected',json(iif(?2='emerald','true','false')))",
+            "SELECT json_set(?1,'$.themes[0].selected',json(iif(?2 IN ('emerald','quartz'),'false','true')),'$.themes[1].selected',json(iif(?2='emerald','true','false')),'$.themes[2].selected',json(iif(?2='quartz','true','false')))",
             &[sql::THEMES,&setting("theme")])),
         ("PUT","/api/themes/default/config")=>saved(web::is_object(b)&&set("theme_config:default",b)),
         ("PUT","/api/themes/emerald/config")=>saved(web::is_object(b)&&set("theme_config:emerald",b)),
+        ("PUT","/api/themes/quartz/config")=>saved(web::is_object(b)&&set("theme_config:quartz",b)),
         _=>error(404,"RootBeat Hub 暂不提供此接口")
     }
 }

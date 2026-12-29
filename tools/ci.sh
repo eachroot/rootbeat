@@ -13,7 +13,7 @@ python3 tools/package.py
 bash hub/tools/deps.sh
 bash hub/tools/build.sh all
 python3 hub/tools/web.py
-for app in admin default; do npm --prefix "web/$app" run lint; done
+for app in admin default quartz; do npm --prefix "web/$app" run lint; done
 python3 hub/tools/package.py
 python3 tests/docs.py --archives
 bash tests/archive.sh

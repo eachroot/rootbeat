@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 import tarfile
 import re
 import sys
+from themes import ASSET, THEMES
 
 here = Path(__file__).resolve().parents[1]
 out = here / "dist"
@@ -39,14 +40,18 @@ for arch, machine in (("amd64", 62), ("arm64", 183)):
     )
     put(name, content)
     bins.append(name)
+theme_dirs = "|".join(re.escape(t) for t in THEMES if t != "default")
 with tarfile.open(out / "web.tar.gz") as archive:
     for member in archive:
         name = member.name
         assert member.isfile() and re.fullmatch(
-            rf"web/(?:(?:emerald/)?(?:index\.html|apple-touch-icon\.png|favicon\.(?:svg|ico)|assets/(?:(?:flags|logo)/)?[\w.-]+)|admin/index\.html|admin/rootbeat/assets/[\w.-]+|rootbeat/(?:install\.sh|v{re.escape(version)}/(?:rootbeat-agent-linux-(?:amd64|arm64)|LICENSES\.txt)))",
+            rf"web/(?:(?:(?:{theme_dirs})/)?(?:{ASSET})|admin/index\.html|admin/rootbeat/assets/[\w.-]+|rootbeat/(?:install\.sh|v{re.escape(version)}/(?:rootbeat-agent-linux-(?:amd64|arm64)|LICENSES\.txt)))",
             name,
         )
         put(name, archive.extractfile(member).read())
+for theme in THEMES:
+    prefix_dir = "web/" if theme == "default" else f"web/{theme}/"
+    assert prefix_dir + "index.html" in files, f"Rebuild web assets for {theme}"
 for arch in ("amd64", "arm64"):
     filename = "rootbeat-agent-linux-" + arch
     assert (
@@ -87,6 +92,7 @@ put(
     "licenses/emerald-LICENSE.txt", (root / "licenses/emerald-LICENSE.txt").read_bytes()
 )
 put("licenses/default-theme-LICENSE.txt", (root / "web/default/LICENSE").read_bytes())
+put("licenses/quartz-LICENSE.txt", (root / "web/quartz/LICENSE").read_bytes())
 put("licenses/shared-runtime-notices.txt", files[f"web/rootbeat/v{version}/LICENSES.txt"])
 put("start.sh", (here / "tools/start.sh").read_bytes())
 put("nginx/rootbeat.example.conf", (here / "deploy/nginx.conf").read_bytes())

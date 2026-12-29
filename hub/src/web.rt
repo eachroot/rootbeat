@@ -233,11 +233,12 @@ fn asset(h: &Hub, path: &str) {
     }
     // Only fixed theme directories can be selected. The admin and installers
     // have one origin and remain available regardless of the theme.
-    let theme = if !file.starts_with("/admin/")
-        && !file.starts_with("/rootbeat/")
-        && setting("theme") == "emerald"
-    {
-        "/emerald"
+    let theme = if !file.starts_with("/admin/") && !file.starts_with("/rootbeat/") {
+        match setting("theme").as_str() {
+            "emerald" => "/emerald",
+            "quartz" => "/quartz",
+            _ => "",
+        }
     } else {
         ""
     };
@@ -337,14 +338,14 @@ pub fn http(h: &mut Hub, id: u64) {
             }
             live::open(h, id, String::new(), hash, ip);
         }
-        ("GET", "/api/themes/default/config" | "/api/themes/emerald/config") => {
+        ("GET", "/api/themes/default/config" | "/api/themes/emerald/config" | "/api/themes/quartz/config") => {
             if !full && !public_page() {
                 return error(401, "需要登录后查看");
             }
-            let s = setting(if path == "/api/themes/emerald/config" {
-                "theme_config:emerald"
-            } else {
-                "theme_config:default"
+            let s = setting(match path {
+                "/api/themes/emerald/config" => "theme_config:emerald",
+                "/api/themes/quartz/config" => "theme_config:quartz",
+                _ => "theme_config:default",
             });
             json(if s.is_empty() { "{}" } else { &s });
         }

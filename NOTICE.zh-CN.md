@@ -2,7 +2,7 @@
 
 [English](NOTICE.md) · **简体中文**
 
-RootBeat 的原创 Hub、Agent、前端代码和文档均按 [MIT 许可证](LICENSE)发布。第三方代码保留各自的版权和许可。两个离线包均包含项目 `LICENSE` 和 `licenses/` 目录，面板还通过 `/rootbeat/v0.3.4/LICENSES.txt` 提供 Agent 的许可声明。
+RootBeat 的原创 Hub、Agent、前端代码和文档均按 [MIT 许可证](LICENSE)发布。第三方代码保留各自的版权和许可。两个离线包均包含项目 `LICENSE` 和 `licenses/` 目录，面板还通过 `/rootbeat/v0.3.5/LICENSES.txt` 提供 Agent 的许可声明。
 
 ## Hub 网络层
 
@@ -14,9 +14,9 @@ RootBeat 的原创 Hub、Agent、前端代码和文档均按 [MIT 许可证](LIC
 | --- | --- |
 | 数据库结构与管理面板 | [数据库 MIT 声明](licenses/monitor-MIT.txt) · [面板 MIT 声明](web/admin/LICENSE) |
 | Agent | [MIT 声明](licenses/monitor-agent-MIT.txt) |
-| 状态页 | [默认主题](web/default/LICENSE) · [Emerald](licenses/emerald-LICENSE.txt) |
+| 状态页 | [默认主题](web/default/LICENSE) · [Emerald](licenses/emerald-LICENSE.txt) · [Quartz](web/quartz/LICENSE) |
 | Danger / Rattle、Zig、musl、Mbed TLS | [工具链](tools/fetch.sh) · [Agent 依赖](tools/deps.sh) |
 | SQLite 和 Argon2 | [Hub 依赖](hub/tools/deps.sh) |
-| 前端依赖 | [管理面板](web/admin/package-lock.json) · [默认主题](web/default/package-lock.json) · [Emerald](web/emerald/package-lock.json) |
+| 前端依赖 | [管理面板](web/admin/package-lock.json) · [默认主题](web/default/package-lock.json) · [Emerald](web/emerald/package-lock.json) · [Quartz](web/quartz/package-lock.json) |
 
 再分发时请随附适用的声明，按所分发的具体提交核对依赖和授权。历史构建产物沿用构建时的许可。

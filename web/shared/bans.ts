@@ -13,7 +13,7 @@ export function dismissBans(id: number) {
   if (active?.id === id) active.close()
 }
 
-// Both themes and the admin list use the same short-lived, on-demand view.
+// The status themes and the admin list use the same short-lived, on-demand view.
 // Never put an address in markup, a URL, browser storage or the node stream.
 export function showBans(id: number, name: string, rev: string, admin: boolean) {
   active?.close()

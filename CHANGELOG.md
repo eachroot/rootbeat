@@ -2,6 +2,11 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.3.5
+
+- Quartz joins Default and Emerald as a built-in status theme. Compare CPU, memory and disk usage with circular gauges, switch between cards and a sortable list, or hide the status overview.
+- To use Quartz, open **Themes → Quartz → Activate** in the admin panel and refresh the status page. Upgrading keeps your current theme and its settings.
+
 ## 0.3.4
 
 - Search the default dashboard by node name, country code, group, OS or architecture. Press `/` or `Ctrl/⌘ + K` to focus search and `Esc` to clear it.

@@ -16,16 +16,16 @@ Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.zh-CN.md)。按[
 
 ## 主题与外部请求
 
-默认状态页和 Emerald 的前端源码都在本仓库。Emerald 访客归属查询默认关闭，可在主题设置开启。外部汇率请求默认关闭，金额换算使用内置参考值，构建时设置 `VITE_ROOTBEAT_ONLINE_RATES=true` 可以启用在线汇率。选择点状地图时浏览器可能访问外部地图资源。
+默认主题、Emerald 和 Quartz 的前端源码都在本仓库。Emerald 访客归属查询默认关闭，可在主题设置开启。外部汇率请求默认关闭，金额换算使用内置参考值，构建时设置 `VITE_ROOTBEAT_ONLINE_RATES=true` 可以启用在线汇率。选择点状地图时浏览器可能访问外部地图资源。
 
 ## 首次启动
 
 以独立的非特权账户在 Linux 上操作。进入 `hub/dist` 并校验安装包。另选一个持久目录保存数据库，更新程序时保留这个目录。
 
 ```bash
-grep '  rootbeat-hub-0.3.4-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar -xzf rootbeat-hub-0.3.4-linux.tar.gz
-cd rootbeat-hub-0.3.4
+grep '  rootbeat-hub-0.3.5-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar -xzf rootbeat-hub-0.3.5-linux.tar.gz
+cd rootbeat-hub-0.3.5
 sha256sum -c SHA256SUMS
 
 umask 077
@@ -54,6 +54,6 @@ unset password
 
 先更新 Hub 和随包的 Web 资源，再通过[安装器](../USAGE.zh-CN.md)升级各节点。Docker 运行的 Hub 无需挂载宿主机的 Fail2Ban 目录。旧 Agent 和未启用 `sshd` jail 的节点不显示入口。使用过旧版 Nginx 扩展的站点，切换时移除 `rootbeat-ui/locations.inc` 引用和原有的页面注入，避免重复展示。确认新功能正常后再停用旧快照任务。
 
-- 默认主题和 Emerald 按节点显示当前封禁数。点击后可查看最新 4 条脱敏记录。只有公开页开启且节点公开时，访客才能读取摘要。管理员登录后可在节点列表主动打开完整 IP、搜索和翻页。
+- 三套主题均按节点显示当前封禁数。点击后可查看最新 4 条脱敏记录。只有公开页开启且节点公开时，访客才能读取摘要。管理员登录后可在节点列表主动打开完整 IP、搜索和翻页。
 - Hub 使用当前已认证的 Agent 连接确定节点。原始 IP 仅存放在连接对应的内存临时表中，连接断开或被替换时删除，不写入历史指标或数据库备份。关闭浏览器弹窗后会丢弃详情。
 - `GET /api/nodes/{id}/ssh-bans` 始终脱敏。`GET /api/nodes/{id}/ssh-bans/full` 逐次检查管理员会话。反向代理和 CDN 都应遵守 `Cache-Control: no-store`。不要把节点的运行目录映射到公开站点。

@@ -1,11 +1,13 @@
 import assert from "node:assert/strict"
+import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { messages as admin } from "../admin/src/messages.ts"
 import { messages as dashboard } from "../default/src/messages.ts"
 import { messages as emerald } from "../emerald/src/messages.ts"
+import { messages as quartz } from "../quartz/src/messages.ts"
 import { hubErrorFor } from "./errors.ts"
 
-// The three apps run in different documents, with a single preference per origin.
+// The apps run in different documents, with a single preference per origin.
 const browser = new EventTarget()
 const storage = new Map<string, string>()
 const languages = ["zh-HK", "en"]
@@ -38,12 +40,23 @@ test("automatic mode picks the first supported language, then English", () => {
 
 test("all catalogs keep placeholders and have an English translation", () => {
   const tokens = (s: string) => s.match(/\{\d+\}/g)?.sort() ?? []
-  for (const catalog of [admin, dashboard, emerald]) {
+  for (const catalog of [admin, dashboard, emerald, quartz]) {
     for (const [source, translation] of Object.entries(catalog)) {
       for (const text of [translation].flat()) {
         assert.ok(text.trim() && !/\p{Script=Han}/u.test(text), source)
         assert.deepEqual(tokens(text), tokens(source), source)
       }
+    }
+  }
+})
+
+test("the admin panel translates built-in theme descriptions and summary controls", () => {
+  for (const theme of ["default", "quartz"]) {
+    const file = new URL(`../${theme}/theme.json`, import.meta.url)
+    const { name, description, config } = JSON.parse(readFileSync(file, "utf8"))
+    const summary = config.find((field: { key: string }) => field.key === "show_summary")
+    for (const label of [name, description, summary.label, summary.help]) {
+      assert.ok(Object.hasOwn(admin, label), label)
     }
   }
 })

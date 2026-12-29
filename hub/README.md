@@ -16,16 +16,16 @@ The [single-node measurements](../docs/single-node.md) use one Agent reporting e
 
 ## Themes and network requests
 
-The default and Emerald status pages build from this repository. Emerald visitor geolocation is off by default. Currency conversion uses bundled values unless you build with `VITE_ROOTBEAT_ONLINE_RATES=true`. A dotted map may fetch third-party map resources in the browser.
+Default, Emerald and Quartz are built from this repository. Emerald visitor geolocation is off by default. Currency conversion uses bundled values unless you build with `VITE_ROOTBEAT_ONLINE_RATES=true`. A dotted map may fetch third-party map resources in the browser.
 
 ## First start
 
 Use a dedicated unprivileged account on Linux. Start in `hub/dist`. Keep the database in a separate persistent directory across upgrades.
 
 ```bash
-grep '  rootbeat-hub-0.3.4-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar -xzf rootbeat-hub-0.3.4-linux.tar.gz
-cd rootbeat-hub-0.3.4
+grep '  rootbeat-hub-0.3.5-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar -xzf rootbeat-hub-0.3.5-linux.tar.gz
+cd rootbeat-hub-0.3.5
 sha256sum -c SHA256SUMS
 
 umask 077
@@ -54,6 +54,6 @@ The package contains `nginx/rootbeat.example.conf`, built from the [Nginx exampl
 
 Upgrade the Hub and bundled web assets first, then [upgrade the Agents](../USAGE.md). A containerized Hub needs no host Fail2Ban mount. Older Agents and machines without the `sshd` jail show no link. If you used the old Nginx extension, remove the `rootbeat-ui/locations.inc` include and page injection at cutover to avoid duplicate cards. Retire the old exporter after verifying the new view.
 
-- Both themes show a count per node. Click to see up to four recent masked addresses. Visitors need both a public status page and a public node. Signed-in administrators can explicitly reveal, search and page through full IPs in the node list.
+- All three themes show a count per node. Click to see up to four recent masked addresses. Visitors need both a public status page and a public node. Signed-in administrators can explicitly reveal, search and page through full IPs in the node list.
 - The authenticated Agent connection determines ownership. The Hub holds raw IPs in connection-scoped memory tables and drops them on disconnect or replacement. They stay out of metric history and database backups. Closing the dialog discards its details.
 - `GET /api/nodes/{id}/ssh-bans` always masks addresses. `GET /api/nodes/{id}/ssh-bans/full` checks the admin session on every request. Honor `Cache-Control: no-store` at proxies and CDNs. Keep runtime files outside the web root.

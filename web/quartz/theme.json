@@ -1,0 +1,17 @@
+{
+  "name": "Quartz 石英",
+  "short": "quartz",
+  "description": "极简精密仪表风主题，支持环形指标、卡片/列表双视图与亮暗双模式",
+  "version": "1.0.0",
+  "author": "EachRoot",
+  "url": "https://github.com/eachroot/rootbeat",
+  "config": [
+    {
+      "key": "show_summary",
+      "type": "boolean",
+      "label": "显示状态概览",
+      "default": true,
+      "help": "节点列表上方的全局健康状态、实时网速与今日流量"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
 
 **English** · [简体中文](NOTICE.zh-CN.md)
 
-The [MIT license](LICENSE) covers the original RootBeat Hub, Agent, web code and documentation. Third-party code keeps its own notices. Both offline archives include the project `LICENSE` and a `licenses/` directory. The dashboard serves the Agent notices at `/rootbeat/v0.3.4/LICENSES.txt`.
+The [MIT license](LICENSE) covers the original RootBeat Hub, Agent, web code and documentation. Third-party code keeps its own notices. Both offline archives include the project `LICENSE` and a `licenses/` directory. The dashboard serves the Agent notices at `/rootbeat/v0.3.5/LICENSES.txt`.
 
 ## Hub networking
 
@@ -14,9 +14,9 @@ The Linux listener, event loop and file responses live in [network.c](hub/src/ne
 | --- | --- |
 | Database schema and dashboard | [Schema MIT notice](licenses/monitor-MIT.txt) · [Dashboard MIT notice](web/admin/LICENSE) |
 | Agent | [MIT notice](licenses/monitor-agent-MIT.txt) |
-| Status pages | [Default theme](web/default/LICENSE) · [Emerald](licenses/emerald-LICENSE.txt) |
+| Status pages | [Default theme](web/default/LICENSE) · [Emerald](licenses/emerald-LICENSE.txt) · [Quartz](web/quartz/LICENSE) |
 | Danger / Rattle, Zig, musl and Mbed TLS | [Toolchain](tools/fetch.sh) · [Agent dependencies](tools/deps.sh) |
 | SQLite and Argon2 | [Hub dependencies](hub/tools/deps.sh) |
-| Frontend packages | [Admin](web/admin/package-lock.json) · [Default](web/default/package-lock.json) · [Emerald](web/emerald/package-lock.json) |
+| Frontend packages | [Admin](web/admin/package-lock.json) · [Default](web/default/package-lock.json) · [Emerald](web/emerald/package-lock.json) · [Quartz](web/quartz/package-lock.json) |
 
 Keep the applicable notices with redistributed files. Use the notices and build inputs matching the exact revision you distribute. Earlier artifacts retain their original terms.
