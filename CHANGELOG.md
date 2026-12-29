@@ -2,6 +2,11 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.3.4
+
+- Search the default dashboard by node name, country code, group, OS or architecture. Press `/` or `Ctrl/⌘ + K` to focus search and `Esc` to clear it.
+- A compact status bar separates offline, high-load and newly registered nodes. Node cards show the last 30 live CPU readings, held in the browser.
+
 ## 0.3.3
 
 - The default theme uses a paper-and-ink palette, compact resource bars and aligned history charts. Hover over a chart to compare the same point in time across metrics.

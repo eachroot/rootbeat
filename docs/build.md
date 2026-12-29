@@ -26,8 +26,8 @@ python3 -B hub/tools/package.py
 
 | Output | Contents |
 | --- | --- |
-| `dist/rootbeat-agent-0.3.3-linux.tar.gz` | Agent, offline installer and systemd unit |
-| `hub/dist/rootbeat-hub-0.3.3-linux.tar.gz` | Hub, dashboard, status pages, Agents for both architectures, installer and proxy example |
+| `dist/rootbeat-agent-0.3.4-linux.tar.gz` | Agent, offline installer and systemd unit |
+| `hub/dist/rootbeat-hub-0.3.4-linux.tar.gz` | Hub, dashboard, status pages, Agents for both architectures, installer and proxy example |
 
 Each output directory has a `SHA256SUMS` file. The installer embeds `ROOTBEAT_SITE`. It must match the Hub's runtime `--site`. To change the domain, rerun the last two Python commands. Recompile the Hub as well if you edit theme metadata.
 

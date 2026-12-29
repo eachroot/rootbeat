@@ -2,7 +2,7 @@
 
 **English** · [简体中文](protocol.zh-CN.md)
 
-This is the Agent protocol for RootBeat 0.3.3. Its identifier is `rootbeat/1`. A signed-in administrator can check the `protocol` field of `GET /api/version`. The URL selects the version. Changes to array order, field semantics or the connection state machine require a new major version path.
+This is the Agent protocol for RootBeat 0.3.4. Its identifier is `rootbeat/1`. A signed-in administrator can check the `protocol` field of `GET /api/version`. The URL selects the version. Changes to array order, field semantics or the connection state machine require a new major version path.
 
 ## Credentials and enrollment
 
@@ -41,7 +41,7 @@ Each application message is a UTF-8 JSON object sent as text. The limit is 32 Ki
 ### Machine identity
 
 ```json
-{"type":"identify","data":{"agent_version":"rootbeat-agent/0.3.3","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
+{"type":"identify","data":{"agent_version":"rootbeat-agent/0.3.4","hostname":"worker-1","os":"Linux","arch":"x86_64","cpu_cores":4}}
 ```
 
 `data` is an object. The required `agent_version` contains 1–64 characters. Optional strings are `hostname`, `os`, `kernel`, `arch`, `virt`, `cpu_name`, `ipv4` and `ipv6`. Optional nonnegative integers are `cpu_cores`, `mem_total`, `swap_total` and `disk_total`. Capacities use bytes. Each message replaces the entire identity. Missing values become empty strings or zero. The bundled Agent checks for changes every 60 seconds. Repeating `identify` preserves the sample sequence.

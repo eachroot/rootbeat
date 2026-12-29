@@ -23,9 +23,9 @@ The default and Emerald status pages build from this repository. Emerald visitor
 Use a dedicated unprivileged account on Linux. Start in `hub/dist`. Keep the database in a separate persistent directory across upgrades.
 
 ```bash
-grep '  rootbeat-hub-0.3.3-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar -xzf rootbeat-hub-0.3.3-linux.tar.gz
-cd rootbeat-hub-0.3.3
+grep '  rootbeat-hub-0.3.4-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar -xzf rootbeat-hub-0.3.4-linux.tar.gz
+cd rootbeat-hub-0.3.4
 sha256sum -c SHA256SUMS
 
 umask 077

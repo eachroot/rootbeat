@@ -23,9 +23,9 @@ Hub 只需部署一份，受监控机器安装 [Agent](../USAGE.zh-CN.md)。按[
 以独立的非特权账户在 Linux 上操作。进入 `hub/dist` 并校验安装包。另选一个持久目录保存数据库，更新程序时保留这个目录。
 
 ```bash
-grep '  rootbeat-hub-0.3.3-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar -xzf rootbeat-hub-0.3.3-linux.tar.gz
-cd rootbeat-hub-0.3.3
+grep '  rootbeat-hub-0.3.4-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar -xzf rootbeat-hub-0.3.4-linux.tar.gz
+cd rootbeat-hub-0.3.4
 sha256sum -c SHA256SUMS
 
 umask 077
