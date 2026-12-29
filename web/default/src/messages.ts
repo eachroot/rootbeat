@@ -86,5 +86,11 @@ export const messages = {
   "卡片视图": "Card view",
   "列表视图": "List view",
   "服务器": "Server",
-  "状态": "Status"
+  "状态": "Status",
+  "在线": "online",
+  "全部 {0} 台服务器运行正常": "All {0} servers operational",
+  "服务器运行正常": "Server operational",
+  "搜索节点…": "Filter nodes…",
+  "没有匹配的节点": "No matching nodes",
+  "清除筛选": "Clear filters"
 } as const

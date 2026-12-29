@@ -1,6 +1,5 @@
 import { tr } from "@/i18n"
-import { Fragment } from "react"
-import { ArrowDown, ArrowDownUp, ArrowUp, Gauge, Server } from "lucide-react"
+import { ArrowDown, ArrowUp } from "lucide-react"
 
 import { isStressed } from "@/components/NodeCard"
 import { Card } from "@/components/ui/card"
@@ -8,72 +7,14 @@ import { speedHistory, type Node } from "@/lib/api"
 import { bytes, deployed, fleetParts, rate } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
-function Tile({
-  icon: Icon,
-  label,
-  badge,
-  tone = "default",
-  className,
-  children,
-}: {
-  icon: typeof Server
-  label: string
-  badge?: React.ReactNode
-  tone?: "default" | "warn" | "down"
-  className?: string
-  children: React.ReactNode
-}) {
-  return (
-    <Card
-      className={cn(
-        "gap-0 p-4",
-        tone === "down" && "border-down/35 bg-down-frost",
-        tone === "warn" && "border-warn/35 bg-warn-frost",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-          <Icon className="size-3.5 shrink-0" />
-          <span className="truncate">{label}</span>
-        </div>
-        {badge}
-      </div>
-      {children}
-    </Card>
-  )
-}
-
 /**
- * In and out side by side, the form every traffic figure on this page takes.
- * Stacked below sm, where two tiles share a phone's width and "23.3 MB" has
- * roughly 70px available.
- */
-function Flow({ down, up, className }: { down: string; up: string; className?: string }) {
-  return (
-    <div className={cn("tnum grid grid-cols-1 gap-x-2 gap-y-0.5 sm:grid-cols-2", className)}>
-      <span className="inline-flex items-center gap-1">
-        <ArrowDown className="size-3 shrink-0 text-muted-foreground" />
-        <span className="truncate">{down}</span>
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <ArrowUp className="size-3 shrink-0 text-muted-foreground" />
-        <span className="truncate">{up}</span>
-      </span>
-    </div>
-  )
-}
-
-/**
- * A bare polyline with no axes or tooltips: at this size only the shape is
- * legible, and recharts would bring a full chart's machinery for it. Series share
- * one scale so the two throughput lines remain comparable.
+ * Compact polyline sparkline for fleet throughput.
  */
 function Spark({ series }: { series: { values: number[]; className: string }[] }) {
   const top = Math.max(...series.flatMap((s) => s.values), 1)
   const width = Math.max(...series.map((s) => s.values.length), 2) - 1
   return (
-    <svg viewBox="0 0 100 26" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
+    <svg viewBox="0 0 100 22" preserveAspectRatio="none" className="h-5 w-20 shrink-0 sm:w-24" aria-hidden>
       {series.map((s, i) => (
         <polyline
           key={i}
@@ -83,83 +24,114 @@ function Spark({ series }: { series: { values: number[]; className: string }[] }
           strokeWidth={1.35}
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
-          points={s.values.map((v, x) => `${(x / width) * 100},${24 - (v / top) * 22}`).join(" ")}
+          points={s.values.map((v, x) => `${(x / width) * 100},${20 - (v / top) * 18}`).join(" ")}
         />
       ))}
     </svg>
   )
 }
 
-/** `group` picks the throughput series: null for every node, else the tab's group. */
+/**
+ * Global operational status banner paired with compact monospace telemetry.
+ * `group` picks the throughput series: null for every node, else the tab's group.
+ */
 export function Summary({ nodes, group }: { nodes: Node[]; group: string | null }) {
   const online = nodes.filter((n) => n.online)
   const offline = nodes.filter((n) => !n.online && deployed(n))
   const stressed = online.filter(isStressed)
   const sum = (pick: (n: Node) => number) => nodes.reduce((total, n) => total + pick(n), 0)
 
-  // The same push produced `nodes` and this sample, so the figure above the line
-  // is that line's last point.
   const history = speedHistory.get(group) ?? []
   const now = history.at(-1) ?? { rx: 0, tx: 0 }
 
-  const fleetTone = offline.length > 0 ? "down" : stressed.length > 0 ? "warn" : "default"
-  const parts = fleetParts(nodes)
-  const fleetPill =
-    stressed.length > 0 ? (
-      <span className="tnum inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn">
-        <span className="size-1.5 rounded-full bg-warn" />
-        {tr("{0} 台偏高", stressed.length)}
-      </span>
-    ) : null
+  // A newly registered node is neither healthy nor an outage until its first report.
+  const allOnline = nodes.length > 0 && online.length === nodes.length
+  const state = offline.length > 0 ? "down" : stressed.length > 0 ? "warn" : allOnline ? "ok" : "idle"
+  const details = allOnline ? [] : fleetParts(nodes)
+  if (stressed.length > 0) details.push(tr("{0} 台偏高", stressed.length))
+  const headline = details.length > 0
+    ? details.join(" · ")
+    : online.length === 1 ? tr("服务器运行正常") : tr("全部 {0} 台服务器运行正常", online.length)
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      <Tile icon={Server} label={tr("节点")} badge={fleetPill} tone={fleetTone} className="sm:col-span-2 lg:col-span-1">
-        <div className="mt-2.5 flex items-baseline gap-1.5">
-          <span className="tnum text-2xl font-semibold tracking-tight">{online.length}</span>
-          <span className="tnum text-sm text-muted-foreground">/ {nodes.length}</span>
-        </div>
-        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2 text-xs text-muted-foreground">
-          {nodes.length > 0 && (
+    <Card
+      className={cn(
+        "gap-0 overflow-hidden p-0",
+        state === "down" && "border-l-[3px] border-l-down",
+        state === "warn" && "border-l-[3px] border-l-warn",
+        state === "ok" && "border-l-[3px] border-l-online",
+      )}
+    >
+      <div className="flex flex-col divide-y lg:flex-row lg:items-center lg:divide-x lg:divide-y-0">
+        {/* Global verdict on the left */}
+        <div className="flex min-w-0 flex-1 items-center justify-between gap-3 px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 items-center gap-2.5">
             <span
               className={cn(
-                "size-1.5 shrink-0 rounded-full",
-                offline.length > 0 ? "bg-down" : stressed.length > 0 ? "bg-warn" : "bg-online",
+                "size-2 shrink-0 rounded-full",
+                state === "down"
+                  ? "bg-down"
+                  : state === "warn"
+                    ? "bg-warn"
+                    : state === "ok"
+                      ? "bg-online"
+                      : "bg-muted-foreground/45",
               )}
             />
-          )}
-          <span className={cn(offline.length > 0 && "font-medium text-down")}>
-            {parts.map((part, i) => (
-              <Fragment key={part}>
-                {i > 0 && " · "}
-                <span className="whitespace-nowrap">{part}</span>
-              </Fragment>
-            ))}
+            <span
+              className={cn(
+                "truncate text-sm font-semibold tracking-[-0.01em]",
+                state === "down" && "text-down",
+                state === "warn" && "text-warn",
+              )}
+            >
+              {headline}
+            </span>
+          </div>
+          <span className="tnum shrink-0 text-xs text-muted-foreground">
+            {online.length}/{nodes.length} {tr("在线")}
           </span>
         </div>
-      </Tile>
 
-      <Tile icon={ArrowDownUp} label={tr("今日流量")}>
-        <Flow
-          down={bytes(sum((n) => n.day_rx))}
-          up={bytes(sum((n) => n.day_tx))}
-          className="mt-2.5 text-sm font-semibold"
-        />
-        <div className="mt-2 text-[11px] text-muted-foreground">{tr("总流量")}</div>
-        <Flow down={bytes(sum((n) => n.total_rx))} up={bytes(sum((n) => n.total_tx))} className="mt-0.5 text-xs text-muted-foreground" />
-      </Tile>
+        {/* Compact live throughput + traffic telemetry on the right */}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 text-xs sm:px-5 lg:shrink-0">
+          <div className="flex items-center gap-3">
+            <div>
+              <div className="text-[11px] text-muted-foreground">{tr("实时网速")}</div>
+              <div className="tnum mt-0.5 flex items-center gap-2.5 font-medium">
+                <span className="inline-flex items-center gap-0.5">
+                  <ArrowDown className="size-3 text-muted-foreground" />
+                  {rate(now.rx)}
+                </span>
+                <span className="inline-flex items-center gap-0.5 text-muted-foreground">
+                  <ArrowUp className="size-3" />
+                  {rate(now.tx)}
+                </span>
+              </div>
+            </div>
+            <Spark
+              series={[
+                { values: history.map((s) => s.rx), className: "text-foreground" },
+                { values: history.map((s) => s.tx), className: "text-muted-foreground/60" },
+              ]}
+            />
+          </div>
 
-      <Tile icon={Gauge} label={tr("实时网速")}>
-        <Flow down={rate(now.rx)} up={rate(now.tx)} className="mt-2.5 text-sm font-semibold" />
-        <div className="mt-auto pt-2">
-          <Spark
-            series={[
-              { values: history.map((s) => s.rx), className: "text-foreground" },
-              { values: history.map((s) => s.tx), className: "text-muted-foreground/65" },
-            ]}
-          />
+          <div className="border-l pl-5">
+            <div className="text-[11px] text-muted-foreground">{tr("今日流量")}</div>
+            <div className="tnum mt-0.5 flex items-center gap-2.5 font-medium">
+              <span className="inline-flex items-center gap-0.5">
+                <ArrowDown className="size-3 text-muted-foreground" />
+                {bytes(sum((n) => n.day_rx))}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-muted-foreground">
+                <ArrowUp className="size-3" />
+                {bytes(sum((n) => n.day_tx))}
+              </span>
+            </div>
+          </div>
         </div>
-      </Tile>
-    </div>
+      </div>
+    </Card>
   )
 }

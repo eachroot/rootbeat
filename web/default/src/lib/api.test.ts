@@ -1,6 +1,6 @@
 /// <reference types="node" />
 import assert from "node:assert/strict"
-import { api, groupsOf, safeNodes, sample, speedHistory, type Node } from "./api.ts"
+import { api, groupsOf, nodeCpuHistory, safeNodes, sample, speedHistory, type Node } from "./api.ts"
 import { setLanguage } from "../../../shared/locale.ts"
 
 setLanguage("zh")
@@ -33,6 +33,20 @@ assert.equal(speedHistory.has("东京"), false)
 sample([live("*", 5), live("", 7)])
 assert.deepEqual([speedHistory.get(null)?.at(-1)?.rx, speedHistory.get("*")?.at(-1)?.rx], [12, 5])
 console.log("throughput is kept per group")
+
+// Card trends are bounded per node and must not leak between nodes.
+const cpu = (id: number, value: number): Node => ({
+  ...node, id, online: true, metrics: { ...node.metrics!, cpu: value },
+})
+for (let i = 0; i < 32; i++) sample([cpu(10, i), cpu(20, 0)])
+assert.deepEqual(nodeCpuHistory.get(10), Array.from({ length: 30 }, (_, i) => i + 2))
+assert.deepEqual(nodeCpuHistory.get(20), Array(30).fill(0))
+sample([{ ...cpu(10, 90), online: false }, { ...cpu(20, 20), metrics: null }])
+assert.equal(nodeCpuHistory.get(10)?.at(-1), 31)
+assert.equal(nodeCpuHistory.get(20)?.at(-1), 0)
+sample([])
+assert.equal(nodeCpuHistory.size, 0)
+console.log("CPU history keeps 30 live readings per node and drops removed nodes")
 
 // A timeout is retried, since the next attempt may take a live connection; a
 // read cut off by it reads as a network failure, never as the browser's message.

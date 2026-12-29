@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
 import { BanLink } from "./BanLink"
 import { Meter } from "@/components/Meter"
-import type { Node } from "@/lib/api"
+import { nodeCpuHistory, type Node } from "@/lib/api"
 import { baseOf, bytes, daysUntil, deployed, FOREVER, osName, pair, percent, rate, sinceSeen, uptime } from "@/lib/format"
 import { cn } from "@/lib/utils"
 
@@ -206,6 +206,20 @@ export function NodeCard({ node, onOpen }: { node: Node; onOpen: (id: number) =>
   return <LiveCard ref={ref} node={shown} banNode={hasBans ? node : null} onOpen={onOpen} />
 }
 
+/** Tiny live CPU trend line for a single node. */
+function NodeSpark({ id, hot }: { id: number; hot: boolean }) {
+  const values = nodeCpuHistory.get(id)
+  if (!values || values.length < 2) return null
+  const top = Math.max(100, ...values)
+  const w = values.length - 1
+  const pts = values.map((v, i) => `${(i / w) * 48},${15 - (Math.min(v, top) / top) * 13}`).join(" ")
+  return (
+    <svg viewBox="0 0 48 16" className={cn("h-4 w-12 shrink-0", hot ? "text-warn" : "text-muted-foreground/75")} aria-hidden>
+      <polyline fill="none" stroke="currentColor" strokeWidth={1.3} strokeLinejoin="round" points={pts} />
+    </svg>
+  )
+}
+
 const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
   node: Node
   banNode: Node | null
@@ -224,9 +238,9 @@ const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
     <Card
       ref={ref}
       className={cn(
-        "min-w-0 gap-0 overflow-hidden p-0 transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/35 hover:shadow-[var(--shadow-card-hover)]",
-        stressed && "border-warn/45 bg-warn-frost hover:border-warn/80",
-        down && "border-down/45 bg-down-frost hover:border-down/80",
+        "min-w-0 gap-0 overflow-hidden p-0 transition-[border-color,box-shadow] duration-150 hover:border-foreground/25 hover:shadow-[var(--shadow-card-hover)]",
+        stressed && "border-l-[3px] border-l-warn hover:border-l-warn",
+        down && "border-l-[3px] border-l-down hover:border-l-down",
       )}
     >
       <div
@@ -289,17 +303,20 @@ const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
                 />
               </div>
 
-              {/* Tier 2: Secondary network speed and traffic quota tucked cleanly below. */}
+              {/* Tier 2: Secondary network speed, live CPU sparkline, and traffic quota. */}
               <div className="mt-3.5 space-y-1.5 rounded-lg bg-muted/50 px-3 py-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="tnum inline-flex items-center gap-1 font-medium">
-                    <ArrowDown className="size-3 text-muted-foreground" />
-                    {m ? rate(m.net_rx) : "—"}
-                  </span>
-                  <span className="tnum inline-flex items-center gap-1 font-medium">
-                    <ArrowUp className="size-3 text-muted-foreground" />
-                    {m ? rate(m.net_tx) : "—"}
-                  </span>
+                  <div className="tnum flex items-center gap-3 font-medium">
+                    <span className="inline-flex items-center gap-1">
+                      <ArrowDown className="size-3 text-muted-foreground" />
+                      {m ? rate(m.net_rx) : "—"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-muted-foreground">
+                      <ArrowUp className="size-3" />
+                      {m ? rate(m.net_tx) : "—"}
+                    </span>
+                  </div>
+                  {node.online && <NodeSpark id={node.id} hot={!!m && m.cpu >= 95} />}
                 </div>
                 <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
                   <span className="truncate">{tr("流量")}</span>
@@ -371,8 +388,9 @@ export const NodeRow = memo(function NodeRow({ node, onOpen }: { node: Node; onO
   return (
     <div
       className={cn(
-        "group flex flex-col border-b last:border-b-0 transition-colors",
-        down ? "bg-down-frost/70 hover:bg-down-frost" : stressed ? "bg-warn-frost/70 hover:bg-warn-frost" : "hover:bg-muted/35",
+        "group flex flex-col border-b last:border-b-0 transition-colors hover:bg-muted/35",
+        down && "border-l-[3px] border-l-down",
+        stressed && "border-l-[3px] border-l-warn",
       )}
     >
       <div

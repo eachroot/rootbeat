@@ -13,73 +13,73 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: #f7f7f5;
-  --foreground: #18181b;
+  --radius: 0.5rem;
+  --background: #f8f8f7;
+  --foreground: #141417;
   --card: #ffffff;
-  --card-foreground: #18181b;
-  --primary: #18181b;
+  --card-foreground: #141417;
+  --primary: #141417;
   --primary-foreground: #fafafa;
-  --secondary: #efefec;
-  --secondary-foreground: #18181b;
-  --muted: #f1f1ee;
-  --muted-foreground: #636360;
-  --accent: #ecece8;
-  --accent-foreground: #18181b;
-  --destructive: #b91c1c;
-  --border: rgba(24, 24, 27, 0.09);
-  --ring: rgba(24, 24, 27, 0.28);
-  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04);
-  --shadow-card-hover: 0 2px 8px rgba(24, 24, 27, 0.08);
+  --secondary: #f0f0ee;
+  --secondary-foreground: #141417;
+  --muted: #f2f2ef;
+  --muted-foreground: #626268;
+  --accent: #ecece9;
+  --accent-foreground: #141417;
+  --destructive: #c81e1e;
+  --border: rgba(20, 20, 23, 0.09);
+  --ring: rgba(20, 20, 23, 0.28);
+  --shadow-card: 0 1px 2px rgba(20, 20, 23, 0.03);
+  --shadow-card-hover: 0 2px 8px rgba(20, 20, 23, 0.07);
   /* Restrained chart series paired with dash patterns in latency charts. */
-  --chart-1: #18181b;
-  --chart-2: #636360;
-  --chart-3: #3b6ea5;
-  --chart-4: #9a6b32;
-  --chart-5: #52796f;
+  --chart-1: #141417;
+  --chart-2: #626268;
+  --chart-3: #2e6da4;
+  --chart-4: #a16207;
+  --chart-5: #4f796f;
   /* Colour is reserved strictly for status: online, warn, down. */
   --ok: #52525b;
   --warn: #b45309;
-  --warn-tint: 6%;
+  --warn-tint: 4%;
   --online: #15803d;
   --offline: #71717a;
-  --down: #b91c1c;
-  --down-tint: 5%;
+  --down: #c81e1e;
+  --down-tint: 4%;
 }
 
 /* `color-scheme` draws the browser's own controls -- the checkbox,
    scrollbars -- in the dark palette as well. */
 .dark {
   color-scheme: dark;
-  --background: #0b0d10;
-  --foreground: #e6eaf0;
-  --card: #13161b;
-  --card-foreground: #e6eaf0;
-  --primary: #cbd5e1;
-  --primary-foreground: #0b0d10;
-  --secondary: #1e232c;
-  --secondary-foreground: #e6eaf0;
-  --muted: #1b2028;
-  --muted-foreground: #8b95a5;
-  --accent: #222833;
-  --accent-foreground: #e6eaf0;
-  --destructive: #e57373;
-  --border: rgba(226, 232, 240, 0.08);
-  --ring: rgba(203, 213, 225, 0.3);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36);
-  --shadow-card-hover: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
-  --chart-1: #cbd5e1;
-  --chart-2: #8b95a5;
-  --chart-3: #6ea8e5;
-  --chart-4: #e5a95c;
-  --chart-5: #56c2a8;
-  --ok: #7f8ea3;
-  --warn: #e5a95c;
-  --warn-tint: 6%;
+  --background: #09090b;
+  --foreground: #eceef2;
+  --card: #111114;
+  --card-foreground: #eceef2;
+  --primary: #d4d8e0;
+  --primary-foreground: #09090b;
+  --secondary: #1a1b20;
+  --secondary-foreground: #eceef2;
+  --muted: #18191e;
+  --muted-foreground: #8a8f9b;
+  --accent: #202229;
+  --accent-foreground: #eceef2;
+  --destructive: #ef6461;
+  --border: rgba(255, 255, 255, 0.08);
+  --ring: rgba(212, 216, 224, 0.28);
+  --shadow-card: none;
+  --shadow-card-hover: none;
+  --chart-1: #d4d8e0;
+  --chart-2: #8a8f9b;
+  --chart-3: #68a5e8;
+  --chart-4: #e6a853;
+  --chart-5: #52c1a6;
+  --ok: #8a8f9b;
+  --warn: #e6a853;
+  --warn-tint: 0%;
   --online: #34d399;
-  --offline: #6e7887;
-  --down: #e57373;
-  --down-tint: 6%;
+  --offline: #686d78;
+  --down: #ef6461;
+  --down-tint: 0%;
 }
 
 @theme inline {
@@ -127,8 +127,11 @@
   }
 }
 
-/* Tabular figures keep live numbers from shifting as they update. */
-.tnum { font-variant-numeric: tabular-nums; }
+/* Monospace tabular figures give telemetry numbers crisp vertical alignment. */
+.tnum {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
 
 @keyframes rb-fade-up {
   from { opacity: 0; transform: translateY(4px); }

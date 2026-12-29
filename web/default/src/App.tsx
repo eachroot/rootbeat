@@ -1,7 +1,7 @@
 import { tr, useLanguage, hubError } from "@/i18n"
 import { LanguagePicker } from "./components/LanguagePicker"
-import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react"
-import { AlertTriangle, ArrowDown, ArrowUp, LayoutGrid, List, Moon, Sun, Wrench } from "lucide-react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react"
+import { AlertTriangle, ArrowDown, ArrowUp, LayoutGrid, List, Moon, Search, Sun, Wrench, X } from "lucide-react"
 
 import { isStressed, NodeCard, NodeRow } from "@/components/NodeCard"
 import { Summary } from "@/components/Summary"
@@ -296,7 +296,25 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
   onOpen: (id: number) => void
 }) {
   const [issuesOnly, setIssuesOnly] = useState(false)
+  const [query, setQuery] = useState("")
+  const searchRef = useRef<HTMLInputElement>(null)
   const [sortBy, setSortBy] = useState<{ key: SortKey; dir: "desc" | "asc" } | null>(null)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const typing = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+      } else if (!typing && e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    addEventListener("keydown", onKey)
+    return () => removeEventListener("keydown", onKey)
+  }, [])
   const toggleSort = (key: SortKey) => {
     setSortBy((prev) =>
       prev?.key !== key ? { key, dir: "desc" }
@@ -317,7 +335,13 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
   const isIssue = (n: Node) => (!n.online && deployed(n)) || isStressed(n)
   const issueCount = scoped.filter(isIssue).length
   const activeIssuesOnly = issuesOnly && issueCount > 0
-  const filtered = activeIssuesOnly ? scoped.filter(isIssue) : scoped
+  const needle = query.trim().toLowerCase()
+  const byIssue = activeIssuesOnly ? scoped.filter(isIssue) : scoped
+  const filtered = needle
+    ? byIssue.filter((n) =>
+        [n.name, n.country, n.group, n.os, n.arch].some((field) => field?.toLowerCase().includes(needle)),
+      )
+    : byIssue
   const shown =
     view === "list" && sortBy
       ? [...filtered].sort((a, b) => {
@@ -375,13 +399,45 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
             )}
           </div>
           {nodes.length > 0 && (
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="relative flex items-center">
+                <Search className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground" />
+                <input
+                  ref={searchRef}
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setQuery("")
+                      searchRef.current?.blur()
+                    }
+                  }}
+                  placeholder={tr("搜索节点…")}
+                  aria-label={tr("搜索节点…")}
+                  className="h-8 w-36 rounded-full border bg-card/85 pl-8 pr-7 text-xs placeholder:text-muted-foreground focus:w-48 focus:border-ring focus:outline-none sm:w-44 sm:focus:w-52 transition-[width,border-color]"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    aria-label={tr("清除筛选")}
+                    onClick={() => { setQuery(""); searchRef.current?.focus() }}
+                    className="absolute right-2 text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : (
+                  <kbd className="tnum pointer-events-none absolute right-2 hidden rounded border bg-muted/80 px-1 text-[10px] text-muted-foreground sm:inline">
+                    /
+                  </kbd>
+                )}
+              </div>
               {issueCount > 0 && (
                 <Button
                   size="sm"
                   variant={activeIssuesOnly ? "default" : "ghost"}
                   aria-pressed={activeIssuesOnly}
-                  className={`rounded-full ${activeIssuesOnly ? "bg-warn text-white hover:bg-warn/90" : "bg-card/75 text-warn hover:bg-card"}`}
+                  className={`rounded-full ${activeIssuesOnly ? "bg-warn text-white hover:bg-warn/90" : "bg-card/85 text-warn hover:bg-card"}`}
                   onClick={() => setIssuesOnly((v) => !v)}
                 >
                   <AlertTriangle className="size-3.5" />
@@ -389,7 +445,7 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
                   <span className="tnum">{issueCount}</span>
                 </Button>
               )}
-              <div className="inline-flex rounded-full border bg-card/80 p-0.5 shadow-xs">
+              <div className="inline-flex rounded-full border bg-card/85 p-0.5">
                 <button
                   type="button"
                   aria-pressed={view === "cards"}
@@ -415,6 +471,17 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
       )}
       {nodes.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{tr("还没有节点")}</p>
+      ) : shown.length === 0 ? (
+        <div className="py-16 text-center text-sm text-muted-foreground">
+          <p>{tr("没有匹配的节点")}</p>
+          <button
+            type="button"
+            className="mt-2 text-xs text-foreground underline underline-offset-4"
+            onClick={() => { setQuery(""); setIssuesOnly(false) }}
+          >
+            {tr("清除筛选")}
+          </button>
+        </div>
       ) : view === "list" ? (
         <Card key={`${current === null ? "*" : `=${current}`}-list`} className="gap-0 overflow-hidden p-0">
           <div className="hidden grid-cols-[minmax(180px,1.5fr)_auto_88px_88px_88px_minmax(150px,1fr)] items-center gap-3 border-b bg-muted/45 px-4 py-2 text-[11px] font-medium text-muted-foreground md:grid">

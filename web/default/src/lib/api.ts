@@ -155,11 +155,21 @@ export async function api<T>(path: string): Promise<T> {
  * anything, "*" included.
  */
 const KEEP = 60
+const NODE_KEEP = 30
 export const speedHistory = new Map<string | null, { rx: number; tx: number }[]>()
+export const nodeCpuHistory = new Map<number, number[]>()
 
 export function sample(nodes: Node[]) {
   const totals = new Map<string | null, { rx: number; tx: number }>()
+  const seen = new Set<number>()
   for (const n of nodes) {
+    seen.add(n.id)
+    if (n.online && n.metrics) {
+      const cpuSeries = nodeCpuHistory.get(n.id) ?? []
+      cpuSeries.push(n.metrics.cpu)
+      if (cpuSeries.length > NODE_KEEP) cpuSeries.shift()
+      nodeCpuHistory.set(n.id, cpuSeries)
+    }
     for (const key of [null, n.group ?? ""]) {
       const total = totals.get(key) ?? { rx: 0, tx: 0 }
       if (n.online && n.metrics) {
@@ -169,6 +179,7 @@ export function sample(nodes: Node[]) {
       totals.set(key, total)
     }
   }
+  for (const id of nodeCpuHistory.keys()) if (!seen.has(id)) nodeCpuHistory.delete(id)
   for (const key of speedHistory.keys()) if (!totals.has(key)) speedHistory.delete(key)
   for (const [key, total] of totals) {
     const series = speedHistory.get(key) ?? []
@@ -229,7 +240,10 @@ export function useNodes() {
     let gap = false
     const receive = (list: Node[]) => {
       const safe = safeNodes(list)
-      if (gap) speedHistory.clear()
+      if (gap) {
+        speedHistory.clear()
+        nodeCpuHistory.clear()
+      }
       gap = false
       sample(safe)
       setNodes(safe)
