@@ -2,7 +2,7 @@
 
 **English** · [简体中文](NOTICE.zh-CN.md)
 
-The [MIT license](LICENSE) covers the original RootBeat Hub, Agent, web code and documentation. Third-party code keeps its own notices. Both offline archives include the project `LICENSE` and a `licenses/` directory. The dashboard serves the Agent notices at `/rootbeat/v0.3.0/LICENSES.txt`.
+The [MIT license](LICENSE) covers the original RootBeat Hub, Agent, web code and documentation. Third-party code keeps its own notices. Both offline archives include the project `LICENSE` and a `licenses/` directory. The dashboard serves the Agent notices at `/rootbeat/v0.3.1/LICENSES.txt`.
 
 ## Hub networking
 

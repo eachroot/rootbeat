@@ -1,4 +1,4 @@
-# RootBeat Agent 0.3.0
+# RootBeat Agent 0.3.1
 
 [English](USAGE.md) · **简体中文**
 
@@ -33,16 +33,16 @@ else
 fi
 ```
 
-将输出的摘要与已校验的目标 Hub 解压目录内 `SHA256SUMS` 对照。`x86_64` 对应 `web/rootbeat/v0.3.0/rootbeat-agent-linux-amd64`，`aarch64` 对应 `web/rootbeat/v0.3.0/rootbeat-agent-linux-arm64`。两边摘要一致就说明运行的是该安装包提供的程序。
+将输出的摘要与已校验的目标 Hub 解压目录内 `SHA256SUMS` 对照。`x86_64` 对应 `web/rootbeat/v0.3.1/rootbeat-agent-linux-amd64`，`aarch64` 对应 `web/rootbeat/v0.3.1/rootbeat-agent-linux-arm64`。两边摘要一致就说明运行的是该安装包提供的程序。
 
 ## 离线安装
 
 离线安装脚本用于首次安装，遇到已有的服务或安装目录会停止。若目标机不能从面板下载程序，可在 Hub 面板创建独立的私有节点，复制该节点的 token。将压缩包及外部 `SHA256SUMS` 复制到目标机，在可信渠道核对摘要后执行以下命令。
 
 ```bash
-grep '  rootbeat-agent-0.3.0-linux.tar.gz$' SHA256SUMS | sha256sum -c -
-tar xzf rootbeat-agent-0.3.0-linux.tar.gz
-cd rootbeat-agent-0.3.0
+grep '  rootbeat-agent-0.3.1-linux.tar.gz$' SHA256SUMS | sha256sum -c -
+tar xzf rootbeat-agent-0.3.1-linux.tar.gz
+cd rootbeat-agent-0.3.1
 bash install.sh --check
 sudo bash install.sh
 ```
