@@ -22,7 +22,7 @@ for label, machine in [("amd64", 62), ("arm64", 183)]:
     b = (out / name).read_bytes()
     assert b[:6] == b"\x7fELF\x02\x01" and int.from_bytes(b[18:20], "little") == machine
     put(name, b)
-for name in ["install.sh", "rootbeat-agent.service"]:
+for name in ["install.sh", "rootbeat-agent.service", "rootbeat-fail2ban.service", "rootbeat-fail2ban.timer"]:
     put(name, (root / "deploy" / name).read_bytes())
 put("LICENSE", (root / "LICENSE").read_bytes())
 for suffix in (".md", ".zh-CN.md"):

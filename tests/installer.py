@@ -26,6 +26,7 @@ public = root / ".build/panel/public"
 binfile = Path("/opt/rootbeat/rootbeat-agent")
 conf = Path("/etc/rootbeat/agent.env")
 unit = Path("/etc/systemd/system/rootbeat-agent.service")
+ban_units = [unit.with_name("rootbeat-fail2ban." + kind) for kind in ("timer", "service")]
 shim = Path("/opt/shim")
 ca = Path("/etc/ssl/certs/ca-certificates.crt")
 hubfile = root / "hub/dist/rootbeat-hub-linux-amd64"
@@ -199,6 +200,13 @@ def exercise():
             assert b"RootBeat Agent" in res.stdout or b"not installed" in res.stdout
 
     def online(arch, label):
+        jail = Path("/run/rootbeat-fail2ban")
+        jail.mkdir(exist_ok=True)
+        state, ok = jail / "bans", jail / "ok"
+        state.write_text("192.0.2.22 \t2025-01-01 11:22:33 + -1 = 9999-01-01 12:00:00\n"
+                         "2001:db8::4 \t2025-01-02 11:22:33 + -1 = 9999-01-01 12:00:00\n")
+        state.chmod(0o640)
+        ok.touch()
         settings = dict(
             line.split("=", 1) for line in conf.read_text().splitlines() if line
         )
@@ -218,6 +226,28 @@ def exercise():
                     if n["interval"] is None:
                         continue
                     assert n["interval"] == 2
+                    path = f"nodes/{n['id']}/ssh-bans"
+                    assert n["ssh_bans"]["total"] == 2
+                    assert api(path)["rows"][0][0] == "2001:db8:*"
+                    assert api(path + "/full")["rows"] == [
+                        ["2001:db8::4", 1735816953], ["192.0.2.22", 1735730553],
+                    ]
+                    if arch == "amd64":
+                        # Unchanged snapshots do not retransmit. Older clients
+                        # can omit timestamps. A failed reader eventually hides.
+                        rev = n["ssh_bans"]["rev"]
+                        time.sleep(16)
+                        assert api(path)["rev"] == rev
+                        state.write_text("192.0.2.23 2001:db8::3\n")
+                        time.sleep(16)
+                        assert api(path)["unknown"] == 2
+                        state.write_text("\n")
+                        time.sleep(16)
+                        assert api(path)["total"] == 0
+                        os.utime(ok, (1, 1))
+                        time.sleep(16)
+                        current = next(x for x in api("nodes")["nodes"] if x["id"] == n["id"])
+                        assert current["online"] and not current.get("ssh_bans")
                     return
             raise RuntimeError("installed client did not report: " + arch)
         finally:
@@ -257,6 +287,8 @@ def exercise():
             == (root / "dist" / ("rootbeat-agent-linux-" + arch)).read_bytes()
         )
         assert unit.read_bytes() == (root / "deploy/rootbeat-agent.service").read_bytes()
+        for helper in ban_units:
+            assert helper.read_bytes() == (root / "deploy" / helper.name).read_bytes()
         assert conf.stat().st_mode & 0o777 == 0o600
         assert "ROOTBEAT_IFACE=eth0,-eth1\n" in conf.read_text()
         online(arch, "single" if arch == "amd64" else "batch")
@@ -280,7 +312,7 @@ def exercise():
             and "ROOTBEAT_INTERVAL=2" in conf.read_text()
         )
         install(arch, "--uninstall")
-        assert not any(x.exists() for x in [conf, unit, binfile, Path("/run/active")])
+        assert not any(x.exists() for x in [conf, unit, binfile, *ban_units, Path("/run/active")])
         print(
             "PASS",
             arch,
@@ -329,6 +361,8 @@ def hosted_test():
             "tests/integration.py",
             "tests/bench.py",
             "deploy/rootbeat-agent.service",
+            "deploy/rootbeat-fail2ban.service",
+            "deploy/rootbeat-fail2ban.timer",
             "dist/rootbeat-agent-linux-amd64",
             "dist/rootbeat-agent-linux-arm64",
             "hub/dist/rootbeat-hub-linux-amd64",

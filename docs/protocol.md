@@ -36,6 +36,7 @@ Each application message is a UTF-8 JSON object sent as text. The limit is 32 Ki
 | Agent → Hub | `identify` | First Agent message and again when machine details change |
 | Agent → Hub | `sample` | Once per interval, including a baseline on the first sample |
 | Agent → Hub | `probe` | After identification, for an assigned TCP check |
+| Agent → Hub | `ssh_bans` | Only after capability negotiation and identification, on change or reconnect |
 
 ### Machine identity
 
@@ -86,6 +87,22 @@ Task IDs are unique positive integers. Targets contain a hostname or IP address 
 ```
 
 `latency_ms` is an integer. A failed check uses -1. Valid results range from 0 to 600000 milliseconds. The Hub records only valid results for tasks assigned to that node. Results do not advance the sample sequence.
+
+### Optional SSH bans
+
+A Hub that accepts per-node snapshots includes `"ssh_bans":1` at the top level of `probes`. An Agent must omit this extension on older and legacy connections. The Agent reads the SSH jail locally. [Fail2Ban's time format](https://github.com/fail2ban/fail2ban/blob/1.0.2/fail2ban/server/banmanager.py#L101-L119) is converted to Unix seconds, with zero for unavailable times.
+
+```json
+{"type":"ssh_bans","data":{"page":0,"last":true,"rows":[["192.0.2.7",1712345678],["2001:db8::7",0]]}}
+```
+
+Pages start at zero. Each non-final page contains 256 IP and time pairs. The last contains 1–256 pairs or an empty array on page zero for an active jail with no bans. The Hub accepts at most 32 pages per snapshot, publishes only after the last page and binds the data to the current connection. These frames do not advance the sample sequence. If the jail becomes unavailable, send the following once.
+
+```json
+{"type":"ssh_bans","data":{"off":true}}
+```
+
+The browser stream carries only `ssh_bans.total` and an opaque `ssh_bans.rev` when available. Clients must hide the control when the field is missing or null. The Hub masks the preview and requires an administrator session to retrieve full addresses.
 
 ## Keepalive, upgrades and validation
 

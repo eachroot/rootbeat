@@ -13,7 +13,15 @@ The Hub hosts the dashboard and stores the data. Install only the Agent on each 
 3. Run the command in a root shell on the monitored machine. The installer recognizes x86_64, amd64, aarch64 and arm64, downloads the matching binary, checks its SHA-256 digest and enables `rootbeat-agent.service`.
 4. Check the node is online. Reopen the installation dialog to see its version. For multiple hosts, use **Bulk enrollment** and close the registration window when finished.
 
-The installer manages only `rootbeat-agent.service`. Stop any process that still uses the same node credential before reusing a node. The node deletion dialog shows the uninstall command. Deleting a node and uninstalling the local service are separate operations.
+The installer manages `rootbeat-agent.service` and its optional Fail2Ban reader and timer. Stop any process that still uses the same node credential before reusing a node. The node deletion dialog shows the uninstall command. Deleting a node and uninstalling the local service are separate operations.
+
+## Automatic SSH ban detection
+
+Both installers include a systemd timer. The Agent stays unprivileged. When `/usr/bin/fail2ban-client` and `/run/fail2ban/fail2ban.sock` are present, a short-lived root service reads the existing `sshd` jail with `get sshd banip --with-time`. It never installs Fail2Ban, changes rules or grants the Agent socket access. The Agent reads a root-owned, group-readable snapshot in `/run/rootbeat-fail2ban/` and sends changes over its existing v1 connection. The Hub receives complete IPs, so only connect to a trusted Hub.
+
+The timer checks every minute. For empty or permanent-only lists it can skip the client for up to five minutes while the standard database and socket are unchanged. The reader never queries the database. The Agent checks freshness every 15 seconds. Failed reads, snapshots older than 135 seconds, unsupported output and lists over 8,192 entries or 1 MiB hide the link. An active, empty jail shows zero. Older clients may omit ban times. Only standard paths and the `sshd` jail are supported.
+
+To opt out, run `sudo touch /etc/rootbeat/disable-fail2ban` and restart the Agent. To resume, remove that marker and restart the Agent. Inspect the timer with `systemctl status rootbeat-fail2ban.timer`.
 
 ## Update an installed Agent
 

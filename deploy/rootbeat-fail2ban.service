@@ -1,0 +1,48 @@
+[Unit]
+Description=Read the Fail2Ban SSH jail for RootBeat
+Requisite=rootbeat-agent.service
+After=rootbeat-agent.service
+PartOf=rootbeat-agent.service
+ConditionPathExists=!/etc/rootbeat/disable-fail2ban
+ConditionPathExists=/run/fail2ban/fail2ban.sock
+ConditionFileIsExecutable=/usr/bin/fail2ban-client
+
+[Service]
+Type=oneshot
+User=root
+Group=rootbeat
+RuntimeDirectory=rootbeat-fail2ban
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+WorkingDirectory=/run/rootbeat-fail2ban
+UMask=0027
+# Permanent bans cannot expire by themselves. The DB is only a change hint.
+# Recheck the jail at least every five minutes, even if the hint is wrong.
+ExecStart=:/bin/sh -ec 'db=/var/lib/fail2ban/fail2ban.sqlite3; sock=/run/fail2ban/fail2ban.sock; \
+    if [ -f ok ] && [ -f bans ] && [ -f stable ] && [ -f "$db" ] && \
+       [ stable -nt "$db" ] && [ ! "$db-wal" -nt stable ] && [ ! "$sock" -nt stable ] && \
+       [ -n "$(find stable -mmin -5 -print)" ]; then touch ok; exit 0; fi; \
+    rm -f pending stable; touch started; \
+    if /usr/bin/fail2ban-client -s "$sock" get sshd banip --with-time >pending; then \
+        if cmp -s pending bans; then rm pending; else mv -f pending bans; fi; \
+        if ! grep -v " + -1 = " bans | grep -q "[^[:space:]]"; then mv started stable; fi; \
+        touch ok; \
+    else rm -f ok pending bans started; fi'
+TimeoutStartSec=10
+LimitFSIZE=1M
+LimitCORE=0
+MemoryMax=64M
+TasksMax=8
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictNamespaces=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+StandardOutput=null
+StandardError=null

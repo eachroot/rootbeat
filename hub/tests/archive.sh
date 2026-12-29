@@ -28,10 +28,8 @@ for guide in USAGE.md USAGE.zh-CN.md; do
   grep -Fq "rootbeat-agent-$version-linux.tar.gz" "$pkg/$guide"
   grep -Fq "web/rootbeat/v$version/" "$pkg/$guide"
 done
-for name in auth.inc locations.inc nocache.inc card.js card.css; do
-  cmp "hub/ui/rootbeat-ssh/$name" "$pkg/nginx/rootbeat-ui/$name"
-done
-test "$(find "$pkg/nginx" -type f | wc -l)" -eq 6
+test "$(find "$pkg/nginx" -type f | wc -l)" -eq 1
+grep -Fq 'rootbeat-fail2ban.timer' "$pkg/web/rootbeat/install.sh"
 python3 -I - "$pkg" "$dir" <<'PY'
 from pathlib import Path
 import sys, secrets, subprocess, socket, time, http.client

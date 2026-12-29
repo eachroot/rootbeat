@@ -50,14 +50,10 @@ The package contains `nginx/rootbeat.example.conf`, built from the [Nginx exampl
 - Check that uptime increases and both live and minute data appear. Public display requires enabling the public status page and making the node public.
 - When changing domains, update the proxy, `--site`, the generated installer and `ROOTBEAT_SERVER` on existing Agents.
 
-## Optional SSH blocklist
+## SSH bans by node
 
-The Emerald extension is disabled by default. It displays two snapshots supplied by the operator. It cannot block or unblock addresses. The snapshot exporter and its data stay under operator control.
+Upgrade the Hub and bundled web assets first, then [upgrade the Agents](../USAGE.md). A containerized Hub needs no host Fail2Ban mount. Older Agents and machines without the `sshd` jail show no link. If you used the old Nginx extension, remove the `rootbeat-ui/locations.inc` include and page injection at cutover to avoid duplicate cards. Retire the old exporter after verifying the new view.
 
-1. Select Emerald in the dashboard. Copy `nginx/rootbeat-ui` from the archive to `/etc/nginx/conf.d/rootbeat-ui`. Nginx needs the `http_auth_request` and `http_sub` modules.
-2. Store `preview.json` and `full.json` outside the web root in `/var/lib/rootbeat-agent/ssh-state/`. Limit read access to the exporter and Nginx workers. Replace snapshots atomically, ideally every 20 seconds.
-3. Include `ok` (boolean), `asOf` (Unix seconds), `total` (current blocks), `recent` (still blocked and added in the last 24 hours) and `rows`. Sort rows newest first. Each row contains an address and Unix block time, using `null` for unknown times.
-4. **Redact before writing the preview.** Include only the latest four rows and keep only the first two IPv4 octets or IPv6 groups visible. Mask the rest with asterisks. Keep full addresses exclusively in `full.json`. The page rejects snapshots older than 100 seconds.
-5. Uncomment `locations.inc` in the Nginx example, check the configuration and reload. Visitors see the preview only on an enabled public page. Signed-in administrators can open, filter and page through the complete list on the home page.
-
-Every request for `/api/ssh-bans/full` checks authorization through the administrator endpoint `/api/ping-tasks`. Confirm that anonymous and logged-out clients receive 401 or 403. Disable CDN caching for both endpoints and keep the snapshot directory private. `/api/me` also returns 200 for anonymous visitors, so its status cannot establish authentication.
+- Both themes show a count per node. Click to see up to four recent masked addresses. Visitors need both a public status page and a public node. Signed-in administrators can explicitly reveal, search and page through full IPs in the node list.
+- The authenticated Agent connection determines ownership. The Hub holds raw IPs in connection-scoped memory tables and drops them on disconnect or replacement. They stay out of metric history and database backups. Closing the dialog discards its details.
+- `GET /api/nodes/{id}/ssh-bans` always masks addresses. `GET /api/nodes/{id}/ssh-bans/full` checks the admin session on every request. Honor `Cache-Control: no-store` at proxies and CDNs. Keep runtime files outside the web root.

@@ -1,0 +1,59 @@
+#![dialect(Rust)]
+use crate::{io::*, sql, web};
+
+// Allocate only on the first enabled node. SQLite temp storage is in memory.
+// The FK removes both complete and partial lists on disconnect or replacement.
+fn stage(node: &str, b: &str) -> bool {
+    if val("SELECT json_type(?1,'$.off')", &[b]) == "true" {
+        return query("DELETE FROM jail WHERE id=?1", &[node]).is_some()
+            && query("UPDATE live SET bans=NULL WHERE id=?1", &[node]).is_some();
+    }
+    if val(sql::BAN_PAGE, &[node, b]) != "1" {
+        return false;
+    }
+    if field(b, "last") != "1" {
+        return true;
+    }
+    query("DELETE FROM jail WHERE id=?1 AND published=1", &[node]).is_some()
+        && query("UPDATE jail SET published=1 WHERE id=?1", &[node]).is_some()
+        && query(
+            "UPDATE live SET bans=json_object('total',(SELECT sum(json_array_length(rows)) FROM jail WHERE id=?1),
+              'rev',connection||'-'||?2) WHERE id=?1",
+            &[node, &ms().to_string()],
+        ).is_some()
+}
+
+pub fn receive(node: &str, b: &str) -> bool {
+    if !script("CREATE TEMP TABLE IF NOT EXISTS jail (
+        id INTEGER REFERENCES live(id) ON DELETE CASCADE, published INTEGER,
+        page INTEGER, rows TEXT, PRIMARY KEY(id,published,page)) WITHOUT ROWID;
+        SAVEPOINT ban_update;") {
+        return false;
+    }
+    if stage(node, b) && script("RELEASE ban_update") {
+        return true;
+    }
+    let _ = script("ROLLBACK TO ban_update; RELEASE ban_update");
+    false
+}
+
+pub fn show(node: &str, admin: bool, addresses: bool) {
+    if node.parse::<u64>().is_err() {
+        return error(400, "invalid id");
+    }
+    if !admin && (addresses || !web::public_page()) {
+        return error(401, "login required");
+    }
+    if val(
+        "SELECT 1 FROM live l JOIN node n ON n.id=l.id WHERE l.id=?1 AND l.bans IS NOT NULL
+         AND (n.public=1 OR ?2='1')",
+        &[node, if admin { "1" } else { "0" }],
+    ) != "1" {
+        return error(404, "not available");
+    }
+    let data = val(sql::BAN_LIST, &[node, if addresses { "1" } else { "0" }]);
+    if data.is_empty() {
+        return error(404, "not available");
+    }
+    json(&data);
+}

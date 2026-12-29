@@ -51,8 +51,81 @@ def connect(port, token):
     assert response.startswith(b"HTTP/1.1 101 ")
     op, n = read(2)
     assert op == 129 and n < 126
-    assert json.loads(read(n)) == {"type": "probes", "data": []}
+    assert json.loads(read(n)) == {"type": "probes", "ssh_bans": 1, "data": []}
     return sock
+
+
+def check_bans(call, port, node, token, identify):
+    def page(rows, index=0, last=True):
+        return {"type": "ssh_bans", "data": {"page": index, "last": last, "rows": rows}}
+
+    def sync(s):
+        s.sendall(masked(0x89, b"seen"))
+        assert s.recv(6, socket.MSG_WAITALL) == b"\x8a\x04seen"
+
+    path = f"/api/nodes/{node}/ssh-bans"
+    for bad in [
+        [page([])],
+        [identify, page([["<script>", 0]])],
+        [identify, page([["192.0.2.10\x00x", 0]])],
+        [identify, page([["192.0.2.11", "0"]])],
+        [identify, page([["192.0.2.11", 0, "extra"]])],
+        [identify, page([], 1)],
+    ]:
+        with connect(port, token) as s:
+            for message in bad:
+                send(s, message)
+            assert not s.recv(1), "malformed jail accepted"
+
+    other = call("/api/nodes", "POST", {"name": "empty-jail", "public": True})["id"]
+    second = f"/api/nodes/{other}/ssh-bans"
+    other_token = call(f"/api/nodes/{other}/token")["token"]
+    with connect(port, token) as s, connect(port, other_token) as t:
+        for sock in (s, t):
+            send(sock, identify)
+        send(t, page([]))
+        sync(t)
+        assert call(second, admin=False)["total"] == 0
+        call(path, code=404)
+        now = int(time.time())
+        rows = [["192.0.2.31", now], ["2001:db8::42", now - 5], ["::ffff:198.51.100.2", 0]]
+        send(s, page(rows))
+        sync(s)
+        call(path, code=404, admin=False)
+        call(path + "/full", code=401, admin=False)
+        complete = call(path + "/full")
+        assert complete["rows"] == rows, (complete, rows)
+        call(f"/api/nodes/{node}", "PUT", {"public": True})
+        preview = call(path, admin=False)
+        assert [row[0] for row in preview["rows"]] == ["192.0.*.*", "2001:db8:*", "198.51.*.*"]
+        assert preview["recent"] == 2 and preview["unknown"] == 1
+        call(path + "/full", code=401, admin=False)
+        call("/api/settings", "PUT", {"public_page": "off"})
+        call(path, code=401, admin=False)
+        assert call(path + "/full") == complete
+        call("/api/settings", "PUT", {"public_page": "on"})
+        for admin in (True, False):
+            data = call("/api/nodes", admin=admin)
+            assert all(ip not in json.dumps(data) for ip, _ in rows)
+            assert next(n for n in data["nodes"] if n["id"] == node)["ssh_bans"]["total"] == 3
+        assert b"192.0.2.31" not in call("/api/db/backup", raw=True)
+        send(s, page([[f"203.0.113.{i}", 1] for i in range(256)], last=False))
+        sync(s)
+        assert call(path, admin=False) == preview
+        send(s, page(rows, 1))
+        sync(s)
+        assert len(call(path + "/full")["rows"]) == 259
+        assert len(call(path, admin=False)["rows"]) == 4
+        assert call(second)["total"] == 0
+        send(t, {"type": "ssh_bans", "data": {"off": True}})
+        sync(t)
+        call(second, code=404)
+    with connect(port, token) as s:
+        send(s, identify)
+        sync(s)
+        call(path, code=404)
+    call(f"/api/nodes/{other}", "DELETE")
+    print("PASS per-node SSH jail privacy, atomic pages, zero, off and reconnect")
 
 
 def check_protocol(call, port):
@@ -120,5 +193,6 @@ def check_protocol(call, port):
         send(s, identify)
         send(s, sample)
         assert not s.recv(1), "stale base reused after reconnect"
+    check_bans(call, port, node, token, identify)
     call(f"/api/nodes/{node}", "DELETE")
     print("PASS v1 authentication, ordering, compact metrics, base changes and reset")

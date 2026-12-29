@@ -1,4 +1,5 @@
 import { tr, useLanguage } from "@/i18n"
+import { banLabel, dismissBans, showBans } from "../../../shared/bans.ts"
 import { memo, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { ArrowDownAZ, Copy, Download, Layers, Pencil, Plus, Server, Trash2 } from "lucide-react"
 import { toast } from "sonner"
@@ -103,6 +104,8 @@ type RowProps = {
   countryPin: boolean
   group: string
   addresses: NonNullable<Node["addresses"]>
+  banCount?: number
+  banRev?: string
   online: boolean
   isPublic: boolean
   /** How long an offline node has been silent, or "" where nothing is shown. */
@@ -127,7 +130,8 @@ type RowProps = {
 // run, so a row left as it was holds no stale ones.
 const NodeRow = memo(
   function NodeRow(p: RowProps) {
-    useLanguage()
+    const lang = useLanguage()
+    useEffect(() => () => { if (p.banRev) dismissBans(p.id) }, [p.id, p.name, p.banRev])
     return (
       <TableRow data-id={p.id} data-dragging={p.dragged} className={p.rowClass}>
         {/* Wraps: under the cell's default nowrap, one long name would
@@ -162,6 +166,10 @@ const NodeRow = memo(
                 )}
               </div>
               {p.group && <div className="text-xs text-balance text-muted-foreground">{p.group}</div>}
+              {p.banRev && <button type="button" className="rb-ban-link" aria-haspopup="dialog"
+                onClick={() => showBans(p.id, p.name, p.banRev!, true)}>
+                {banLabel(p.banCount ?? 0, lang.locale)}
+              </button>}
             </div>
           </div>
         </TableCell>
@@ -453,6 +461,8 @@ export function Nodes({ nodes, refresh, site, refusal }: { nodes: Node[]; refres
                   countryPin={!!n.country_pin}
                   group={n.group ?? ""}
                   addresses={n.addresses ?? []}
+                  banCount={n.ssh_bans?.total}
+                  banRev={n.ssh_bans?.rev}
                   online={n.online}
                   isPublic={n.public}
                   silentFor={!n.online && n.last_seen_ago !== null && n.last_seen_ago >= 60 ? uptime(n.last_seen_ago) : ""}

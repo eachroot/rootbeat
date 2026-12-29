@@ -10,7 +10,7 @@ CREATE TEMP TABLE live (
   boot_id TEXT, iface TEXT, mem_total INTEGER, swap_total INTEGER, disk_total INTEGER,
   uptime INTEGER, cpu REAL, load TEXT, mem_used INTEGER, swap_used INTEGER, disk_used INTEGER,
   net_rx_total INTEGER, net_tx_total INTEGER, net_rx INTEGER, net_tx INTEGER,
-  tcp INTEGER, udp INTEGER, procs INTEGER
+  tcp INTEGER, udp INTEGER, procs INTEGER, bans TEXT
 );
 CREATE TEMP TABLE tally AS SELECT * FROM main.traffic;
 CREATE UNIQUE INDEX temp.by_node ON tally(node_id);

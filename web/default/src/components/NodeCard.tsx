@@ -8,6 +8,7 @@ import {
 
 import { Badge } from "@/components/ui/badge"
 import { Card } from "@/components/ui/card"
+import { BanLink } from "./BanLink"
 import { Meter } from "@/components/Meter"
 import type { Node } from "@/lib/api"
 import { baseOf, bytes, daysUntil, deployed, FOREVER, osName, pair, percent, rate, sinceSeen, uptime } from "@/lib/format"
@@ -57,6 +58,12 @@ function monthUsage(node: Node): number {
   }
 }
 
+export function isStressed(node: Node): boolean {
+  const m = node.metrics
+  if (!node.online || !m) return false
+  return m.cpu >= 95 || percent(m.mem_used, m.mem_total) >= 95 || percent(m.disk_used, m.disk_total) >= 90
+}
+
 /**
  * The dot plus how long the machine has been up, or once it is gone, how long it
  * has been absent -- the first question asked of an offline node. Both are
@@ -64,6 +71,7 @@ function monthUsage(node: Node): number {
  */
 export function Status({ node }: { node: Node }) {
   const down = sinceSeen(node)
+  const stressed = isStressed(node)
   const label = node.online
     ? tr("在线 {0}", node.metrics ? uptime(node.metrics.uptime) : "")
     : deployed(node)
@@ -73,12 +81,27 @@ export function Status({ node }: { node: Node }) {
     // Muted once it stops reporting: the figures on the page are genuine, merely
     // no longer current.
     <Badge
-      className={cn("tnum shrink-0 gap-1.5 font-normal", !node.online && "text-muted-foreground")}
+      className={cn(
+        "tnum shrink-0 gap-1.5 border-transparent font-medium",
+        node.online
+          ? stressed
+            ? "bg-warn/12 text-warn"
+            : "bg-online/10 text-online"
+          : deployed(node)
+            ? "bg-down/10 text-down"
+            : "bg-muted text-muted-foreground",
+      )}
     >
       <span
         className={cn(
           "size-1.5 rounded-full",
-          node.online ? "bg-online" : deployed(node) ? "bg-offline" : "bg-muted-foreground/40",
+          node.online
+            ? stressed
+              ? "bg-warn"
+              : "rb-live-dot bg-online"
+            : deployed(node)
+              ? "bg-down"
+              : "bg-muted-foreground/50",
         )}
       />
       {label.trim()}
@@ -165,6 +188,7 @@ function Expiry({ node }: { node: Node }) {
 export function NodeCard({ node, onOpen }: { node: Node; onOpen: (id: number) => void }) {
   const ref = useRef<HTMLDivElement>(null)
   const [near, setNear] = useState(true)
+  const hasBans = node.online && !!node.ssh_bans
   useEffect(() => {
     const el = ref.current
     if (!el) return
@@ -176,14 +200,15 @@ export function NodeCard({ node, onOpen }: { node: Node; onOpen: (id: number) =>
     )
     watch.observe(el)
     return () => watch.disconnect()
-  }, [])
+  }, [hasBans])
   const [shown, setShown] = useState(node)
   if (near && shown !== node) setShown(node)
-  return <LiveCard ref={ref} node={shown} onOpen={onOpen} />
+  return <LiveCard ref={ref} node={shown} banNode={hasBans ? node : null} onOpen={onOpen} />
 }
 
-const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
+const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
   node: Node
+  banNode: Node | null
   onOpen: (id: number) => void
   ref: Ref<HTMLDivElement>
 }) {
@@ -192,123 +217,224 @@ const LiveCard = memo(function LiveCard({ node, onOpen, ref }: {
   // A machine that reported and then stopped. One never connected has its own
   // short card below and is not an outage.
   const down = !node.online && deployed(node)
+  const stressed = isStressed(node)
+  const isDeployed = deployed(node)
 
   return (
     <Card
       ref={ref}
-      onClick={() => onOpen(node.id)}
-      // min-w-0: a grid item sizes to its content unless told otherwise, and the
-      // OS line below does not wrap, so on a phone the card would grow past its
-      // column and scroll the page sideways. The truncate inside only takes effect
-      // once the card is allowed to be narrower.
       className={cn(
-        "min-w-0 cursor-pointer gap-0 p-4 transition-colors hover:border-ring",
+        "min-w-0 gap-0 overflow-hidden p-0 transition-[border-color,box-shadow,background-color] duration-150 hover:border-primary/35 hover:shadow-[var(--shadow-card-hover)]",
+        stressed && "border-warn/45 bg-warn-frost hover:border-warn/80",
         down && "border-down/45 bg-down-frost hover:border-down/80",
       )}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(node.id))}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Country node={node} />
-            <h3 className="truncate font-medium" title={node.name}>{node.name}</h3>
+      <div
+        onClick={() => onOpen(node.id)}
+        className="cursor-pointer p-4"
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(node.id))}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <Country node={node} />
+              <h3 className="truncate font-semibold tracking-[-0.01em]" title={node.name}>{node.name}</h3>
+            </div>
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              {node.os && <OsIcon os={node.os} />}
+              <span className="truncate">
+                {node.os
+                  ? [node.virt !== "none" && node.virt, node.arch].filter(Boolean).join(" · ")
+                  : tr("等待首次上报")}
+              </span>
+            </p>
           </div>
-          <p className="mt-1 flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+          {/* State right, identity left. */}
+          <div className="shrink-0">
+            <Status node={node} />
+          </div>
+        </div>
+
+        {/* One layout for both states: a disconnected node still knows its
+            cores, memory, disk size and traffic totals, so its card keeps the
+            rows and height of its neighbours. */}
+        {isDeployed ? (
+          <div className="relative">
+            {/* Offline, the figures are blurred and faded under the word: the
+                list answers "is it up" at a glance, and the detail page has the
+                totals in full. A filter on this block rather than a backdrop
+                over the card leaves the name row and its stacking untouched. */}
+            <div className={cn(down && "opacity-40 blur-[3px]")}>
+              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
+                {/* The core count belongs beside the word CPU: it is what the
+                    percentage and the load averages are both measured against. */}
+                <Meter
+                  label={tr("CPU {0} 核", node.cpu_cores)}
+                  pct={m ? m.cpu : null}
+                  warnAt={95}
+                  foot={m ? m.load.map((n) => n.toFixed(2)).join(" ") : "—"}
+                />
+                <Meter
+                  label={tr("内存")}
+                  pct={m ? percent(m.mem_used, m.mem_total) : null}
+                  warnAt={95}
+                  foot={m ? pair(m.mem_used, m.mem_total) : bytes(node.mem_total)}
+                />
+                <Meter
+                  label={tr("硬盘")}
+                  pct={m ? percent(m.disk_used, m.disk_total) : null}
+                  warnAt={90}
+                  foot={m ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
+                />
+                <Meter
+                  label={tr("流量")}
+                  pct={node.traffic_limit > 0 ? percent(monthUsage(node), node.traffic_limit) : null}
+                  empty={FOREVER}
+                  foot={trafficFoot(node)}
+                />
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-muted/55 px-3 py-2.5 text-xs">
+                <span className="tnum inline-flex items-center gap-1.5 font-medium">
+                  <ArrowDown className="size-3 text-primary" />
+                  {m ? rate(m.net_rx) : "—"}
+                </span>
+                <span className="tnum inline-flex items-center gap-1.5 font-medium">
+                  <ArrowUp className="size-3 text-chart-2" />
+                  {m ? rate(m.net_tx) : "—"}
+                </span>
+                <span className="tnum inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <ArrowDown className="size-3 opacity-70" />
+                  {bytes(node.total_rx, undefined, baseOf(node))}
+                </span>
+                <span className="tnum inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <ArrowUp className="size-3 opacity-70" />
+                  {bytes(node.total_tx, undefined, baseOf(node))}
+                </span>
+              </div>
+            </div>
+            {down && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-0 grid place-items-center"
+              >
+                {/* Backed in the card's own colour: a near-full traffic bar
+                    blurred under the word would otherwise cut it to 2.7:1 on the dark theme.
+                    Solid under the word and fading out from there, so no edge
+                    cuts the blurred figures along a straight line. */}
+                <div className="flex flex-col items-center gap-1.5 bg-[radial-gradient(closest-side,var(--color-down-frost)_60%,transparent)] px-10 py-8 text-down">
+                  <ServerOff className="size-5" strokeWidth={1.75} />
+                  <span className="text-sm font-medium tracking-wide">{tr("离线")}</span>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : (
+          /* Never connected: nothing to plot, so the card stays short rather than
+             padding out to match its neighbours. */
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {tr("还没有接入。在后台生成安装命令并执行一次。")}
+          </p>
+        )}
+      </div>
+
+      {/* Fixed-height footer keeps cards aligned whether or not SSH bans are enabled,
+          and keeps BanLink an independent keyboard target outside the card button. */}
+      {isDeployed && (
+        <div className="flex min-h-9 items-center justify-between gap-2 border-t bg-muted/25 px-4 py-1">
+          <Expiry node={node} />
+          {banNode && <BanLink node={banNode} />}
+        </div>
+      )}
+    </Card>
+  )
+})
+
+function MiniBar({ pct, warnAt }: { pct: number | null; warnAt?: number }) {
+  const filled = pct === null ? 0 : Math.min(100, Math.max(0, pct))
+  const hot = pct !== null && warnAt !== undefined && pct >= warnAt
+  return (
+    <div className="flex items-center justify-end gap-2">
+      <div className="hidden h-1.5 w-12 overflow-hidden rounded-full bg-muted sm:block">
+        <div
+          className={cn("h-full rounded-full transition-[transform,visibility] duration-500", hot ? "bg-warn" : "bg-primary", filled === 0 && "invisible")}
+          style={{ transform: `translateX(${filled - 100}%)` }}
+        />
+      </div>
+      <span className={cn("tnum w-10 text-right text-xs font-medium", hot ? "text-warn" : "text-foreground")}>
+        {pct === null ? "—" : `${pct < 10 ? pct.toFixed(1) : pct.toFixed(0)}%`}
+      </span>
+    </div>
+  )
+}
+
+/** Compact single-row view for scanning larger fleets at a glance. */
+export const NodeRow = memo(function NodeRow({ node, onOpen }: { node: Node; onOpen: (id: number) => void }) {
+  useLanguage()
+  const m = node.metrics
+  const down = !node.online && deployed(node)
+  const stressed = isStressed(node)
+  return (
+    <div
+      className={cn(
+        "group flex flex-col border-b last:border-b-0 transition-colors",
+        down ? "bg-down-frost/70 hover:bg-down-frost" : stressed ? "bg-warn-frost/70 hover:bg-warn-frost" : "hover:bg-muted/35",
+      )}
+    >
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpen(node.id)}
+        onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen(node.id))}
+        className="grid cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 md:grid-cols-[minmax(180px,1.5fr)_auto_88px_88px_88px_minmax(150px,1fr)]"
+      >
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <Country node={node} />
+            <span className="truncate text-sm font-semibold tracking-[-0.01em]" title={node.name}>{node.name}</span>
+          </div>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
             {node.os && <OsIcon os={node.os} />}
             <span className="truncate">
               {node.os
-                ? [node.virt !== "none" && node.virt, node.arch].filter(Boolean).join(" · ")
+                ? [node.virt !== "none" && node.virt, node.arch, node.cpu_cores ? `${node.cpu_cores}C` : ""].filter(Boolean).join(" · ")
                 : tr("等待首次上报")}
             </span>
-          </p>
+          </div>
         </div>
-        {/* State right, identity left, one line each. */}
-        <div className="flex shrink-0 flex-col items-end gap-1">
+
+        <div className="flex items-center justify-end gap-2">
+          {node.online && node.ssh_bans && (
+            <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+              <BanLink node={node} />
+            </span>
+          )}
           <Status node={node} />
-          <Expiry node={node} />
+        </div>
+
+        <div className="hidden md:block">
+          <MiniBar pct={m && node.online ? m.cpu : null} warnAt={95} />
+        </div>
+        <div className="hidden md:block">
+          <MiniBar pct={m && node.online ? percent(m.mem_used, m.mem_total) : null} warnAt={95} />
+        </div>
+        <div className="hidden md:block">
+          <MiniBar pct={m && node.online ? percent(m.disk_used, m.disk_total) : null} warnAt={90} />
+        </div>
+
+        <div className="tnum hidden items-center justify-end gap-3 text-xs md:flex">
+          <span className="inline-flex items-center gap-1">
+            <ArrowDown className="size-3 text-primary" />
+            {m && node.online ? rate(m.net_rx) : "—"}
+          </span>
+          <span className="inline-flex items-center gap-1 text-muted-foreground">
+            <ArrowUp className="size-3 text-chart-2" />
+            {m && node.online ? rate(m.net_tx) : "—"}
+          </span>
         </div>
       </div>
-
-      {/* One layout for both states: a disconnected node still knows its
-          cores, memory, disk size and traffic totals, so its card keeps the
-          rows and height of its neighbours. */}
-      {deployed(node) ? (
-        <div className="relative">
-          {/* Offline, the figures are blurred and faded under the word: the
-              list answers "is it up" at a glance, and the detail page has the
-              totals in full. A filter on this block rather than a backdrop
-              over the card leaves the name row and its stacking untouched. */}
-          <div className={cn(down && "opacity-40 blur-[3px]")}>
-            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-4">
-              {/* The core count belongs beside the word CPU: it is what the
-                  percentage and the load averages are both measured against. */}
-              <Meter
-                label={tr("CPU {0} 核", node.cpu_cores)}
-                pct={m ? m.cpu : null}
-                foot={m ? m.load.map((n) => n.toFixed(2)).join(" ") : "—"}
-              />
-              <Meter
-                label={tr("内存")}
-                pct={m ? percent(m.mem_used, m.mem_total) : null}
-                foot={m ? pair(m.mem_used, m.mem_total) : bytes(node.mem_total)}
-              />
-              <Meter
-                label={tr("硬盘")}
-                pct={m ? percent(m.disk_used, m.disk_total) : null}
-                foot={m ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
-              />
-              <Meter
-                label={tr("流量")}
-                pct={node.traffic_limit > 0 ? percent(monthUsage(node), node.traffic_limit) : null}
-                empty={FOREVER}
-                foot={trafficFoot(node)}
-              />
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 border-t pt-4 text-xs">
-              <span className="tnum inline-flex items-center gap-1.5">
-                <ArrowDown className="size-3 text-muted-foreground" />
-                {m ? rate(m.net_rx) : "—"}
-              </span>
-              <span className="tnum inline-flex items-center gap-1.5">
-                <ArrowUp className="size-3 text-muted-foreground" />
-                {m ? rate(m.net_tx) : "—"}
-              </span>
-              <span className="tnum inline-flex items-center gap-1.5 text-muted-foreground">
-                <ArrowDown className="size-3" />
-                {bytes(node.total_rx, undefined, baseOf(node))}
-              </span>
-              <span className="tnum inline-flex items-center gap-1.5 text-muted-foreground">
-                <ArrowUp className="size-3" />
-                {bytes(node.total_tx, undefined, baseOf(node))}
-              </span>
-            </div>
-          </div>
-          {down && (
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 grid place-items-center"
-            >
-              {/* Backed in the card's own colour: a near-full traffic bar
-                  blurred under the word would otherwise cut it to 2.7:1 on the dark theme.
-                  Solid under the word and fading out from there, so no edge
-                  cuts the blurred figures along a straight line. */}
-              <div className="flex flex-col items-center gap-1.5 bg-[radial-gradient(closest-side,var(--color-down-frost)_60%,transparent)] px-10 py-8 text-down">
-                <ServerOff className="size-5" strokeWidth={1.75} />
-                <span className="text-sm font-medium tracking-wide">{tr("离线")}</span>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Never connected: nothing to plot, so the card stays short rather than
-           padding out to match its neighbours. */
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-          {tr("还没有接入。在后台生成安装命令并执行一次。")}
-        </p>
-      )}
-    </Card>
+    </div>
   )
 })

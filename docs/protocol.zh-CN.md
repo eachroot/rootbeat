@@ -36,6 +36,7 @@ Agent 向 `wss://rootbeat.example.com/api/v1/agent/stream` 发起 HTTP/1.1 WebSo
 | Agent → Hub | `identify` | 第一条应用消息，机器信息变化时可重发 |
 | Agent → Hub | `sample` | 首次附带基准，以后每个周期发送 |
 | Agent → Hub | `probe` | 已完成身份上报且有分配的 TCP 任务时发送 |
+| Agent → Hub | `ssh_bans` | 能力协商和身份上报完成后，名单变化或重连时发送 |
 
 ### 机器信息
 
@@ -86,6 +87,22 @@ Agent 在建连约 1 秒后发送第一次采样，后续间隔为 1 到 3600 �
 ```
 
 `latency_ms` 为整数，-1 表示失败，成功时取 0 到 600000 毫秒。Hub 仅记录已分配给当前节点且数值合法的结果。探测结果不消耗采样序号。
+
+### 可选的 SSH 黑名单
+
+支持节点黑名单的 Hub 在 `probes` 顶层声明 `"ssh_bans":1`。对旧版 Hub 和 legacy 连接，Agent 不发送此扩展。Agent 从本机读取 SSH 封禁，将 [Fail2Ban 的时间格式](https://github.com/fail2ban/fail2ban/blob/1.0.2/fail2ban/server/banmanager.py#L101-L119) 转为 Unix 秒。无法获取时间时用 0。
+
+```json
+{"type":"ssh_bans","data":{"page":0,"last":true,"rows":[["192.0.2.7",1712345678],["2001:db8::7",0]]}}
+```
+
+页码从 0 开始递增，每个非末页包含 256 组 IP 和封禁时间，末页包含 1 到 256 组。已启用且没有封禁时，第 0 页直接发送空数组并标记为末页。每份快照最多 32 页。Hub 收齐后一次性替换当前连接的名单。该消息不占用指标序号。采集失效时发送一次以下消息。
+
+```json
+{"type":"ssh_bans","data":{"off":true}}
+```
+
+浏览器推送只携带 `ssh_bans.total` 和不透明版本号 `ssh_bans.rev`。字段缺失或为空时隐藏入口。预览由 Hub 脱敏，完整地址需通过管理员会话单独读取。
 
 ## 保活、升级和验证
 

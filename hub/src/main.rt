@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 mod admin;
+mod bans;
 mod io;
 mod live;
 mod memory;

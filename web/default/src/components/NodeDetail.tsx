@@ -1,16 +1,19 @@
 import { tr, useLanguage, locale, hubError } from "@/i18n"
+import { BanLink } from "./BanLink"
 import { memo, useEffect, useMemo, useState } from "react"
+import { ArrowDown, ArrowLeft, ArrowUp } from "lucide-react"
 import {
   Area, AreaChart, Brush, CartesianGrid, ComposedChart, Line, ResponsiveContainer,
   Tooltip, XAxis, YAxis, type DotItemDotProps,
 } from "recharts"
 
 import { Badge } from "@/components/ui/badge"
+import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Country, Status } from "@/components/NodeCard"
 import { api, type Node } from "@/lib/api"
 import {
-  axisBytes, axisTop, baseOf, bytes, clockFor, cycle, despike, quarters, cpuName, FOREVER, money, osName, rate, RATE_FLOOR,
+  axisBytes, axisTop, baseOf, bytes, clockFor, cycle, despike, quarters, cpuName, FOREVER, money, osName, pair, percent, rate, RATE_FLOOR,
   rateAxis, tickClock, timeTicks, windows, withGaps,
 } from "@/lib/format"
 import { cn } from "@/lib/utils"
@@ -88,6 +91,7 @@ const TOOLTIP = {
     color: "var(--color-card-foreground)",
     border: "1px solid var(--color-border)",
     borderRadius: "var(--radius)",
+    boxShadow: "var(--shadow-card-hover)",
   },
   itemStyle: { color: "var(--color-card-foreground)" },
 }
@@ -156,10 +160,10 @@ const TABS = [
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div>
-      <h4 className="mb-2 text-xs font-medium text-muted-foreground">{title}</h4>
-      <div className="h-40 w-full text-muted-foreground">{children}</div>
-    </div>
+    <Card className="gap-0 p-4 sm:p-5">
+      <h4 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground">{title}</h4>
+      <div className="h-44 w-full text-muted-foreground">{children}</div>
+    </Card>
   )
 }
 
@@ -175,8 +179,8 @@ function Tab({ active, onClick, narrow = false, children }: {
     <button
       aria-pressed={active}
       onClick={onClick}
-      className={`rounded-md py-1 text-xs transition-colors ${narrow ? "px-1.5 sm:px-2.5" : "px-2.5"} ${
-        active ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
+      className={`rounded-full py-1 text-xs font-medium transition-colors ${narrow ? "px-2 sm:px-3" : "px-3"} ${
+        active ? "bg-primary text-primary-foreground" : "bg-card/70 text-muted-foreground hover:bg-card hover:text-foreground"
       }`}
     >
       {children}
@@ -212,57 +216,116 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
   )
 }
 
-export function NodeDetail({ node, historyDays }: { node: Node; historyDays: number }) {
+export function NodeDetail({ node, historyDays, onBack }: { node: Node; historyDays: number; onBack?: () => void }) {
   const m = node.metrics
+  const live = node.online && !!m
+  const cpuPct = live ? m.cpu : null
+  const memPct = live ? percent(m.mem_used, m.mem_total) : null
+  const diskPct = live ? percent(m.disk_used, m.disk_total) : null
   return (
-    <div className="space-y-4">
-      {/* Wraps below the name on a phone, where the badges beside it would
-          leave a 320px screen two characters of it. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <div className="flex min-w-0 items-center gap-2">
-          <Country node={node} />
-          <h2 className="truncate text-lg font-medium" title={node.name}>{node.name}</h2>
-        </div>
-        <Status node={node} />
-        {node.agent_version && (
-          <Badge className="font-normal">
-            agent {node.agent_version}
-          </Badge>
-        )}
-      </div>
-
-      {/* One flat grid of facts: one machine's spec sheet, where a box around
-          a single topic would be just a box. Three across at lg, two at md, one
-          on a phone -- a kernel version or a CPU model needs about 270px to
-          stay whole. */}
-      <dl className="grid gap-x-6 gap-y-3 md:grid-cols-2 lg:grid-cols-3">
-        <Fact label={tr("系统")} value={[osName(node.os), node.kernel].filter(Boolean).join(" · ")} />
-        <Fact
-          label="CPU"
-          value={node.cpu_name ? `${cpuName(node.cpu_name)} × ${node.cpu_cores}` : tr("{0} 核", node.cpu_cores)}
-        />
-        <Fact label={tr("内存 / 硬盘")} value={`${bytes(node.mem_total)} / ${bytes(node.disk_total)}`} />
-        <Fact
-          label={tr("架构")}
-          value={[node.arch, node.virt !== "none" ? node.virt : "", m ? tr("{0} 进程", m.procs) : ""]
-            .filter(Boolean)
-            .join(" · ")}
-        />
-        <Fact label={tr("今日流量")} value={`↓ ${bytes(node.day_rx, undefined, baseOf(node))} · ↑ ${bytes(node.day_tx, undefined, baseOf(node))}`} />
-        <Fact
-          label={tr("续费")}
-          value={[
-            node.price > 0
-              ? `${money(node.price, node.currency)} / ${cycle(node.billing_cycle)}`
-              : tr("免费"),
-            node.expires_at ? tr("{0} 到期", node.expires_at) : FOREVER,
-          ].join(" · ")}
-        />
-      </dl>
-
-      {node.remark && (
-        <p className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap">{node.remark}</p>
+    <div className="rb-enter space-y-5">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft className="size-3.5" />
+          {tr("返回列表")}
+        </button>
       )}
+      <Card className="gap-4 p-5">
+        {/* Wraps below the name on a phone, where the badges beside it would
+            leave a 320px screen two characters of it. */}
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Country node={node} />
+            <h2 className="truncate text-lg font-semibold tracking-[-0.02em]" title={node.name}>{node.name}</h2>
+          </div>
+          <Status node={node} />
+          {node.ssh_bans && <BanLink node={node} />}
+          {node.agent_version && (
+            <Badge className="bg-muted/70 font-normal text-muted-foreground">
+              agent {node.agent_version}
+            </Badge>
+          )}
+        </div>
+
+        {/* Live telemetry strip so the visitor sees current health before scrolling to history charts. */}
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+            <div className="text-[11px] text-muted-foreground">{tr("CPU {0} 核", node.cpu_cores)}</div>
+            <div className={cn("tnum mt-1 text-lg font-bold tracking-tight", cpuPct !== null && cpuPct >= 95 && "text-warn")}>
+              {cpuPct === null ? "—" : `${cpuPct < 10 ? cpuPct.toFixed(1) : cpuPct.toFixed(0)}%`}
+            </div>
+            <div className="tnum mt-0.5 truncate text-[11px] text-muted-foreground">
+              {live ? m.load.map((n) => n.toFixed(2)).join(" ") : "—"}
+            </div>
+          </div>
+          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+            <div className="text-[11px] text-muted-foreground">{tr("内存")}</div>
+            <div className={cn("tnum mt-1 text-lg font-bold tracking-tight", memPct !== null && memPct >= 95 && "text-warn")}>
+              {memPct === null ? "—" : `${memPct < 10 ? memPct.toFixed(1) : memPct.toFixed(0)}%`}
+            </div>
+            <div className="tnum mt-0.5 truncate text-[11px] text-muted-foreground">
+              {live ? pair(m.mem_used, m.mem_total) : bytes(node.mem_total)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+            <div className="text-[11px] text-muted-foreground">{tr("硬盘")}</div>
+            <div className={cn("tnum mt-1 text-lg font-bold tracking-tight", diskPct !== null && diskPct >= 90 && "text-warn")}>
+              {diskPct === null ? "—" : `${diskPct < 10 ? diskPct.toFixed(1) : diskPct.toFixed(0)}%`}
+            </div>
+            <div className="tnum mt-0.5 truncate text-[11px] text-muted-foreground">
+              {live ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+            <div className="text-[11px] text-muted-foreground">{tr("实时网速")}</div>
+            <div className="tnum mt-1 flex items-center gap-1 text-sm font-semibold">
+              <ArrowDown className="size-3.5 shrink-0 text-primary" />
+              <span className="truncate">{live ? rate(m.net_rx) : "—"}</span>
+            </div>
+            <div className="tnum mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+              <ArrowUp className="size-3 shrink-0 text-chart-2" />
+              <span className="truncate">{live ? rate(m.net_tx) : "—"}</span>
+            </div>
+          </div>
+        </div>
+
+        {/* One flat grid of facts: one machine's spec sheet, where a box around
+            a single topic would be just a box. Three across at lg, two at md, one
+            on a phone -- a kernel version or a CPU model needs about 270px to
+            stay whole. */}
+        <dl className="grid gap-x-6 gap-y-3 border-t pt-4 md:grid-cols-2 lg:grid-cols-3">
+          <Fact label={tr("系统")} value={[osName(node.os), node.kernel].filter(Boolean).join(" · ")} />
+          <Fact
+            label="CPU"
+            value={node.cpu_name ? `${cpuName(node.cpu_name)} × ${node.cpu_cores}` : tr("{0} 核", node.cpu_cores)}
+          />
+          <Fact label={tr("内存 / 硬盘")} value={`${bytes(node.mem_total)} / ${bytes(node.disk_total)}`} />
+          <Fact
+            label={tr("架构")}
+            value={[node.arch, node.virt !== "none" ? node.virt : "", m ? tr("{0} 进程", m.procs) : ""]
+              .filter(Boolean)
+              .join(" · ")}
+          />
+          <Fact label={tr("今日流量")} value={`↓ ${bytes(node.day_rx, undefined, baseOf(node))} · ↑ ${bytes(node.day_tx, undefined, baseOf(node))}`} />
+          <Fact
+            label={tr("续费")}
+            value={[
+              node.price > 0
+                ? `${money(node.price, node.currency)} / ${cycle(node.billing_cycle)}`
+                : tr("免费"),
+              node.expires_at ? tr("{0} 到期", node.expires_at) : FOREVER,
+            ].join(" · ")}
+          />
+        </dl>
+
+        {node.remark && (
+          <p className="rounded-xl bg-muted/65 px-3.5 py-2.5 text-sm whitespace-pre-wrap">{node.remark}</p>
+        )}
+      </Card>
 
       <NodeHistory nodeId={node.id} historyDays={historyDays} memTotal={node.mem_total} diskTotal={node.disk_total} />
     </div>
@@ -501,8 +564,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
 
   return (
     <>
-      <div className="space-y-2 border-t pt-4">
-        <div className="flex gap-1">
+      <div className="space-y-2.5">
+        <div className="flex gap-1.5">
           {TABS.map((t) => (
             <Tab key={t.key} active={tab === t.key} onClick={() => setTab(t.key)}>
               {tr(t.label)}
@@ -511,7 +574,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {/* Wraps on a screen narrower than the seven windows of a year. */}
-          <div className="flex flex-wrap gap-1">
+          <div className="flex flex-wrap gap-1.5">
             {ranges.map((r) => (
               <Tab
                 key={r.hours}
@@ -529,7 +592,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 type="checkbox"
                 checked={smooth}
                 onChange={(e) => setSmooth(e.target.checked)}
-                className="accent-foreground"
+                className="accent-primary"
               />
               {tr("削峰")}
             </label>
@@ -559,7 +622,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 ? { height: `calc(100svh - ${Math.round(chartTop)}px - 1rem)` }
                 : undefined
             }
-            className="flex min-h-72 flex-col gap-3">
+            className="flex min-h-72 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
             {/* `min-h-0` is what makes `flex-1` a real number rather than the
                 content's own height: ResponsiveContainer reads its parent, and
                 a flex child not told it may shrink reports whatever the SVG
@@ -712,7 +775,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis domain={[0, memTotal]} ticks={quarters(memTotal)} tickFormatter={axisBytes} {...VALUE_AXIS} />
                 <Tooltip {...TOOLTIP} formatter={(v) => bytes(Number(v))} />
-                <Area dataKey="mem_used" name={tr("内存")} stroke="var(--color-chart-2)" fill="var(--color-chart-2)" fillOpacity={0.15} {...RESOURCE_SERIES} />
+                <Area dataKey="mem_used" name={tr("内存")} stroke="var(--color-chart-3)" fill="var(--color-chart-3)" fillOpacity={0.14} {...RESOURCE_SERIES} />
               </AreaChart>
             </ResponsiveContainer>
           </Panel>
@@ -751,7 +814,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 />
                 {[
                   { key: "rx", stroke: "var(--color-ok)" },
-                  { key: "tx", stroke: "var(--color-chart-1)" },
+                  { key: "tx", stroke: "var(--color-chart-2)" },
                 ].map((s) => (
                   <Area
                     key={s.key}
@@ -767,7 +830,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                   />
                 ))}
                 <Line dataKey="rx" name={tr("下行")} stroke="var(--color-ok)" {...RESOURCE_SERIES} />
-                <Line dataKey="tx" name={tr("上行")} stroke="var(--color-chart-1)" {...RESOURCE_SERIES} />
+                <Line dataKey="tx" name={tr("上行")} stroke="var(--color-chart-2)" {...RESOURCE_SERIES} />
               </ComposedChart>
             </ResponsiveContainer>
           </Panel>

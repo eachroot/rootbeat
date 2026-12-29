@@ -13,7 +13,15 @@ Hub 运行管理面板并保存数据。被监控的 Linux 服务器只安装 Ro
 3. 在目标服务器的 root 终端执行该命令。脚本识别 x86_64 或 amd64、aarch64 或 arm64，只取对应程序，核对 SHA-256 后安装并启用 `rootbeat-agent.service`。
 4. 确认面板显示在线，重新打开安装弹窗可看到当前版本。多台机器可从「批量添加」获取限时注册命令，用完立即关闭窗口。
 
-安装器只管理 `rootbeat-agent.service`。若要沿用已有节点，先确保其他进程已停止使用该节点的凭证。卸载命令显示在节点删除确认框，执行卸载与在面板删除节点是独立操作。
+安装器管理 `rootbeat-agent.service` 以及配套的 Fail2Ban 读取服务和定时器。若要沿用已有节点，先确保其他进程已停止使用该节点的凭证。卸载命令显示在节点删除确认框，执行卸载与在面板删除节点是独立操作。
+
+## 自动识别 SSH 封禁
+
+面板和离线安装都包含 systemd 定时器。Agent 保持低权限。只有检测到 `/usr/bin/fail2ban-client` 和 `/run/fail2ban/fail2ban.sock` 才会启动短时 root 服务，执行 `get sshd banip --with-time` 读取现有的 `sshd` jail。它不会安装 Fail2Ban、修改规则或把控制套接字授权给 Agent。Agent 读取 `/run/rootbeat-fail2ban/` 下由 root 持有、所属组可读的快照，通过已有 v1 连接发送变化。Hub 会收到完整 IP，请仅连接可信的 Hub。
+
+定时器每分钟检查一次。空名单或仅有永久封禁时，如果默认数据库和套接字没有变化，最多 5 分钟才重新调用一次客户端。读取服务只看文件时间，不查询数据库内容。Agent 每 15 秒检查快照。读取失败、快照超过 135 秒未确认、格式不支持、超过 8,192 条或 1 MiB 时隐藏入口。已启用但暂无封禁时显示 0。旧客户端可能没有封禁时间。仅支持上述标准路径和 `sshd` jail。
+
+如需停止采集，执行 `sudo touch /etc/rootbeat/disable-fail2ban` 后重启 Agent。恢复时移除该标记文件并重启 Agent。可用 `systemctl status rootbeat-fail2ban.timer` 查看定时器状态。
 
 ## 更新已安装的 Agent
 

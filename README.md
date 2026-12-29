@@ -10,7 +10,7 @@ Self-hosted Linux monitoring for **AMD64 and ARM64**, written in Rattle. One Hub
 
 - Track CPU, load, memory, swap, disk usage, network traffic, sockets and process counts. Set an interval from one second to one hour.
 - Assign TCP latency checks per node. Inspect history, packet loss and traffic totals across billing periods.
-- Keep nodes private or publish selected machines on the default or Emerald status page. Emerald can show a redacted SSH blocklist.
+- Keep nodes private or publish selected machines on either status page. Nodes running Fail2Ban can show a masked SSH ban preview.
 - Enroll nodes individually or in batches. The dashboard installer selects the Linux architecture and verifies each download.
 
 ## Quick start

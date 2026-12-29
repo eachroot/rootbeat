@@ -23,7 +23,7 @@ fn tasks(p: &Peer) {
     );
     if !body.is_empty() {
         let msg = if p.v1 {
-            format!("{{\"type\":\"probes\",\"data\":{}}}", body)
+            format!("{{\"type\":\"probes\",\"ssh_bans\":1,\"data\":{}}}", body)
         } else {
             format!("{{\"method\":\"ping.tasks\",\"params\":{}}}", body)
         };
@@ -180,6 +180,10 @@ pub fn incoming(h: &mut Hub, id: u64) {
         }
         p.identified = query(sql::HELLO, &[node, &b, &p.ip]).is_some();
         if !p.identified {
+            send(id, 0, "");
+        }
+    } else if p.v1 && p.identified && method == "ssh_bans" {
+        if !crate::bans::receive(node, &b) {
             send(id, 0, "");
         }
     } else if method == probe && (!p.v1 || p.identified) {

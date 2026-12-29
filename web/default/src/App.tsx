@@ -1,14 +1,16 @@
 import { tr, useLanguage, hubError } from "@/i18n"
 import { LanguagePicker } from "./components/LanguagePicker"
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react"
-import { Moon, Sun, Wrench } from "lucide-react"
+import { AlertTriangle, LayoutGrid, List, Moon, Sun, Wrench } from "lucide-react"
 
-import { NodeCard } from "@/components/NodeCard"
+import { isStressed, NodeCard, NodeRow } from "@/components/NodeCard"
 import { Summary } from "@/components/Summary"
 import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, groupsOf, useNodes, type Node } from "@/lib/api"
 import { loadConfig } from "@/lib/config"
+import { deployed } from "@/lib/format"
 
 // `history_days` is absent from hubs predating the hourly tier, which kept a
 // week for anonymous callers.
@@ -117,6 +119,21 @@ export default function App() {
   const [open, go] = useNodeRoute()
   // The list's group tab, held here so it survives a visit to a node's page.
   const [group, setGroup] = useState<string | null>(null)
+  const [view, setView] = useState<"cards" | "list">(() => {
+    try {
+      return localStorage.getItem("rb-view") === "list" ? "list" : "cards"
+    } catch {
+      return "cards"
+    }
+  })
+  const switchView = (next: "cards" | "list") => {
+    setView(next)
+    try {
+      localStorage.setItem("rb-view", next)
+    } catch {
+      // ignore storage failure
+    }
+  }
 
   const loadMe = useCallback(() => {
     return api<Me>("/me")
@@ -156,7 +173,8 @@ export default function App() {
     if (me && !me.public_page && !me.authed) location.href = "/admin/"
   }, [me])
 
-  const sorted = [...(nodes ?? [])].sort((a, b) => a.sort - b.sort || a.id - b.id)
+  const rank = (n: Node) => (!n.online && deployed(n) ? 0 : isStressed(n) ? 1 : 2)
+  const sorted = [...(nodes ?? [])].sort((a, b) => rank(a) - rank(b) || a.sort - b.sort || a.id - b.id)
   const selected = sorted.find((n) => n.id === open)
 
   // `/node/{id}` is a page people bookmark and share, so the tab needs the node's
@@ -180,12 +198,12 @@ export default function App() {
 
   return (
     <div className="min-h-svh">
-      <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
+      <header className="sticky top-0 z-10 border-b bg-card/85 backdrop-blur-md">
         <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-4 py-3 max-[360px]:gap-0.5 max-[360px]:px-2 sm:gap-3 sm:px-6">
           {/* The site name is the way back to the list, so a node page needs
               no back button of its own. */}
           <button
-            className="flex min-w-0 items-center gap-1.5 font-semibold transition-opacity hover:opacity-70 sm:gap-2"
+            className="flex min-w-0 items-center gap-2 font-semibold tracking-[-0.02em] transition-opacity hover:opacity-75"
             onClick={() => go(null)}
           >
             <img src="/favicon.svg" alt="" className="size-6 shrink-0 object-contain sm:size-7" />
@@ -206,15 +224,19 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1400px] space-y-5 px-4 py-4 sm:px-6">
-        {error && <p className="text-sm text-destructive">{hubError(error)}</p>}
+      <main className="mx-auto max-w-[1400px] space-y-5 px-4 py-5 sm:px-6">
+        {error && (
+          <div role="alert" className="rounded-xl border border-down/35 bg-down-frost px-4 py-2.5 text-sm text-down">
+            {hubError(error)}
+          </div>
+        )}
 
         {open !== null ? (
           !nodes ? (
             <Skeleton className="h-96" />
           ) : selected ? (
             <Suspense fallback={<Skeleton className="h-96" />}>
-              <NodeDetail node={selected} historyDays={me.history_days ?? 7} />
+              <NodeDetail node={selected} historyDays={me.history_days ?? 7} onBack={() => go(null)} />
             </Suspense>
           ) : (
             <p className="py-16 text-center text-sm text-muted-foreground">
@@ -231,8 +253,10 @@ export default function App() {
           <NodeList
             nodes={sorted}
             group={group}
+            view={view}
             summary={config.show_summary === true}
             onGroup={setGroup}
+            onView={switchView}
             onOpen={go}
           />
         )}
@@ -247,15 +271,18 @@ export default function App() {
 
 // Group tabs appear only once the operator has grouped something, so a hub
 // without groups keeps the page it always had. The summary follows the tab.
-function NodeList({ nodes, group, summary, onGroup, onOpen }: {
+function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
   nodes: Node[]
   /** null is every node, "" the ungrouped. */
   group: string | null
+  view: "cards" | "list"
   /** The operator's `show_summary` setting. */
   summary: boolean
   onGroup: (group: string | null) => void
+  onView: (view: "cards" | "list") => void
   onOpen: (id: number) => void
 }) {
+  const [issuesOnly, setIssuesOnly] = useState(false)
   const groups = groupsOf(nodes)
   const ungrouped = nodes.filter((n) => !n.group).length
   // A tab that has since emptied or been renamed -- 未分组 included -- falls back
@@ -265,7 +292,11 @@ function NodeList({ nodes, group, summary, onGroup, onOpen }: {
   useEffect(() => {
     if (current !== group) onGroup(current)
   }, [current, group, onGroup])
-  const shown = current === null ? nodes : nodes.filter((n) => (n.group ?? "") === current)
+  const scoped = current === null ? nodes : nodes.filter((n) => (n.group ?? "") === current)
+  const isIssue = (n: Node) => (!n.online && deployed(n)) || isStressed(n)
+  const issueCount = scoped.filter(isIssue).length
+  const activeIssuesOnly = issuesOnly && issueCount > 0
+  const shown = activeIssuesOnly ? scoped.filter(isIssue) : scoped
   const tabs = [
     [null, tr("全部"), nodes.length] as const,
     ...groups.map((g) => [g, g, nodes.filter((n) => n.group === g).length] as const),
@@ -273,28 +304,85 @@ function NodeList({ nodes, group, summary, onGroup, onOpen }: {
   ]
   return (
     <>
-      {groups.length > 0 && (
-        <div role="group" aria-label={tr("分组")} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {tabs.map(([value, label, count]) => (
-            <Button
-              // Group names are free text, so they carry a prefix no key of
-              // the 全部 tab can share.
-              key={value === null ? "*" : `=${value}`}
-              aria-pressed={current === value}
-              size="sm"
-              variant={current === value ? "secondary" : "ghost"}
-              className="shrink-0"
-              onClick={() => onGroup(value)}
-            >
-              {label}
-              <span className="tnum text-muted-foreground">{count}</span>
-            </Button>
-          ))}
+      {summary && <Summary nodes={scoped} group={current} />}
+      {(groups.length > 0 || nodes.length > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {groups.length > 0 && (
+              <div role="group" aria-label={tr("分组")} className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+                {tabs.map(([value, label, count]) => (
+                  <Button
+                    // Group names are free text, so they carry a prefix no key of
+                    // the 全部 tab can share.
+                    key={value === null ? "*" : `=${value}`}
+                    aria-pressed={current === value}
+                    size="sm"
+                    variant={current === value ? "default" : "ghost"}
+                    className={`shrink-0 rounded-full ${current === value ? "" : "bg-card/65 hover:bg-card"}`}
+                    onClick={() => onGroup(value)}
+                  >
+                    {label}
+                    <span className={`tnum ${current === value ? "text-primary-foreground/80" : "text-muted-foreground"}`}>{count}</span>
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+          {nodes.length > 0 && (
+            <div className="flex shrink-0 items-center gap-1.5">
+              {issueCount > 0 && (
+                <Button
+                  size="sm"
+                  variant={activeIssuesOnly ? "default" : "ghost"}
+                  aria-pressed={activeIssuesOnly}
+                  className={`rounded-full ${activeIssuesOnly ? "bg-warn text-white hover:bg-warn/90" : "bg-card/75 text-warn hover:bg-card"}`}
+                  onClick={() => setIssuesOnly((v) => !v)}
+                >
+                  <AlertTriangle className="size-3.5" />
+                  {tr("仅看异常")}
+                  <span className="tnum">{issueCount}</span>
+                </Button>
+              )}
+              <div className="inline-flex rounded-full border bg-card/80 p-0.5 shadow-xs">
+                <button
+                  type="button"
+                  aria-pressed={view === "cards"}
+                  title={tr("卡片视图")}
+                  onClick={() => onView("cards")}
+                  className={`grid size-7 place-items-center rounded-full transition-colors ${view === "cards" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <LayoutGrid className="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={view === "list"}
+                  title={tr("列表视图")}
+                  onClick={() => onView("list")}
+                  className={`grid size-7 place-items-center rounded-full transition-colors ${view === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  <List className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
-      {summary && <Summary nodes={shown} group={current} />}
       {nodes.length === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{tr("还没有节点")}</p>
+      ) : view === "list" ? (
+        <Card key={`${current === null ? "*" : `=${current}`}-list`} className="gap-0 overflow-hidden p-0">
+          <div className="hidden grid-cols-[minmax(180px,1.5fr)_auto_88px_88px_88px_minmax(150px,1fr)] items-center gap-3 border-b bg-muted/45 px-4 py-2 text-[11px] font-medium text-muted-foreground md:grid">
+            <span>{tr("服务器")}</span>
+            <span className="text-right">{tr("状态")}</span>
+            <span className="text-right">CPU</span>
+            <span className="text-right">{tr("内存")}</span>
+            <span className="text-right">{tr("硬盘")}</span>
+            <span className="text-right">{tr("实时网速")}</span>
+          </div>
+          {shown.map((n) => (
+            <NodeRow key={n.id} node={n} onOpen={onOpen} />
+          ))}
+        </Card>
       ) : (
         // Keyed by the tab, so a group's cards mount with its nodes as they are
         // now rather than as each card last showed while it was off screen.

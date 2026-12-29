@@ -1,0 +1,41 @@
+.rb-ban-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+.rb-ban-link:hover { text-decoration-style: solid }
+dialog.rb-jail {
+  box-sizing: border-box;
+  margin: auto;
+  padding: 20px;
+  width: min(calc(100vw - 24px), 32rem);
+  max-height: 86dvh;
+  overflow: auto;
+  color: var(--foreground, CanvasText);
+  background: var(--background, Canvas);
+  border: 1px solid var(--border, #8885);
+  border-radius: 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: 0 14px 64px #0002;
+}
+.rb-jail::backdrop { background: rgb(10 16 25 / 40%) }
+.rb-jail :is(header, footer, li) { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+.rb-jail header { margin-bottom: 12px }
+.rb-jail strong, .rb-jail code { overflow-wrap: anywhere; min-width: 0 }
+.rb-jail button, .rb-jail input { border: 1px solid #8886; border-radius: 8px; background: transparent; padding: 6px 10px; color: inherit }
+.rb-jail button { cursor: pointer; flex-shrink: 0 }
+.rb-jail button:hover { background: #8882 }
+.rb-jail button:disabled { opacity: .5; cursor: default }
+.rb-jail input { width: 100%; margin-top: 12px }
+.rb-jail ul { max-height: 42dvh; overflow: auto; margin-top: 12px; list-style: none; padding: 0 }
+.rb-jail li { font-size: 13px; padding-block: 8px; border-top: 1px solid #8883; flex-wrap: wrap; row-gap: 2px }
+.rb-jail time, .rb-jail small { opacity: .75; font-size: 12px }
+.rb-jail footer:not(:empty) { margin-top: 12px }

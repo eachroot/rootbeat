@@ -1,7 +1,7 @@
 {
   "name": "默认主题",
   "short": "default",
-  "description": "内置状态面板，黑白配色",
+  "description": "内置冷青仪表风状态面板，支持亮暗双模式",
   "version": "1.5.0",
   "author": "EachRoot · stqfdyr",
   "url": "https://github.com/eachroot/rootbeat",
@@ -11,7 +11,7 @@
       "type": "boolean",
       "label": "显示汇总",
       "default": true,
-      "help": "节点列表上方的节点数、最忙节点、流量和网速四格"
+      "help": "节点列表上方的节点数、流量和网速三格"
     }
   ]
 }

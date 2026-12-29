@@ -1,6 +1,6 @@
 [Unit]
 Description=RootBeat Agent for Linux
-Wants=network-online.target
+Wants=network-online.target rootbeat-fail2ban.timer
 After=network-online.target
 StartLimitIntervalSec=120
 StartLimitBurst=6
@@ -11,6 +11,8 @@ DynamicUser=yes
 User=rootbeat
 EnvironmentFile=/etc/rootbeat/agent.env
 ExecStart=/opt/rootbeat/rootbeat-agent
+# Discard private files before systemd recycles the dynamic group.
+ExecStopPost=+/bin/rm -f /run/rootbeat-fail2ban/ok /run/rootbeat-fail2ban/bans /run/rootbeat-fail2ban/pending /run/rootbeat-fail2ban/stable /run/rootbeat-fail2ban/started
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

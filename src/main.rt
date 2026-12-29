@@ -1,4 +1,5 @@
 #![dialect(Rust)]
+mod bans;
 mod collect;
 mod memory;
 mod os;
@@ -29,6 +30,7 @@ fn watch(
     let mut due = os::ms() + 1000;
     let mut refresh = os::ms() + 60000;
     let mut tasks = probes::Tasks::new(legacy);
+    let mut jail = bans::Jail::new();
     loop {
         let now = os::ms();
         if now >= sock.last + 90000 {
@@ -62,7 +64,10 @@ fn watch(
             }
             refresh = now + 60000;
         }
-        let next = tasks.tick(&sock, now, due.min(refresh).min(sock.last + 90000))?;
+        let mut next = tasks.tick(&sock, now, due.min(refresh).min(sock.last + 90000))?;
+        if tasks.ssh_bans {
+            next = next.min(jail.tick(&sock, now)?);
+        }
         let timeout = next.saturating_sub(os::ms()).min(30000) as i32;
         let msg = sock.next(timeout)?;
         if !msg.is_empty() {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
+import BanLink from '@/components/BanLink.vue'
 import type { CurrencyCode } from '@/utils/financeHelper'
 import { Icon } from '@iconify/vue'
 import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
@@ -276,6 +277,7 @@ const trafficProgressStyle = computed(() => ({
           {{ data.online ? tr('在线') : formatOfflineTime(data) }}
         </Badge>
       </div>
+      <BanLink v-if="data.ssh_bans" :node="data" />
 
       <div v-if="data.public_remark" class="px-4 text-sm text-muted-foreground -mt-2">
         {{ data.public_remark }}

@@ -2,6 +2,10 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Both status themes and the admin list now show SSH bans per node when the Agent detects an active Fail2Ban SSH jail. Visitors see masked IPs. The separate Nginx card is retired. Upgrade the Hub and web assets before the Agents.
+
 ## 0.3.1
 
 - Added the RootBeat logo to both status themes, the admin panel and the sign-in page. Custom site icons still take precedence.

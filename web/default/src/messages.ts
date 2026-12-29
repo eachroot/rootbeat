@@ -79,6 +79,12 @@ export const messages = {
   "1 年": "1 year",
   "暂无节点": "No nodes",
   "{0} 个离线": "{0} offline",
+  "{0} 台偏高": "{0} high load",
   "{0} 个未接入": "{0} not connected",
-  "全部在线": "All online"
+  "全部在线": "All online",
+  "仅看异常": "Issues only",
+  "卡片视图": "Card view",
+  "列表视图": "List view",
+  "服务器": "Server",
+  "状态": "Status"
 } as const

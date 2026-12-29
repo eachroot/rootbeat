@@ -2,6 +2,7 @@
 #include "sqlite3.h"
 #include "argon2.h"
 #include "mbedtls/sha256.h"
+#include <arpa/inet.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +18,28 @@ static sqlite3 *db;
 // Fixed statements on the telemetry path. No user input is part of SQL.
 static sqlite3_stmt *cached[9];
 static int reuse;
+
+// Never accept pre-masked labels from an Agent. SQL NULL rejects malformed
+// input, including strings with an embedded NUL or a zone identifier.
+static void mask_ip(sqlite3_context *c,int argc,sqlite3_value **args) {
+    (void)argc;
+    const char *s=(const char *)sqlite3_value_text(args[0]);
+    if(!s || sqlite3_value_bytes(args[0])>45 ||
+       (int)strlen(s)!=sqlite3_value_bytes(args[0])) return;
+    struct in6_addr addr;
+    unsigned char *p=addr.s6_addr;
+    char label[32];
+    if(inet_pton(AF_INET6,s,&addr)==1) {
+        if(IN6_IS_ADDR_V4MAPPED(&addr)) p+=12;
+        else {
+            snprintf(label,sizeof label,"%x:%x:*",(p[0]<<8)|p[1],(p[2]<<8)|p[3]);
+            sqlite3_result_text(c,label,-1,SQLITE_TRANSIENT);
+            return;
+        }
+    } else if(inet_pton(AF_INET,s,p)!=1) return;
+    snprintf(label,sizeof label,"%u.%u.*.*",p[0],p[1]);
+    sqlite3_result_text(c,label,-1,SQLITE_TRANSIENT);
+}
 
 void close_database(void) {
     for(size_t i=0;i<sizeof cached/sizeof *cached;i++) sqlite3_finalize(cached[i]);
@@ -48,6 +71,7 @@ int db_open(const char *path) {
     // still allocate larger objects on its heap or grow the page cache.
     sqlite3_db_config(db,SQLITE_DBCONFIG_LOOKASIDE,NULL,512,24);
     if(sqlite3_create_function(db,"zone_seconds",2,SQLITE_UTF8|SQLITE_INNOCUOUS,NULL,zone_seconds,NULL,NULL)) return 0;
+    if(sqlite3_create_function(db,"mask_ip",1,SQLITE_UTF8|SQLITE_DETERMINISTIC|SQLITE_INNOCUOUS,NULL,mask_ip,NULL,NULL)) return 0;
     sqlite3_limit(db,SQLITE_LIMIT_LENGTH,8*1024*1024);
     sqlite3_busy_timeout(db,1000);
     return 1;

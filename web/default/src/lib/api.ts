@@ -23,6 +23,7 @@ export type Metrics = {
 }
 
 export type Node = {
+  ssh_bans?: import("../../../shared/bans.ts").BanSummary | null
   id: number
   name: string
   sort: number

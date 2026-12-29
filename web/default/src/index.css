@@ -1,3 +1,4 @@
+/* finesse · product · teal-clay · default */
 /* Scan this app's own source and nothing else. Tailwind's automatic detection
    walks the whole repository, turning a word in a Rust file or a document into a
    utility class in the shipped stylesheet: `.filter` and `.transform` were
@@ -12,44 +13,37 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.18 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.18 0 0);
-  --primary: oklch(0.18 0 0);
-  --primary-foreground: oklch(0.99 0 0);
-  --secondary: oklch(0.96 0 0);
-  --secondary-foreground: oklch(0.18 0 0);
-  --muted: oklch(0.955 0 0);
-  --muted-foreground: oklch(0.52 0 0);
-  --accent: oklch(0.955 0 0);
-  --accent-foreground: oklch(0.18 0 0);
-  --destructive: oklch(0.3 0 0);
-  --border: oklch(0.9 0 0);
-  --ring: oklch(0.62 0 0);
-  /* Up to five probe lines share the latency chart. Each step clears 3:1
-     against the ground (13.6 down to 3.6) and sits about 1.4 from the next;
-     the dash patterns separate what lightness cannot. */
-  --chart-1: oklch(0.3 0 0);
-  --chart-2: oklch(0.38 0 0);
-  --chart-3: oklch(0.46 0 0);
-  --chart-4: oklch(0.54 0 0);
-  --chart-5: oklch(0.62 0 0);
-  /* Greyscale has no green or amber, so lightness carries both: --ok draws the
-     download line, lighter than the upload's --chart-1, and --warn an expiry
-     within a week, darker than the muted text beside it. */
-  --ok: oklch(0.62 0 0);
-  --warn: oklch(0.44 0 0);
-  /* The status dot. Each clears 3:1 against the card (3.7 and 5.5), and 1.5:1
-     against the other, the separation red-green colour blindness still
-     perceives. */
-  --online: oklch(0.6 0.16 150);
-  --offline: oklch(0.52 0 0);
-  /* The offline card: a dark red the eye finds across a full grid, the only
-     status hue besides the online dot. --down-tint is how much of it tints the
-     card; the label measures 7.3:1 against that tint. */
-  --down: oklch(0.45 0.15 25);
+  --radius: 0.75rem;
+  --background: #edf2f1;
+  --foreground: #102322;
+  --card: #ffffff;
+  --card-foreground: #102322;
+  --primary: #0f6f66;
+  --primary-foreground: #f7fbfa;
+  --secondary: #e2ecea;
+  --secondary-foreground: #14302d;
+  --muted: #e6efed;
+  --muted-foreground: #4c6361;
+  --accent: #e1eeec;
+  --accent-foreground: #0f6f66;
+  --destructive: #b94235;
+  --border: rgba(16, 38, 36, 0.09);
+  --ring: rgba(15, 111, 102, 0.36);
+  --shadow-card: 0 1px 2px rgba(16, 42, 40, 0.04), 0 4px 14px -8px rgba(16, 42, 40, 0.09);
+  --shadow-card-hover: 0 2px 6px rgba(16, 42, 40, 0.06), 0 12px 26px -14px rgba(16, 42, 40, 0.16);
+  /* Five accessible chart hues paired with dash patterns for colour-blind safety. */
+  --chart-1: #0f6f66;
+  --chart-2: #c26338;
+  --chart-3: #2b6b9e;
+  --chart-4: #7a58a6;
+  --chart-5: #9c7222;
+  /* Semantic status & flow tones. */
+  --ok: #1b8a6b;
+  --warn: #c25e28;
+  --warn-tint: 8%;
+  --online: #148f6c;
+  --offline: #687c7a;
+  --down: #b94235;
   --down-tint: 6%;
 }
 
@@ -57,38 +51,35 @@
    scrollbars -- in the dark palette as well. */
 .dark {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.98 0 0);
-  --card: oklch(0.2 0 0);
-  --card-foreground: oklch(0.98 0 0);
-  --primary: oklch(0.92 0 0);
-  --primary-foreground: oklch(0.2 0 0);
-  --secondary: oklch(0.27 0 0);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(0.27 0 0);
-  --muted-foreground: oklch(0.7 0 0);
-  --accent: oklch(0.27 0 0);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(0.95 0 0);
-  --border: oklch(1 0 0 / 12%);
-  --ring: oklch(0.55 0 0);
-  /* 17.1 down to 3.6 against the page the charts sit on, about 1.45 apart. */
-  --chart-1: oklch(0.95 0 0);
-  --chart-2: oklch(0.84 0 0);
-  --chart-3: oklch(0.73 0 0);
-  --chart-4: oklch(0.62 0 0);
-  --chart-5: oklch(0.52 0 0);
-  /* Inverted against the dark ground: --warn is brighter than the muted text. */
-  --ok: oklch(0.62 0 0);
-  --warn: oklch(0.79 0 0);
-  /* 7.8 and 3.7 against the card, 2.1 apart. The muted grey would sit 1.15 from
-     the green. */
-  --online: oklch(0.72 0.17 150);
-  --offline: oklch(0.55 0 0);
-  /* Lifted to 6.7:1 against the tint, and a dark ground needs more of the red
-     before it reads as red at all. */
-  --down: oklch(0.75 0.15 25);
-  --down-tint: 10%;
+  --background: #0d1414;
+  --foreground: #edf5f4;
+  --card: #141e1e;
+  --card-foreground: #edf5f4;
+  --primary: #2fc4b2;
+  --primary-foreground: #091817;
+  --secondary: #1c2a29;
+  --secondary-foreground: #e4f0ee;
+  --muted: #1a2726;
+  --muted-foreground: #8fa7a4;
+  --accent: #1e2f2e;
+  --accent-foreground: #5ee0d0;
+  --destructive: #f07167;
+  --border: rgba(218, 242, 238, 0.09);
+  --ring: rgba(47, 196, 178, 0.42);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card-hover: 0 10px 26px -12px rgba(0, 0, 0, 0.52);
+  --chart-1: #2fc4b2;
+  --chart-2: #f08b5c;
+  --chart-3: #5fa8e6;
+  --chart-4: #b896eb;
+  --chart-5: #e6b85c;
+  --ok: #36cfa3;
+  --warn: #f08b5c;
+  --warn-tint: 11%;
+  --online: #36cfa3;
+  --offline: #7c9290;
+  --down: #f07167;
+  --down-tint: 11%;
 }
 
 @theme inline {
@@ -118,6 +109,7 @@
   --color-chart-5: var(--chart-5);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
+  --color-warn-frost: color-mix(in oklab, var(--warn) var(--warn-tint), var(--card));
   --color-online: var(--online);
   --color-offline: var(--offline);
   --color-down: var(--down);
@@ -129,8 +121,85 @@
   /* Reserve the scrollbar's width on every page: without it, leaving a route
      whose content exceeds the fold widens the page. */
   html { scrollbar-gutter: stable; }
-  body { @apply bg-background text-foreground; }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
 }
 
 /* Tabular figures keep live numbers from shifting as they update. */
 .tnum { font-variant-numeric: tabular-nums; }
+
+@keyframes rb-fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rb-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--online) 42%, transparent); }
+  60% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--online) 0%, transparent); }
+}
+
+.rb-enter {
+  animation: rb-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.rb-live-dot {
+  animation: rb-pulse 2.6s ease-out infinite;
+}
+
+.rb-hero-card {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.16), transparent 68%),
+    linear-gradient(145deg, #105e57 0%, #0d4b46 100%);
+  color: #f3fbf9;
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 28px -14px rgba(13, 75, 70, 0.55);
+}
+
+.dark .rb-hero-card {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(47, 196, 178, 0.2), transparent 68%),
+    linear-gradient(145deg, #133936 0%, #0f2928 100%);
+  color: #edf7f5;
+  border-color: rgba(94, 224, 208, 0.18);
+  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.65);
+}
+
+.rb-hero-warn {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.16), transparent 68%),
+    linear-gradient(145deg, #b85322 0%, #943f18 100%);
+  color: #fff8f4;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px -14px rgba(148, 63, 24, 0.52);
+}
+
+.dark .rb-hero-warn {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(240, 139, 92, 0.22), transparent 68%),
+    linear-gradient(145deg, #4f2514 0%, #3a1a0e 100%);
+  color: #fff3ec;
+  border-color: rgba(240, 139, 92, 0.26);
+}
+
+.rb-hero-down {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.15), transparent 68%),
+    linear-gradient(145deg, #a6372c 0%, #832920 100%);
+  color: #fff6f5;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px -14px rgba(131, 41, 32, 0.52);
+}
+
+.dark .rb-hero-down {
+  background:
+    radial-gradient(240px 160px at 96% -10%, rgba(240, 113, 103, 0.22), transparent 68%),
+    linear-gradient(145deg, #4b1d1b 0%, #361413 100%);
+  color: #fff2f1;
+  border-color: rgba(240, 113, 103, 0.26);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rb-enter, .rb-live-dot { animation: none; }
+}

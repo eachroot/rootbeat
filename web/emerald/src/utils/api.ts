@@ -46,6 +46,7 @@ export interface Metrics {
 }
 
 export interface RootBeatNode {
+  ssh_bans?: import('../../../shared/bans.ts').BanSummary | null
   id: number
   name: string
   sort: number

@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for a local Fail2Ban SSH jail
+PartOf=rootbeat-agent.service
+After=rootbeat-agent.service
+
+[Timer]
+OnActiveSec=2s
+OnCalendar=*-*-* *:*:00
+AccuracySec=3s

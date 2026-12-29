@@ -90,8 +90,6 @@ put("licenses/default-theme-LICENSE.txt", (root / "web/default/LICENSE").read_by
 put("licenses/shared-runtime-notices.txt", files[f"web/rootbeat/v{version}/LICENSES.txt"])
 put("start.sh", (here / "tools/start.sh").read_bytes())
 put("nginx/rootbeat.example.conf", (here / "deploy/nginx.conf").read_bytes())
-for name in ("auth.inc", "locations.inc", "nocache.inc", "card.js", "card.css"):
-    put("nginx/rootbeat-ui/" + name, (here / "ui/rootbeat-ssh" / name).read_bytes())
 for suffix in (".md", ".zh-CN.md"):
     instructions = guide(here / ("README" + suffix)).decode()
     instructions = (

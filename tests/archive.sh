@@ -11,6 +11,9 @@ with tempfile.TemporaryDirectory() as d:
         assert all(x.isfile() and not x.name.startswith("/") and ".." not in x.name for x in f)
         f.extractall(d,filter="data")
     root=Path(d)/f"rootbeat-agent-{version}"
+    for suffix in ("timer", "service"):
+        unit = "rootbeat-fail2ban." + suffix
+        assert (root/unit).read_bytes() == (Path("../deploy")/unit).read_bytes()
     assert (root/"docs/protocol.md").read_bytes() == Path("../docs/protocol.md").read_bytes()
     p=subprocess.run(["bash","install.sh","--check"],cwd=root,stdout=subprocess.PIPE,text=True,check=True)
     print("packaged installer:",p.stdout.strip().splitlines()[-1])

@@ -16,6 +16,7 @@
 #include <string.h>
 #include <sys/random.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
@@ -32,6 +33,31 @@ uint64_t clock_ms(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
     return (uint64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+// An unchanged jail only costs two metadata reads. The Agent never opens
+// Fail2Ban's control socket. Both files live in a root-owned runtime directory.
+uint64_t ban_revision(void) {
+    struct stat st;
+    time_t now = time(NULL);
+    if (lstat("/run/rootbeat-fail2ban/ok", &st) || st.st_uid ||
+        !S_ISREG(st.st_mode) || st.st_mtime > now + 5 || st.st_mtime < now - 135 ||
+        lstat("/run/rootbeat-fail2ban/bans", &st) || st.st_uid ||
+        !S_ISREG(st.st_mode) || (st.st_mode & 0027) || st.st_size > 1048576)
+        return 0;
+    return (uint64_t)st.st_mtim.tv_sec * 1000000000 + st.st_mtim.tv_nsec;
+}
+
+int ban_address(const char *s) {
+    unsigned char buf[16];
+    return inet_pton(AF_INET, s, buf) == 1 || inet_pton(AF_INET6, s, buf) == 1;
+}
+int64_t ban_time(const char *s) {
+    struct tm t = {.tm_isdst = -1};
+    char *end = strptime(s, "%Y-%m-%d %H:%M:%S", &t);
+    if (!end || *end) return 0;
+    time_t at = mktime(&t);
+    return at > 0 ? at : 0;
 }
 int entropy_bytes(unsigned char *b, size_t n) {
     return getrandom(b, n, 0) == (ssize_t)n ? 0 : -1;

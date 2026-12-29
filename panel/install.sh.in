@@ -10,6 +10,7 @@ version=@VERSION@
 dir=/opt/rootbeat
 conf=/etc/rootbeat
 unit=/etc/systemd/system/rootbeat-agent.service
+banunit=/etc/systemd/system/rootbeat-fail2ban
 bin=$dir/rootbeat-agent
 envfile=$conf/agent.env
 stage=
@@ -38,6 +39,13 @@ finish() {
         echo "rootbeat-agent: install failed, restoring the previous service state" >&2
         systemctl stop rootbeat-agent.service >/dev/null 2>&1
         [ "$enabled" = yes ] || systemctl disable rootbeat-agent.service >/dev/null 2>&1
+        for kind in service timer; do
+            if [ -f "$stage/old-$kind" ]; then
+                install -m 644 "$stage/old-$kind" "$banunit.$kind"
+            else
+                rm -f "$banunit.$kind"
+            fi
+        done
         if [ "$existing" = yes ]; then
             install -m 755 "$stage/old-bin" "$bin"
             install -m 600 "$stage/old-env" "$envfile"
@@ -51,6 +59,7 @@ finish() {
         rc=1
     fi
     if [ -n "$stage" ]; then
+        rm -f "$stage/service" "$stage/timer" "$stage/old-service" "$stage/old-timer"
         rm -f "$stage/rootbeat-agent" "$stage/unit" "$stage/env" "$stage/headers" \
               "$stage/old-bin" "$stage/old-env" "$stage/old-unit"
         rmdir "$stage"
@@ -107,6 +116,16 @@ inspect_existing() {
     elif systemctl cat rootbeat-agent.service >/dev/null 2>&1; then
         die "another rootbeat-agent service already exists"
     fi
+    for kind in service timer; do
+        file=$banunit.$kind
+        [ ! -L "$file" ] || die "refusing symlink at $file"
+        if [ -e "$file" ]; then
+            [ "$existing" = yes ] && [ -f "$file" ] &&
+                grep -Fxq 'PartOf=rootbeat-agent.service' "$file" || die "unrecognized $file"
+        elif systemctl cat "rootbeat-fail2ban.$kind" >/dev/null 2>&1; then
+            die "another rootbeat-fail2ban.$kind already exists"
+        fi
+    done
 }
 install_agent() {
     if [ "$existing" = yes ]; then
@@ -117,6 +136,15 @@ install_agent() {
     cat >"$stage/unit" <<'UNIT'
 @UNIT@
 UNIT
+    cat >"$stage/service" <<'SERVICE'
+@BANSERVICE@
+SERVICE
+    cat >"$stage/timer" <<'TIMER'
+@BANTIMER@
+TIMER
+    for kind in service timer; do
+        if [ -f "$banunit.$kind" ]; then cp "$banunit.$kind" "$stage/old-$kind"; fi
+    done
     {
         if [ "$existing" = yes ]; then
             sed -E '/^[[:space:]]*ROOTBEAT_(SERVER|TOKEN|CA_FILE|IFACE|INTERVAL)[[:space:]]*=/d' "$envfile"
@@ -133,6 +161,9 @@ UNIT
     install -m 755 "$stage/rootbeat-agent" "$bin"
     install -m 600 "$stage/env" "$envfile"
     install -m 644 "$stage/unit" "$unit"
+    for kind in service timer; do
+        install -m 644 "$stage/$kind" "$banunit.$kind"
+    done
     systemctl daemon-reload
     systemctl enable rootbeat-agent.service
     systemctl restart rootbeat-agent.service
@@ -191,6 +222,7 @@ main() {
         uninstall)
             [ "$existing" = yes ] || { echo "rootbeat-agent is not installed"; return; }
             systemctl disable --now rootbeat-agent.service
+            rm -f "$banunit.timer" "$banunit.service"
             rm -f "$bin" "$envfile" "$unit" "$dir/rootbeat-agent.previous"
             systemctl daemon-reload
             clean_dirs

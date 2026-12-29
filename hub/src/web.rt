@@ -348,6 +348,12 @@ pub fn http(h: &mut Hub, id: u64) {
             });
             json(if s.is_empty() { "{}" } else { &s });
         }
+        ("GET", p) if p.len() > 20 && p.starts_with("/api/nodes/") && p.ends_with("/ssh-bans") => {
+            crate::bans::show(&p[11..p.len()-9], full, false);
+        }
+        ("GET", p) if p.len() > 25 && p.starts_with("/api/nodes/") && p.ends_with("/ssh-bans/full") => {
+            crate::bans::show(&p[11..p.len()-14], full, true);
+        }
         ("GET", p) if p.starts_with("/api/nodes/") && p.ends_with("/metrics") => {
             let key = p
                 .trim_start_matches("/api/nodes/")

@@ -50,14 +50,10 @@ unset password
 - 确认运行时间持续增加，有实时数据和分钟历史。公开展示需要同时开启站点的公开状态页和节点的公开显示。
 - 更换域名后同步修改代理、`--site`、面板安装脚本和已有节点的 `ROOTBEAT_SERVER`。
 
-## 可选的 SSH 黑名单
+## 节点的 SSH 黑名单
 
-此扩展面向 Emerald 首页，默认不启用。它只读取宿主机提供的两份快照，不执行封禁或解封操作。快照的生成程序和实际数据由部署方管理。
+先更新 Hub 和随包的 Web 资源，再通过[安装器](../USAGE.zh-CN.md)升级各节点。Docker 运行的 Hub 无需挂载宿主机的 Fail2Ban 目录。旧 Agent 和未启用 `sshd` jail 的节点不显示入口。使用过旧版 Nginx 扩展的站点，切换时移除 `rootbeat-ui/locations.inc` 引用和原有的页面注入，避免重复展示。确认新功能正常后再停用旧快照任务。
 
-1. 在管理页选择 Emerald 主题。将离线包里的 `nginx/rootbeat-ui` 放到 `/etc/nginx/conf.d/rootbeat-ui`，确认 Nginx 已启用 `http_auth_request` 和 `http_sub` 模块。
-2. 在 Web 根目录之外的 `/var/lib/rootbeat-agent/ssh-state/` 提供 `preview.json` 和 `full.json`，以原子替换方式刷新，限制为导出服务和 Nginx 工作进程可读。建议每 20 秒生成一次。
-3. 两份文件都包含 `ok`（布尔值）、`asOf`（Unix 秒）、`total`（当前数量）、`recent`（近 24 小时新增且仍被封禁的数量）和 `rows`。每一行格式为 `[地址字符串, 封禁时间的 Unix 秒]`，时间未知可以使用 `null`。按封禁时间倒序排列。
-4. **生成预览时必须先脱敏。** 预览只保留最新 4 条，IPv4 和 IPv6 分别只展示前两段和前两组，其余用星号替换。完整列表只写到 `full.json`。页面会拒绝展示超过 100 秒的快照。
-5. 取消 Nginx 示例中 `locations.inc` 的注释，检查配置并重载。访客只能在公开页启用时读取预览。管理员登录后回到首页，可以打开完整名单、搜索和翻页。
-
-完整接口 `/api/ssh-bans/full` 逐次通过 Hub 的管理员接口 `/api/ping-tasks` 鉴权。上线前确认未登录和已注销用户都收到 401 或 403。禁止在 CDN 缓存名单接口，也不要直接映射快照目录。`/api/me` 对访客也会返回 200，不能用它的响应状态判断登录权限。
+- 默认主题和 Emerald 按节点显示当前封禁数。点击后可查看最新 4 条脱敏记录。只有公开页开启且节点公开时，访客才能读取摘要。管理员登录后可在节点列表主动打开完整 IP、搜索和翻页。
+- Hub 使用当前已认证的 Agent 连接确定节点。原始 IP 仅存放在连接对应的内存临时表中，连接断开或被替换时删除，不写入历史指标或数据库备份。关闭浏览器弹窗后会丢弃详情。
+- `GET /api/nodes/{id}/ssh-bans` 始终脱敏。`GET /api/nodes/{id}/ssh-bans/full` 逐次检查管理员会话。反向代理和 CDN 都应遵守 `Cache-Control: no-store`。不要把节点的运行目录映射到公开站点。

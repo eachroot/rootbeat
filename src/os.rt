@@ -2,6 +2,9 @@
 // Linux and Mbed TLS FFI. Lengths include space for the terminator where needed.
 unsafe extern "C" {
     pub fn clock_ms() -> u64;
+    pub fn ban_revision() -> u64;
+    pub fn ban_address(s: *const u8) -> i32;
+    pub fn ban_time(s: *const u8) -> i64;
     pub fn entropy_bytes(b: *mut u8, n: usize) -> i32;
     pub fn upgrade_keys(key: *mut u8, accept: *mut u8) -> i32;
     pub fn stream_open(host: *const u8, port: *const u8, tls: i32, ca: *const u8) -> i32;

@@ -4,6 +4,7 @@ WITH visible AS (
    'id',n.id,'name',n.name,'sort',n.sort,'public',json(iif(n.public,'true','false')),
    'group',n.group_name,'public_remark',n.public_remark,
    'online',json(iif(f.id is not null,'true','false')),
+   'ssh_bans',json(f.bans),
    'last_seen',coalesce(nullif(f.seen,0),n.last_seen),
    'last_seen_ago',max(0,unixepoch()-nullif(coalesce(nullif(f.seen,0),n.last_seen),0)),
    'agent_version',n.agent_version,'os',n.os,'arch',n.arch,'kernel',n.kernel,'virt',n.virt,

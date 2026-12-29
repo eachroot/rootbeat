@@ -17,6 +17,8 @@ export interface NodeStatusPing {
 
 /** 节点完整信息 */
 export interface NodeData {
+  ssh_bans?: RootBeatNode['ssh_bans']
+  canViewBans?: boolean
   uuid: string
   id: number
   // Client 信息
@@ -135,6 +137,8 @@ export function convertRootBeatNodeToNodeData(node: RootBeatNode): NodeData {
 
   return {
     uuid: String(node.id),
+    ssh_bans: node.ssh_bans,
+    canViewBans: 'hostname' in node,
     id: node.id,
     name: node.name,
     cpu_name: node.cpu_name || '',

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
+import BanLink from './BanLink.vue'
 import type { NodeData } from '@/stores/nodes'
 import { Icon } from '@iconify/vue'
 import { computed, ref } from 'vue'
@@ -198,6 +199,7 @@ function getRowTransitionStyle(index: number): Record<string, string> {
                   >
                   <span class="truncate">{{ node.name }}</span>
                 </div>
+                <BanLink v-if="node.ssh_bans" :node="node" />
                 <div v-if="getRemarkTags(node.public_remark).length > 0" class="flex flex-wrap gap-1 items-center">
                   <Badge
                     v-for="(tag, tagIndex) in getRemarkTags(node.public_remark)" :key="tagIndex" variant="outline" :title="tag"

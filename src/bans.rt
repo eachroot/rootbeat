@@ -1,0 +1,79 @@
+#![dialect(Rust)]
+use crate::{os, ws};
+
+// A page of 256 maximal IPv6 addresses fits comfortably under the 32 KiB limit.
+pub struct Jail {
+    next: u64,
+    revision: u64,
+}
+
+fn page(sock: &ws::Socket, index: usize, last: bool, rows: &str) -> Option<()> {
+    let data = format!(
+        "{{\"type\":\"ssh_bans\",\"data\":{{\"page\":{},\"last\":{},\"rows\":[{}]}}}}",
+        index, last, rows
+    );
+    if sock.text(&data) { Some(()) } else { None }
+}
+
+impl Jail {
+    pub fn new() -> Jail {
+        Jail { next: 0, revision: 0 }
+    }
+    pub fn tick(&mut self, sock: &ws::Socket, now: u64) -> Option<u64> {
+        if now < self.next {
+            return Some(self.next);
+        }
+        self.next = now + 15000;
+        let version = unsafe { os::ban_revision() };
+        if version == self.revision {
+            return Some(self.next);
+        }
+        let mut rows = String::new();
+        let mut count = 0usize;
+        let mut valid = false;
+        if version != 0 {
+            if let Ok(text) = std::fs::read_to_string("/run/rootbeat-fail2ban/bans") {
+                valid = !text.contains('\0') && version == unsafe { os::ban_revision() };
+                for line in text.lines() {
+                    // --with-time gives one local timestamp per line. Older clients
+                    // can return a whitespace-separated list without timestamps.
+                    let timed = line.contains(" = ");
+                    let mut parts = line.split_whitespace();
+                    while let Some(ip) = parts.next() {
+                        if count >= 8192 || ip.len() > 45 || unsafe { os::ban_address(os::z(ip).as_ptr()) } != 1 {
+                            valid = false;
+                            break;
+                        }
+                        let mut at = 0i64;
+                        if timed {
+                            let t = format!("{} {}", parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                            at = unsafe { os::ban_time(os::z(&t).as_ptr()) };
+                        }
+                        if count > 0 && count % 256 == 0 {
+                            page(sock, count / 256 - 1, false, &rows)?;
+                            rows.clear();
+                        }
+                        if !rows.is_empty() {
+                            rows.push(',');
+                        }
+                        rows.push_str(&format!("[\"{}\",{}]", ip, at));
+                        count += 1;
+                        if timed {
+                            break;
+                        }
+                    }
+                    if !valid {
+                        break;
+                    }
+                }
+            }
+        }
+        if valid {
+            page(sock, count.saturating_sub(1) / 256, true, &rows)?;
+        } else if !sock.text(r#"{"type":"ssh_bans","data":{"off":true}}"#) {
+            return None;
+        }
+        self.revision = version;
+        Some(self.next)
+    }
+}

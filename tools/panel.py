@@ -41,6 +41,9 @@ checksums = {
 installer = installer.replace("@VERSION@", version).replace(
     "@UNIT@", (root / "deploy/rootbeat-agent.service").read_text(encoding="utf-8").rstrip()
 )
+for suffix in ("service", "timer"):
+    unit = root / "deploy" / f"rootbeat-fail2ban.{suffix}"
+    installer = installer.replace("@BAN" + suffix.upper() + "@", unit.read_text().rstrip())
 for arch, machine in (("amd64", 62), ("arm64", 183)):
     filename = "rootbeat-agent-linux-" + arch
     binary = (root / "dist" / filename).read_bytes()

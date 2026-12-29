@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { tr } from '@/i18n'
+import BanLink from './BanLink.vue'
 import type { NodeData } from '@/stores/nodes'
 import { Icon } from '@iconify/vue'
 import { computed } from 'vue'
@@ -316,6 +317,7 @@ function openPingDialog() {
             </div>
           </div>
         </div>
+        <BanLink v-if="node.ssh_bans" :node="node" />
         <div v-if="remarkTags.length > 0" class="flex shrink-0 flex-wrap gap-1 items-center">
           <Badge
             v-for="(tag, index) in remarkTags" :key="index" variant="outline" :title="tag"
