@@ -10,8 +10,8 @@ type Props = {
 }
 
 /**
- * One metric: name and percentage on top, bar in the middle, raw numbers
- * underneath. Shifts to the warm warning tone once past `warnAt`.
+ * Compact full-width horizontal metric row: label on the left, raw value and
+ * percentage on the right, hairline progress bar underneath.
  */
 export function Meter({ label, pct, foot, empty = "—", warnAt }: Props) {
   // null means the metric has no ceiling to fill, so the bar stays empty rather
@@ -22,13 +22,16 @@ export function Meter({ label, pct, foot, empty = "—", warnAt }: Props) {
   const hot = pct !== null && warnAt !== undefined && pct >= warnAt
   return (
     <div className="min-w-0">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="truncate text-xs text-muted-foreground">{label}</span>
-        <span className={cn("tnum text-xs font-semibold", hot ? "text-warn" : "text-foreground")}>
-          {pct === null ? empty : `${pct < 10 ? pct.toFixed(1) : pct.toFixed(0)}%`}
-        </span>
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="shrink-0 text-muted-foreground">{label}</span>
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="tnum truncate text-[11px] text-muted-foreground">{foot}</span>
+          <span className={cn("tnum w-9 shrink-0 text-right font-semibold", hot ? "text-warn" : "text-foreground")}>
+            {pct === null ? empty : `${pct < 10 ? pct.toFixed(1) : pct.toFixed(0)}%`}
+          </span>
+        </div>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
         {/* Moved rather than resized: a width transition lays the whole page out
             again on every animation frame of its half second, which with four
             bars to a card would cost the list 365 ms per frame against 57 at 200
@@ -46,7 +49,6 @@ export function Meter({ label, pct, foot, empty = "—", warnAt }: Props) {
           style={{ transform: `translateX(${filled - 100}%)` }}
         />
       </div>
-      <div className="tnum mt-1.5 truncate text-[11px] text-muted-foreground">{foot}</div>
     </div>
   )
 }

@@ -82,14 +82,14 @@ export function Status({ node }: { node: Node }) {
     // no longer current.
     <Badge
       className={cn(
-        "tnum shrink-0 gap-1.5 border-transparent font-medium",
+        "tnum shrink-0 gap-1.5 font-normal",
         node.online
           ? stressed
-            ? "bg-warn/12 text-warn"
-            : "bg-online/10 text-online"
+            ? "border-warn/30 bg-warn/10 text-warn"
+            : "border-border bg-transparent text-foreground"
           : deployed(node)
-            ? "bg-down/10 text-down"
-            : "bg-muted text-muted-foreground",
+            ? "border-down/30 bg-down/10 text-down"
+            : "border-border bg-transparent text-muted-foreground",
       )}
     >
       <span
@@ -98,10 +98,10 @@ export function Status({ node }: { node: Node }) {
           node.online
             ? stressed
               ? "bg-warn"
-              : "rb-live-dot bg-online"
+              : "bg-online"
             : deployed(node)
               ? "bg-down"
-              : "bg-muted-foreground/50",
+              : "bg-muted-foreground/45",
         )}
       />
       {label.trim()}
@@ -267,9 +267,8 @@ const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
                 totals in full. A filter on this block rather than a backdrop
                 over the card leaves the name row and its stacking untouched. */}
             <div className={cn(down && "opacity-40 blur-[3px]")}>
-              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3.5">
-                {/* The core count belongs beside the word CPU: it is what the
-                    percentage and the load averages are both measured against. */}
+              {/* Tier 1: Core health metrics stacked vertically so values never truncate and bars align for scanning. */}
+              <div className="mt-3.5 space-y-2.5">
                 <Meter
                   label={tr("CPU {0} 核", node.cpu_cores)}
                   pct={m ? m.cpu : null}
@@ -288,31 +287,24 @@ const LiveCard = memo(function LiveCard({ node, banNode, onOpen, ref }: {
                   warnAt={90}
                   foot={m ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
                 />
-                <Meter
-                  label={tr("流量")}
-                  pct={node.traffic_limit > 0 ? percent(monthUsage(node), node.traffic_limit) : null}
-                  empty={FOREVER}
-                  foot={trafficFoot(node)}
-                />
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl bg-muted/55 px-3 py-2.5 text-xs">
-                <span className="tnum inline-flex items-center gap-1.5 font-medium">
-                  <ArrowDown className="size-3 text-primary" />
-                  {m ? rate(m.net_rx) : "—"}
-                </span>
-                <span className="tnum inline-flex items-center gap-1.5 font-medium">
-                  <ArrowUp className="size-3 text-chart-2" />
-                  {m ? rate(m.net_tx) : "—"}
-                </span>
-                <span className="tnum inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <ArrowDown className="size-3 opacity-70" />
-                  {bytes(node.total_rx, undefined, baseOf(node))}
-                </span>
-                <span className="tnum inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
-                  <ArrowUp className="size-3 opacity-70" />
-                  {bytes(node.total_tx, undefined, baseOf(node))}
-                </span>
+              {/* Tier 2: Secondary network speed and traffic quota tucked cleanly below. */}
+              <div className="mt-3.5 space-y-1.5 rounded-lg bg-muted/50 px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="tnum inline-flex items-center gap-1 font-medium">
+                    <ArrowDown className="size-3 text-muted-foreground" />
+                    {m ? rate(m.net_rx) : "—"}
+                  </span>
+                  <span className="tnum inline-flex items-center gap-1 font-medium">
+                    <ArrowUp className="size-3 text-muted-foreground" />
+                    {m ? rate(m.net_tx) : "—"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <span className="truncate">{tr("流量")}</span>
+                  <span className="tnum truncate">{trafficFoot(node)}</span>
+                </div>
               </div>
             </div>
             {down && (
@@ -426,11 +418,11 @@ export const NodeRow = memo(function NodeRow({ node, onOpen }: { node: Node; onO
 
         <div className="tnum hidden items-center justify-end gap-3 text-xs md:flex">
           <span className="inline-flex items-center gap-1">
-            <ArrowDown className="size-3 text-primary" />
+            <ArrowDown className="size-3 text-muted-foreground" />
             {m && node.online ? rate(m.net_rx) : "—"}
           </span>
           <span className="inline-flex items-center gap-1 text-muted-foreground">
-            <ArrowUp className="size-3 text-chart-2" />
+            <ArrowUp className="size-3 text-muted-foreground/75" />
             {m && node.online ? rate(m.net_tx) : "—"}
           </span>
         </div>

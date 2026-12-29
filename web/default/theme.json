@@ -1,7 +1,7 @@
 {
   "name": "默认主题",
   "short": "default",
-  "description": "内置冷青仪表风状态面板，支持亮暗双模式",
+  "description": "内置状态面板，纸墨极简配色",
   "version": "1.5.0",
   "author": "EachRoot · stqfdyr",
   "url": "https://github.com/eachroot/rootbeat",

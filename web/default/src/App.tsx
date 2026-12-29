@@ -1,7 +1,7 @@
 import { tr, useLanguage, hubError } from "@/i18n"
 import { LanguagePicker } from "./components/LanguagePicker"
 import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react"
-import { AlertTriangle, LayoutGrid, List, Moon, Sun, Wrench } from "lucide-react"
+import { AlertTriangle, ArrowDown, ArrowUp, LayoutGrid, List, Moon, Sun, Wrench } from "lucide-react"
 
 import { isStressed, NodeCard, NodeRow } from "@/components/NodeCard"
 import { Summary } from "@/components/Summary"
@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { api, groupsOf, useNodes, type Node } from "@/lib/api"
 import { loadConfig } from "@/lib/config"
-import { deployed } from "@/lib/format"
+import { deployed, percent } from "@/lib/format"
 
 // `history_days` is absent from hubs predating the hourly tier, which kept a
 // week for anonymous callers.
@@ -269,6 +269,19 @@ export default function App() {
   )
 }
 
+type SortKey = "cpu" | "mem" | "disk" | "net"
+
+function metricOf(n: Node, key: SortKey): number {
+  const m = n.metrics
+  if (!n.online || !m) return -1
+  switch (key) {
+    case "cpu": return m.cpu
+    case "mem": return percent(m.mem_used, m.mem_total)
+    case "disk": return percent(m.disk_used, m.disk_total)
+    case "net": return m.net_rx + m.net_tx
+  }
+}
+
 // Group tabs appear only once the operator has grouped something, so a hub
 // without groups keeps the page it always had. The summary follows the tab.
 function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
@@ -283,6 +296,14 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
   onOpen: (id: number) => void
 }) {
   const [issuesOnly, setIssuesOnly] = useState(false)
+  const [sortBy, setSortBy] = useState<{ key: SortKey; dir: "desc" | "asc" } | null>(null)
+  const toggleSort = (key: SortKey) => {
+    setSortBy((prev) =>
+      prev?.key !== key ? { key, dir: "desc" }
+      : prev.dir === "desc" ? { key, dir: "asc" }
+      : null,
+    )
+  }
   const groups = groupsOf(nodes)
   const ungrouped = nodes.filter((n) => !n.group).length
   // A tab that has since emptied or been renamed -- 未分组 included -- falls back
@@ -296,7 +317,32 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
   const isIssue = (n: Node) => (!n.online && deployed(n)) || isStressed(n)
   const issueCount = scoped.filter(isIssue).length
   const activeIssuesOnly = issuesOnly && issueCount > 0
-  const shown = activeIssuesOnly ? scoped.filter(isIssue) : scoped
+  const filtered = activeIssuesOnly ? scoped.filter(isIssue) : scoped
+  const shown =
+    view === "list" && sortBy
+      ? [...filtered].sort((a, b) => {
+          const av = metricOf(a, sortBy.key)
+          const bv = metricOf(b, sortBy.key)
+          if (av === -1 && bv === -1) return 0
+          if (av === -1) return 1
+          if (bv === -1) return -1
+          return sortBy.dir === "desc" ? bv - av : av - bv
+        })
+      : filtered
+  const sortHeader = (key: SortKey, label: string) => {
+    const active = sortBy?.key === key
+    return (
+      <button
+        type="button"
+        onClick={() => toggleSort(key)}
+        aria-sort={active ? (sortBy.dir === "desc" ? "descending" : "ascending") : "none"}
+        className={`inline-flex items-center justify-end gap-0.5 transition-colors hover:text-foreground ${active ? "font-semibold text-foreground" : ""}`}
+      >
+        {label}
+        {active && (sortBy.dir === "desc" ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
+      </button>
+    )
+  }
   const tabs = [
     [null, tr("全部"), nodes.length] as const,
     ...groups.map((g) => [g, g, nodes.filter((n) => n.group === g).length] as const),
@@ -374,10 +420,10 @@ function NodeList({ nodes, group, view, summary, onGroup, onView, onOpen }: {
           <div className="hidden grid-cols-[minmax(180px,1.5fr)_auto_88px_88px_88px_minmax(150px,1fr)] items-center gap-3 border-b bg-muted/45 px-4 py-2 text-[11px] font-medium text-muted-foreground md:grid">
             <span>{tr("服务器")}</span>
             <span className="text-right">{tr("状态")}</span>
-            <span className="text-right">CPU</span>
-            <span className="text-right">{tr("内存")}</span>
-            <span className="text-right">{tr("硬盘")}</span>
-            <span className="text-right">{tr("实时网速")}</span>
+            {sortHeader("cpu", "CPU")}
+            {sortHeader("mem", tr("内存"))}
+            {sortHeader("disk", tr("硬盘"))}
+            {sortHeader("net", tr("实时网速"))}
           </div>
           {shown.map((n) => (
             <NodeRow key={n.id} node={n} onOpen={onOpen} />

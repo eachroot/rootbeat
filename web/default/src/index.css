@@ -1,4 +1,4 @@
-/* finesse · product · teal-clay · default */
+/* finesse · product · paper-ink · default */
 /* Scan this app's own source and nothing else. Tailwind's automatic detection
    walks the whole repository, turning a word in a Rust file or a document into a
    utility class in the shipped stylesheet: `.filter` and `.transform` were
@@ -13,73 +13,73 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --radius: 0.75rem;
-  --background: #edf2f1;
-  --foreground: #102322;
+  --radius: 0.625rem;
+  --background: #f7f7f5;
+  --foreground: #18181b;
   --card: #ffffff;
-  --card-foreground: #102322;
-  --primary: #0f6f66;
-  --primary-foreground: #f7fbfa;
-  --secondary: #e2ecea;
-  --secondary-foreground: #14302d;
-  --muted: #e6efed;
-  --muted-foreground: #4c6361;
-  --accent: #e1eeec;
-  --accent-foreground: #0f6f66;
-  --destructive: #b94235;
-  --border: rgba(16, 38, 36, 0.09);
-  --ring: rgba(15, 111, 102, 0.36);
-  --shadow-card: 0 1px 2px rgba(16, 42, 40, 0.04), 0 4px 14px -8px rgba(16, 42, 40, 0.09);
-  --shadow-card-hover: 0 2px 6px rgba(16, 42, 40, 0.06), 0 12px 26px -14px rgba(16, 42, 40, 0.16);
-  /* Five accessible chart hues paired with dash patterns for colour-blind safety. */
-  --chart-1: #0f6f66;
-  --chart-2: #c26338;
-  --chart-3: #2b6b9e;
-  --chart-4: #7a58a6;
-  --chart-5: #9c7222;
-  /* Semantic status & flow tones. */
-  --ok: #1b8a6b;
-  --warn: #c25e28;
-  --warn-tint: 8%;
-  --online: #148f6c;
-  --offline: #687c7a;
-  --down: #b94235;
-  --down-tint: 6%;
+  --card-foreground: #18181b;
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  --secondary: #efefec;
+  --secondary-foreground: #18181b;
+  --muted: #f1f1ee;
+  --muted-foreground: #636360;
+  --accent: #ecece8;
+  --accent-foreground: #18181b;
+  --destructive: #b91c1c;
+  --border: rgba(24, 24, 27, 0.09);
+  --ring: rgba(24, 24, 27, 0.28);
+  --shadow-card: 0 1px 2px rgba(24, 24, 27, 0.04);
+  --shadow-card-hover: 0 2px 8px rgba(24, 24, 27, 0.08);
+  /* Restrained chart series paired with dash patterns in latency charts. */
+  --chart-1: #18181b;
+  --chart-2: #636360;
+  --chart-3: #3b6ea5;
+  --chart-4: #9a6b32;
+  --chart-5: #52796f;
+  /* Colour is reserved strictly for status: online, warn, down. */
+  --ok: #52525b;
+  --warn: #b45309;
+  --warn-tint: 6%;
+  --online: #15803d;
+  --offline: #71717a;
+  --down: #b91c1c;
+  --down-tint: 5%;
 }
 
 /* `color-scheme` draws the browser's own controls -- the checkbox,
    scrollbars -- in the dark palette as well. */
 .dark {
   color-scheme: dark;
-  --background: #0d1414;
-  --foreground: #edf5f4;
-  --card: #141e1e;
-  --card-foreground: #edf5f4;
-  --primary: #2fc4b2;
-  --primary-foreground: #091817;
-  --secondary: #1c2a29;
-  --secondary-foreground: #e4f0ee;
-  --muted: #1a2726;
-  --muted-foreground: #8fa7a4;
-  --accent: #1e2f2e;
-  --accent-foreground: #5ee0d0;
-  --destructive: #f07167;
-  --border: rgba(218, 242, 238, 0.09);
-  --ring: rgba(47, 196, 178, 0.42);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --shadow-card-hover: 0 10px 26px -12px rgba(0, 0, 0, 0.52);
-  --chart-1: #2fc4b2;
-  --chart-2: #f08b5c;
-  --chart-3: #5fa8e6;
-  --chart-4: #b896eb;
-  --chart-5: #e6b85c;
-  --ok: #36cfa3;
-  --warn: #f08b5c;
-  --warn-tint: 11%;
-  --online: #36cfa3;
-  --offline: #7c9290;
-  --down: #f07167;
-  --down-tint: 11%;
+  --background: #0b0d10;
+  --foreground: #e6eaf0;
+  --card: #13161b;
+  --card-foreground: #e6eaf0;
+  --primary: #cbd5e1;
+  --primary-foreground: #0b0d10;
+  --secondary: #1e232c;
+  --secondary-foreground: #e6eaf0;
+  --muted: #1b2028;
+  --muted-foreground: #8b95a5;
+  --accent: #222833;
+  --accent-foreground: #e6eaf0;
+  --destructive: #e57373;
+  --border: rgba(226, 232, 240, 0.08);
+  --ring: rgba(203, 213, 225, 0.3);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.36);
+  --shadow-card-hover: 0 8px 24px -12px rgba(0, 0, 0, 0.65);
+  --chart-1: #cbd5e1;
+  --chart-2: #8b95a5;
+  --chart-3: #6ea8e5;
+  --chart-4: #e5a95c;
+  --chart-5: #56c2a8;
+  --ok: #7f8ea3;
+  --warn: #e5a95c;
+  --warn-tint: 6%;
+  --online: #34d399;
+  --offline: #6e7887;
+  --down: #e57373;
+  --down-tint: 6%;
 }
 
 @theme inline {
@@ -131,75 +131,14 @@
 .tnum { font-variant-numeric: tabular-nums; }
 
 @keyframes rb-fade-up {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
-@keyframes rb-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--online) 42%, transparent); }
-  60% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--online) 0%, transparent); }
-}
-
 .rb-enter {
-  animation: rb-fade-up 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.rb-live-dot {
-  animation: rb-pulse 2.6s ease-out infinite;
-}
-
-.rb-hero-card {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.16), transparent 68%),
-    linear-gradient(145deg, #105e57 0%, #0d4b46 100%);
-  color: #f3fbf9;
-  border-color: rgba(255, 255, 255, 0.1);
-  box-shadow: 0 10px 28px -14px rgba(13, 75, 70, 0.55);
-}
-
-.dark .rb-hero-card {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(47, 196, 178, 0.2), transparent 68%),
-    linear-gradient(145deg, #133936 0%, #0f2928 100%);
-  color: #edf7f5;
-  border-color: rgba(94, 224, 208, 0.18);
-  box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.65);
-}
-
-.rb-hero-warn {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.16), transparent 68%),
-    linear-gradient(145deg, #b85322 0%, #943f18 100%);
-  color: #fff8f4;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 28px -14px rgba(148, 63, 24, 0.52);
-}
-
-.dark .rb-hero-warn {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(240, 139, 92, 0.22), transparent 68%),
-    linear-gradient(145deg, #4f2514 0%, #3a1a0e 100%);
-  color: #fff3ec;
-  border-color: rgba(240, 139, 92, 0.26);
-}
-
-.rb-hero-down {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(255, 255, 255, 0.15), transparent 68%),
-    linear-gradient(145deg, #a6372c 0%, #832920 100%);
-  color: #fff6f5;
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 10px 28px -14px rgba(131, 41, 32, 0.52);
-}
-
-.dark .rb-hero-down {
-  background:
-    radial-gradient(240px 160px at 96% -10%, rgba(240, 113, 103, 0.22), transparent 68%),
-    linear-gradient(145deg, #4b1d1b 0%, #361413 100%);
-  color: #fff2f1;
-  border-color: rgba(240, 113, 103, 0.26);
+  animation: rb-fade-up 180ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rb-enter, .rb-live-dot { animation: none; }
+  .rb-enter { animation: none; }
 }

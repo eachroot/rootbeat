@@ -160,9 +160,9 @@ const TABS = [
 
 function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card className="gap-0 p-4 sm:p-5">
+    <Card className="min-w-0 gap-0 p-4 sm:p-5">
       <h4 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground">{title}</h4>
-      <div className="h-44 w-full text-muted-foreground">{children}</div>
+      <div className="h-44 w-full min-w-0 text-muted-foreground">{children}</div>
     </Card>
   )
 }
@@ -280,14 +280,14 @@ export function NodeDetail({ node, historyDays, onBack }: { node: Node; historyD
               {live ? pair(m.disk_used, m.disk_total) : bytes(node.disk_total)}
             </div>
           </div>
-          <div className="rounded-xl bg-muted/50 px-3.5 py-2.5">
+          <div className="rounded-lg bg-muted/55 px-3.5 py-2.5">
             <div className="text-[11px] text-muted-foreground">{tr("实时网速")}</div>
             <div className="tnum mt-1 flex items-center gap-1 text-sm font-semibold">
-              <ArrowDown className="size-3.5 shrink-0 text-primary" />
+              <ArrowDown className="size-3.5 shrink-0 text-muted-foreground" />
               <span className="truncate">{live ? rate(m.net_rx) : "—"}</span>
             </div>
             <div className="tnum mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-              <ArrowUp className="size-3 shrink-0 text-chart-2" />
+              <ArrowUp className="size-3 shrink-0 text-muted-foreground/75" />
               <span className="truncate">{live ? rate(m.net_tx) : "—"}</span>
             </div>
           </div>
@@ -622,7 +622,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 ? { height: `calc(100svh - ${Math.round(chartTop)}px - 1rem)` }
                 : undefined
             }
-            className="flex min-h-72 flex-col gap-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
+            className="flex min-h-72 flex-col gap-3 rounded-xl border bg-card p-4 shadow-[var(--shadow-card)] sm:p-5">
             {/* `min-h-0` is what makes `flex-1` a real number rather than the
                 content's own height: ResponsiveContainer reads its parent, and
                 a flex child not told it may shrink reports whatever the SVG
@@ -752,8 +752,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
       ) : (
         <div className="space-y-5">
           <Panel title="CPU">
-            <ResponsiveContainer>
-              <AreaChart data={chartRows}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <AreaChart data={chartRows} syncId="rb-metrics">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis {...axes.cpu} unit="%" {...VALUE_AXIS} />
@@ -769,8 +769,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
               127 MB of a 457 MB box at the top of the panel. The size is in the
               title because the axis top is claiming it. */}
           <Panel title={tr("内存 · {0}", bytes(memTotal))}>
-            <ResponsiveContainer>
-              <AreaChart data={chartRows}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <AreaChart data={chartRows} syncId="rb-metrics">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis domain={[0, memTotal]} ticks={quarters(memTotal)} tickFormatter={axisBytes} {...VALUE_AXIS} />
@@ -797,8 +797,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
               take the shade of the other's line. Its lower edge lies under the
               line. */}
           <Panel title={peak ? tr("网络速率 · 峰值 ↓ {0} · ↑ {1}", rate(peak.rx), rate(peak.tx)) : tr("网络速率")}>
-            <ResponsiveContainer>
-              <ComposedChart data={chartRows}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <ComposedChart data={chartRows} syncId="rb-metrics">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis scale="log" {...axes.rate} tickFormatter={axisBytes} unit="/s" {...VALUE_AXIS} />
@@ -814,7 +814,7 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                 />
                 {[
                   { key: "rx", stroke: "var(--color-ok)" },
-                  { key: "tx", stroke: "var(--color-chart-2)" },
+                  { key: "tx", stroke: "var(--color-chart-1)" },
                 ].map((s) => (
                   <Area
                     key={s.key}
@@ -823,14 +823,14 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
                     strokeWidth={1}
                     strokeDasharray="2 2"
                     fill={s.stroke}
-                    fillOpacity={0.16}
+                    fillOpacity={0.14}
                     isAnimationActive={false}
                     tooltipType="none"
                     legendType="none"
                   />
                 ))}
                 <Line dataKey="rx" name={tr("下行")} stroke="var(--color-ok)" {...RESOURCE_SERIES} />
-                <Line dataKey="tx" name={tr("上行")} stroke="var(--color-chart-2)" {...RESOURCE_SERIES} />
+                <Line dataKey="tx" name={tr("上行")} stroke="var(--color-chart-1)" {...RESOURCE_SERIES} />
               </ComposedChart>
             </ResponsiveContainer>
           </Panel>
@@ -839,8 +839,8 @@ const NodeHistory = memo(function NodeHistory({ nodeId, historyDays, memTotal, d
               using 2.7% of its disk draws along the top of the panel when the
               axis tracks the window's own maximum. */}
           <Panel title={tr("硬盘 · {0}", bytes(diskTotal))}>
-            <ResponsiveContainer>
-              <AreaChart data={chartRows}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+              <AreaChart data={chartRows} syncId="rb-metrics">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" vertical={false} />
                 <XAxis {...timeAxis(chartRows)} />
                 <YAxis domain={[0, diskTotal]} ticks={quarters(diskTotal)} tickFormatter={axisBytes} {...VALUE_AXIS} />

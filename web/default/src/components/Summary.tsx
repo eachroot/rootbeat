@@ -26,27 +26,16 @@ function Tile({
   return (
     <Card
       className={cn(
-        "rb-enter gap-0 p-4",
+        "gap-0 p-4",
         tone === "down" && "border-down/35 bg-down-frost",
         tone === "warn" && "border-warn/35 bg-warn-frost",
         className,
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "grid size-7 shrink-0 place-items-center rounded-lg",
-              tone === "down"
-                ? "bg-down/12 text-down"
-                : tone === "warn"
-                  ? "bg-warn/12 text-warn"
-                  : "bg-accent text-accent-foreground",
-            )}
-          >
-            <Icon className="size-3.5" />
-          </span>
-          <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <Icon className="size-3.5 shrink-0" />
+          <span className="truncate">{label}</span>
         </div>
         {badge}
       </div>
@@ -64,11 +53,11 @@ function Flow({ down, up, className }: { down: string; up: string; className?: s
   return (
     <div className={cn("tnum grid grid-cols-1 gap-x-2 gap-y-0.5 sm:grid-cols-2", className)}>
       <span className="inline-flex items-center gap-1">
-        <ArrowDown className="size-3 shrink-0 text-primary" />
+        <ArrowDown className="size-3 shrink-0 text-muted-foreground" />
         <span className="truncate">{down}</span>
       </span>
       <span className="inline-flex items-center gap-1">
-        <ArrowUp className="size-3 shrink-0 text-chart-2" />
+        <ArrowUp className="size-3 shrink-0 text-muted-foreground" />
         <span className="truncate">{up}</span>
       </span>
     </div>
@@ -80,29 +69,23 @@ function Flow({ down, up, className }: { down: string; up: string; className?: s
  * legible, and recharts would bring a full chart's machinery for it. Series share
  * one scale so the two throughput lines remain comparable.
  */
-function Spark({ series }: { series: { values: number[]; className: string; fill?: boolean }[] }) {
+function Spark({ series }: { series: { values: number[]; className: string }[] }) {
   const top = Math.max(...series.flatMap((s) => s.values), 1)
   const width = Math.max(...series.map((s) => s.values.length), 2) - 1
   return (
-    <svg viewBox="0 0 100 28" preserveAspectRatio="none" className="h-8 w-full" aria-hidden>
-      {series.map((s, i) => {
-        const pts = s.values.map((v, x) => `${(x / width) * 100},${26 - (v / top) * 23}`).join(" ")
-        return (
-          <g key={i} className={s.className}>
-            {s.fill && s.values.length > 1 && (
-              <polygon points={`0,28 ${pts} 100,28`} fill="currentColor" fillOpacity={0.1} />
-            )}
-            <polyline
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={1.5}
-              strokeLinejoin="round"
-              vectorEffect="non-scaling-stroke"
-              points={pts}
-            />
-          </g>
-        )
-      })}
+    <svg viewBox="0 0 100 26" preserveAspectRatio="none" className="h-7 w-full" aria-hidden>
+      {series.map((s, i) => (
+        <polyline
+          key={i}
+          className={s.className}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.35}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+          points={s.values.map((v, x) => `${(x / width) * 100},${24 - (v / top) * 22}`).join(" ")}
+        />
+      ))}
     </svg>
   )
 }
@@ -119,63 +102,60 @@ export function Summary({ nodes, group }: { nodes: Node[]; group: string | null 
   const history = speedHistory.get(group) ?? []
   const now = history.at(-1) ?? { rx: 0, tx: 0 }
 
-  const heroClass =
-    offline.length > 0 ? "rb-hero-down" : stressed.length > 0 ? "rb-hero-warn" : "rb-hero-card"
-  const fleetLabel =
-    offline.length > 0
-      ? tr("{0} 个离线", offline.length)
-      : stressed.length > 0
-        ? tr("{0} 台偏高", stressed.length)
-        : nodes.length > 0
-          ? tr("全部在线")
-          : tr("暂无节点")
+  const fleetTone = offline.length > 0 ? "down" : stressed.length > 0 ? "warn" : "default"
+  const parts = fleetParts(nodes)
+  const fleetPill =
+    stressed.length > 0 ? (
+      <span className="tnum inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn">
+        <span className="size-1.5 rounded-full bg-warn" />
+        {tr("{0} 台偏高", stressed.length)}
+      </span>
+    ) : null
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[1.25fr_1.05fr_1.2fr]">
-      <Card className={cn("rb-enter relative gap-0 overflow-hidden p-4 sm:col-span-2 lg:col-span-1", heroClass)}>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/14 text-current">
-              <Server className="size-3.5" />
-            </span>
-            <span className="truncate text-xs font-medium text-white/80">{tr("节点")}</span>
-          </div>
-          <span className="tnum inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/14 px-2.5 py-0.5 text-[11px] font-medium text-white">
-            <span className={cn("size-1.5 rounded-full", offline.length > 0 ? "bg-red-200" : stressed.length > 0 ? "bg-amber-200" : "bg-emerald-300")} />
-            {fleetLabel}
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <Tile icon={Server} label={tr("节点")} badge={fleetPill} tone={fleetTone} className="sm:col-span-2 lg:col-span-1">
+        <div className="mt-2.5 flex items-baseline gap-1.5">
+          <span className="tnum text-2xl font-semibold tracking-tight">{online.length}</span>
+          <span className="tnum text-sm text-muted-foreground">/ {nodes.length}</span>
+        </div>
+        <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-2 text-xs text-muted-foreground">
+          {nodes.length > 0 && (
+            <span
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                offline.length > 0 ? "bg-down" : stressed.length > 0 ? "bg-warn" : "bg-online",
+              )}
+            />
+          )}
+          <span className={cn(offline.length > 0 && "font-medium text-down")}>
+            {parts.map((part, i) => (
+              <Fragment key={part}>
+                {i > 0 && " · "}
+                <span className="whitespace-nowrap">{part}</span>
+              </Fragment>
+            ))}
           </span>
         </div>
-        <div className="mt-3 flex items-baseline gap-1.5">
-          <span className="tnum text-3xl font-bold tracking-tight">{online.length}</span>
-          <span className="tnum text-sm text-white/70">/ {nodes.length}</span>
-        </div>
-        <div className="mt-auto pt-2 text-xs text-white/75">
-          {fleetParts(nodes).map((part, i) => (
-            <Fragment key={part}>
-              {i > 0 && " · "}
-              <span className="whitespace-nowrap">{part}</span>
-            </Fragment>
-          ))}
-        </div>
-      </Card>
+      </Tile>
 
       <Tile icon={ArrowDownUp} label={tr("今日流量")}>
         <Flow
           down={bytes(sum((n) => n.day_rx))}
           up={bytes(sum((n) => n.day_tx))}
-          className="mt-3 text-sm font-semibold"
+          className="mt-2.5 text-sm font-semibold"
         />
-        <div className="mt-2.5 text-[11px] text-muted-foreground">{tr("总流量")}</div>
+        <div className="mt-2 text-[11px] text-muted-foreground">{tr("总流量")}</div>
         <Flow down={bytes(sum((n) => n.total_rx))} up={bytes(sum((n) => n.total_tx))} className="mt-0.5 text-xs text-muted-foreground" />
       </Tile>
 
       <Tile icon={Gauge} label={tr("实时网速")}>
-        <Flow down={rate(now.rx)} up={rate(now.tx)} className="mt-3 text-sm font-semibold" />
+        <Flow down={rate(now.rx)} up={rate(now.tx)} className="mt-2.5 text-sm font-semibold" />
         <div className="mt-auto pt-2">
           <Spark
             series={[
-              { values: history.map((s) => s.rx), className: "text-primary", fill: true },
-              { values: history.map((s) => s.tx), className: "text-chart-2" },
+              { values: history.map((s) => s.rx), className: "text-foreground" },
+              { values: history.map((s) => s.tx), className: "text-muted-foreground/65" },
             ]}
           />
         </div>
