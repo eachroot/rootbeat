@@ -105,6 +105,7 @@ export default function App() {
   useEffect(() => { document.title = `RootBeat · ${tr("后台")}` }, [locale])
   const [path, go] = usePath()
   const [dark, toggleTheme] = useTheme()
+  const [siteIcon, setSiteIcon] = useState("/favicon.svg")
   const [me, setMe] = useState<Me | null>(null)
   const [meError, setMeError] = useState("")
   const { nodes, admin, error, refresh } = useNodes()
@@ -160,11 +161,12 @@ export default function App() {
     <TooltipProvider delayDuration={300}>
       <div className="min-h-svh">
         <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-3 sm:gap-3">
+          <div className="mx-auto flex max-w-7xl items-center gap-1 px-4 py-3 max-[360px]:gap-0.5 max-[360px]:px-2 sm:gap-3">
             {/* The site name is the way back to the status page, as in the
                 theme's own header. */}
-            <a href="/" className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70">
-              {me.site_name || "RootBeat"}
+            <a href="/" className="flex min-w-0 items-center gap-1.5 font-semibold transition-opacity hover:opacity-70 sm:gap-2">
+              <img src={siteIcon} alt="" className="size-6 shrink-0 object-contain sm:size-7" />
+              <span className="truncate">{me.site_name || "RootBeat"}</span>
             </a>
             <span className="hidden text-xs text-muted-foreground sm:inline">{tr("后台")}</span>
             <div className="flex-1" />
@@ -202,6 +204,7 @@ export default function App() {
               // to the `Origin` it receives; empty when it can.
               refusal={provisionRefusal(location.origin, me.site)}
               reloadMe={loadMe}
+              onIconSaved={setSiteIcon}
             />
           )}
         </main>

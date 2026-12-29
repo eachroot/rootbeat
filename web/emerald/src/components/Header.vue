@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { DataTooltip } from '@/components/ui/data-tooltip'
 import { useAppStore } from '@/stores/app'
+import fallbackIcon from '../../public/favicon.svg?inline'
 
 const router = useRouter()
 const appStore = useAppStore()
@@ -83,20 +84,10 @@ const sitename = computed(() => appStore.publicSettings?.sitename || 'RootBeat')
   >
     <div class="px-4 flex-between h-14 max-w-[1280px] mx-auto">
       <div class="flex min-w-0 items-center gap-3 cursor-pointer" @click="router.push('/')">
-        <div v-if="!siteFavicon" class="size-8 flex items-center justify-center">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 32 32"
-            class="size-6 fill-foreground"
-          >
-            <rect x="4" y="18" width="5" height="10" rx="1.5" />
-            <rect x="13" y="10" width="5" height="18" rx="1.5" />
-            <rect x="22" y="4" width="5" height="24" rx="1.5" />
-          </svg>
-        </div>
-        <Avatar v-else class="size-8">
+        <img v-if="!siteFavicon" :src="fallbackIcon" alt="" class="size-8 shrink-0">
+        <Avatar v-else class="size-8 rounded-none [&_img]:rounded-none [&_img]:object-contain">
           <AvatarImage
-            :key="siteFavicon" :src="siteFavicon" :alt="sitename"
+            :key="siteFavicon" :src="siteFavicon" alt=""
             @error="markIconFailed" @loading-status-change="handleIconStatus"
           />
           <AvatarFallback>{{ sitename.slice(0, 1) }}</AvatarFallback>

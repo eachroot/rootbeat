@@ -67,7 +67,10 @@ export function Login({ github, onDone }: { github: boolean; onDone: () => void 
   return (
     <div className="grid min-h-svh place-items-center p-6">
       <Card className="w-full max-w-sm gap-5 p-6">
-        <h1 className="text-lg font-semibold">{tr("登录后台")}</h1>
+        <h1 className="flex items-center gap-2.5 text-lg font-semibold">
+          <img src="/favicon.svg" alt="" className="size-8 shrink-0 object-contain" />
+          {tr("登录后台")}
+        </h1>
 
         {error && (
           <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{hubError(error)}</p>

@@ -59,7 +59,7 @@ async function siteIcons(file: File) {
 }
 
 // `onSaved` refreshes what the header shows, the site name among it.
-export function SettingsTab({ onSaved }: { onSaved: () => void }) {
+export function SettingsTab({ onSaved, onIconSaved }: { onSaved: () => void; onIconSaved: (url: string) => void }) {
   const { s, set, save } = useSettings()
   const iconPicker = useRef<HTMLInputElement>(null)
   if (!s) return null
@@ -72,10 +72,12 @@ export function SettingsTab({ onSaved }: { onSaved: () => void }) {
   // decision, and the form's save button below is easy to miss for it.
   const saveIcons = (icons: { favicon: string; touch_icon: string }, done: string) =>
     save(icons, done).then((ok) => {
-      // The tab's icon is cached under its fixed URL; a new query fetches the
-      // one just saved.
+      if (!ok) return
+      // Refresh both the browser tab and the header with the same URL.
+      const url = `/admin/favicon.svg?${Date.now()}`
       const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
-      if (ok && link) link.href = `/admin/favicon.svg?${Date.now()}`
+      if (link) link.href = url
+      onIconSaved(url)
     })
 
   return (

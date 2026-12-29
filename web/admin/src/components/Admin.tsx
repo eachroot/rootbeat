@@ -34,6 +34,7 @@ export function Admin({
   site,
   refusal,
   reloadMe,
+  onIconSaved,
 }: {
   path: string
   go: (to: string) => void
@@ -42,6 +43,7 @@ export function Admin({
   site: string
   refusal: string
   reloadMe: () => void
+  onIconSaved: (url: string) => void
 }) {
   const { versions, reload } = useVersions()
   // Below `md` the sections are one scrolling row about twice the width of a
@@ -99,7 +101,7 @@ export function Admin({
         ) : path === "/admin/security" ? (
           <Security />
         ) : path === "/admin/settings" ? (
-          <SettingsTab onSaved={reloadMe} />
+          <SettingsTab onSaved={reloadMe} onIconSaved={onIconSaved} />
         ) : path === "/admin/update" ? (
           <Update versions={versions} reload={reload} nodes={nodes} site={site} refusal={refusal} />
         ) : (

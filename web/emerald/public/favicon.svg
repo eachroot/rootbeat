@@ -1,9 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="#112A33">
+  <title>RootBeat</title>
   <style>
-    rect.g { fill: #18181b }
-    @media (prefers-color-scheme: dark) { rect.g { fill: #fafafa } }
+    @media (prefers-color-scheme: dark) {
+      svg { fill: #F1FAF9 }
+      .nodes { fill: #25DCAC }
+    }
   </style>
-  <rect class="g" x="4"  y="18" width="5" height="10" rx="1.5"/>
-  <rect class="g" x="13" y="10" width="5" height="18" rx="1.5"/>
-  <rect class="g" x="22" y="4"  width="5" height="24" rx="1.5"/>
+  <path d="M15 134V81A51 51 0 0 1 117 81V164A20 20 0 0 1 77 164V81A11 11 0 0 0 55 81V134A20 20 0 0 1 15 134Z"/>
+  <path d="M139 92A20 20 0 0 1 179 92V175A11 11 0 0 0 201 175V122A20 20 0 0 1 241 122V175A51 51 0 0 1 139 175Z"/>
+  <g class="nodes" fill="#009B79">
+    <circle cx="35" cy="196" r="21"/>
+    <circle cx="221" cy="60" r="21"/>
+  </g>
 </svg>

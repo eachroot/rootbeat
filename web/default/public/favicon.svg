@@ -1,10 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
-  <!-- Greyscale like the rest of the theme, and one mid tone rather than a
-       light/dark pair: a favicon sits on browser chrome this page does not
-       pick, so it has to read on both. -->
-  <g fill="#8a8a8a">
-    <rect x="2" y="9" width="3" height="5" rx="1"/>
-    <rect x="6.5" y="5" width="3" height="9" rx="1"/>
-    <rect x="11" y="2" width="3" height="12" rx="1"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="#112A33">
+  <title>RootBeat</title>
+  <style>
+    @media (prefers-color-scheme: dark) {
+      svg { fill: #F1FAF9 }
+      .nodes { fill: #25DCAC }
+    }
+  </style>
+  <path d="M15 134V81A51 51 0 0 1 117 81V164A20 20 0 0 1 77 164V81A11 11 0 0 0 55 81V134A20 20 0 0 1 15 134Z"/>
+  <path d="M139 92A20 20 0 0 1 179 92V175A11 11 0 0 0 201 175V122A20 20 0 0 1 241 122V175A51 51 0 0 1 139 175Z"/>
+  <g class="nodes" fill="#009B79">
+    <circle cx="35" cy="196" r="21"/>
+    <circle cx="221" cy="60" r="21"/>
   </g>
 </svg>

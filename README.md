@@ -1,4 +1,4 @@
-# RootBeat
+# <img src="web/default/public/favicon.svg" width="40" height="40" align="center" alt=""> RootBeat
 
 **English** · [简体中文](README.zh-CN.md)
 

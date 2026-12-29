@@ -181,11 +181,15 @@ export default function App() {
   return (
     <div className="min-h-svh">
       <header className="sticky top-0 z-10 border-b bg-background/80 backdrop-blur">
-        <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-4 py-3 sm:gap-3 sm:px-6">
+        <div className="mx-auto flex max-w-[1400px] items-center gap-1 px-4 py-3 max-[360px]:gap-0.5 max-[360px]:px-2 sm:gap-3 sm:px-6">
           {/* The site name is the way back to the list, so a node page needs
               no back button of its own. */}
-          <button className="min-w-0 truncate font-semibold transition-opacity hover:opacity-70" onClick={() => go(null)}>
-            {me.site_name || "RootBeat"}
+          <button
+            className="flex min-w-0 items-center gap-1.5 font-semibold transition-opacity hover:opacity-70 sm:gap-2"
+            onClick={() => go(null)}
+          >
+            <img src="/favicon.svg" alt="" className="size-6 shrink-0 object-contain sm:size-7" />
+            <span className="truncate">{me.site_name || "RootBeat"}</span>
           </button>
           <div className="flex-1" />
           <LanguagePicker />

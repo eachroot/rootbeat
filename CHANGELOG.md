@@ -2,6 +2,11 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## Unreleased
+
+- Added the RootBeat logo to both status themes, the admin panel and the sign-in page. Custom site icons still take precedence.
+- Added a fallback favicon for the default theme and kept the site name visible on narrow screens.
+
 ## 0.3.0
 
 - Renamed the Hub, Agent, dashboard, systemd service and archives to RootBeat.
