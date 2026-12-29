@@ -2,6 +2,11 @@
 
 **English** · [简体中文](CHANGELOG.zh-CN.md)
 
+## 0.3.3
+
+- The default theme uses a paper-and-ink palette, compact resource bars and aligned history charts. Hover over a chart to compare the same point in time across metrics.
+- In the desktop list, click CPU, memory, disk or network speed to sort highest first. Click again for lowest first, then once more to restore the default order. Nodes without live readings stay at the bottom while sorting.
+
 ## 0.3.2
 
 - The refreshed default theme puts offline and busy nodes first. Filter to nodes that need attention or switch between card and list views. The browser remembers your view.
